@@ -30,16 +30,37 @@ const FX_LABELS: Record<string, string> = {
   maskCrack: '破绽'
 };
 
-/** 归一化应用属性变化并返回飘字文案数组（纯逻辑，零 DOM 依赖） */
+/** 归一化应用属性变化并返回飘字文案数组（纯逻辑，零 DOM 依赖，自动联动性格/词条/帝王性格被动修正） */
 export function applyFx(state: GameState, fx: FxRecord | null | undefined): string[] {
   if (!fx) return [];
   const msgs: string[] = [];
   const alias: Record<string, string> = { vigilance: 'suspicion', power: 'family' };
   const pc = state.pc as unknown as Record<string, number>;
+  const traits = state.pc.traitIds || [];
 
-  Object.entries(fx).forEach(([rawK, v]) => {
-    if (typeof v !== 'number' || Number.isNaN(v)) return;
+  Object.entries(fx).forEach(([rawK, rawV]) => {
+    if (typeof rawV !== 'number' || Number.isNaN(rawV) || rawV === 0) return;
     const k = alias[rawK] || rawK;
+    let v = rawV;
+
+    // 主角性格与天赋词条被动联动
+    if (state.pc.persId === 'pc_ambitious' && (k === 'cunning' || k === 'prestige') && v > 0) {
+      v = Math.max(v + 1, Math.round(v * 1.15));
+    }
+    if (state.pc.persId === 'pc_hedonist' && k === 'mood' && v > 0) {
+      v = Math.round(v * 1.4);
+    }
+    if (state.pc.persId === 'pc_vengeful' && k === 'ruthless' && v > 0) {
+      v = Math.round(v * 1.25);
+    }
+    if (traits.includes('trait_cold') && k === 'mood' && v < 0) {
+      v = Math.ceil(v * 0.5);
+    }
+    if (k === 'suspicion' && v > 0) {
+      if (state.emp.persId === 'emp_suspicious') v = Math.max(v + 1, Math.round(v * 1.25));
+      else if (state.emp.persId === 'emp_kind') v = Math.max(1, Math.round(v * 0.75));
+    }
+
     if (typeof pc[k] === 'number') {
       pc[k] = k === 'silver' ? Math.max(0, pc[k] + v) : Math.max(0, Math.min(100, pc[k] + v));
       msgs.push(`${FX_LABELS[k] || k}${v >= 0 ? '+' : ''}${v}`);
@@ -62,7 +83,18 @@ export function getMaskMods(state: GameState): MaskEffectMods {
       poisonShield: false
     };
   }
-  return MASK_EFFECTS[state.pc.maskId] || MASK_EFFECTS.mask_innocent;
+  const base = MASK_EFFECTS[state.pc.maskId] || MASK_EFFECTS.mask_innocent;
+  if (state.pc.maskId === 'mask_innocent' && (state.pc.traitIds || []).includes('trait_weak')) {
+    return {
+      ...base,
+      label: '【体弱词条翻倍】做局暴露-24% · 滑胎定罪+24% · 翻牌+8% · 防暗毒',
+      tablet: base.tablet * 2,
+      lure: base.lure * 2,
+      scExp: base.scExp * 2,
+      frame: base.frame * 2
+    };
+  }
+  return base;
 }
 
 export interface MaskCrackResult {
@@ -276,15 +308,60 @@ export function hasSafeOuterPass(state: GameState): { ok: boolean; reason: strin
   const hasMakeup = (state.items.find((x) => x.id === 'intel_makeup_kit')?.qty || 0) > 0;
   const hasMap = (state.items.find((x) => x.id === 'rare_map_escape')?.qty || 0) > 0;
   const lu = state.npcs.find((n) => n.id === 'lu');
+  const offHuo = (state.courtOfficials || []).find((o) => o.id === 'off_huo');
   if (hasPass) return { ok: true, reason: '持「出宫腰牌与男装凭证」安然出宫' };
   if (hasMakeup) return { ok: true, reason: '借「梨园易容匣」巧装混出宫门' };
   if (lu && lu.bond >= 60) return { ok: true, reason: '禁军统领陆沉舟暗中放行' };
+  if (offHuo && (offHuo.bond >= 65 || offHuo.dirtFound)) return { ok: true, reason: '九门提督霍无忌密令九门免盘查放行' };
   if (hasMap) return { ok: true, reason: '循「皇城密道图」悄然出城' };
   if (state.pc.rankIdx >= 6) return { ok: true, reason: '高位妃嫔仪仗合规出宫省亲' };
   if (state.outerPass?.grantedXunKey === getCurXunKey(state)) {
     return { ok: true, reason: state.outerPass.method || '本旬临时放行出宫' };
   }
   return { ok: false, reason: '宫禁森严，尚无出宫资格' };
+}
+
+/** 新开局精准结算六大出身与十二天赋词条的真实初始加成 */
+export function applyCreationBonuses(
+  state: GameState,
+  originFx: FxRecord | undefined
+): string[] {
+  const notes: string[] = [];
+  if (originFx) applyFx(state, originFx);
+  const ogId = state.pc.originId;
+  if (ogId === 'origin_scholar') {
+    const dw = state.npcs.find((n) => n.id === 'dowager');
+    if (dw) dw.bond = Math.min(100, dw.bond + 10);
+    notes.push('书香清流：太后初始好感+10');
+  } else if (ogId === 'origin_prime') {
+    ['queen', 'hua'].forEach((id) => {
+      const n = state.npcs.find((x) => x.id === id);
+      if (n) n.hostility = Math.min(100, (n.hostility || 20) + 15);
+    });
+    notes.push('名门嫡出：高位妃嫔警觉敌意+15');
+  }
+
+  const traits = state.pc.traitIds || [];
+  if (traits.includes('trait_beauty')) applyFx(state, { beauty: 20 });
+  if (traits.includes('trait_sharp')) applyFx(state, { cunning: 15 });
+  if (traits.includes('trait_lucky')) applyFx(state, { luck: 20 });
+  if (traits.includes('trait_weak')) applyFx(state, { health: -12 });
+  if (traits.includes('trait_occult')) {
+    const m = state.npcs.find((n) => n.id === 'rom_master');
+    const dw = state.npcs.find((n) => n.id === 'dowager');
+    if (m) m.bond = Math.min(100, m.bond + 10);
+    if (dw) dw.bond = Math.min(100, dw.bond + 10);
+    notes.push('通晓星象：太后与国师初始好感+10');
+  }
+  if (traits.includes('trait_rebirth')) {
+    applyFx(state, { cunning: 20 });
+    const hua = state.npcs.find((n) => n.id === 'hua');
+    if (hua) {
+      hua.dirtHeld = true;
+      notes.push(`前世残梦：开局已揭晓「${hua.name}」的隐秘把柄！`);
+    }
+  }
+  return notes;
 }
 
 export function getPrincessMarriageFx(faction: string): { fx: FxRecord; text: string } {

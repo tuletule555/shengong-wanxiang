@@ -39,16 +39,25 @@ export function settleEstateMonth(
 
   if (est.mode === 'treasury') {
     est.auditRisk = Math.max(0, est.auditRisk - 14);
-    applyFx(state, { suspicion: -8, favor: 5, prestige: 6 });
+    const isMiser = state.emp.persId === 'emp_miser';
+    applyFx(state, {
+      suspicion: isMiser ? -12 : -8,
+      favor: isMiser ? 9 : 5,
+      prestige: isMiser ? 10 : 6
+    });
     est.ledger.unshift({
       date: `${state.era}${state.year}年·${state.month}月`,
-      text: '本月暗庄盈余尽数捐充国库（忌惮-8，风险-14%）'
+      text: isMiser
+        ? '本月暗庄盈余尽数捐充国库（务实帝王大悦！忌惮-12，圣宠+9）'
+        : '本月暗庄盈余尽数捐充国库（忌惮-8，风险-14%）'
     });
     return {
       ok: true,
       netGain: 0,
       events: [],
-      message: '义捐国库获圣上盛赞！帝王忌惮 -8、圣宠 +5、威望 +6',
+      message: isMiser
+        ? '义捐国库正中务实圣上心怀！帝王忌惮 -12、圣宠 +9、威望 +10！'
+        : '义捐国库获圣上盛赞！帝王忌惮 -8、圣宠 +5、威望 +6',
       sfx: 'reward'
     };
   }
@@ -61,6 +70,7 @@ export function settleEstateMonth(
         ? { name: '行情平稳', mult: 1.0 }
         : { name: '市井萧条', mult: 0.62 };
   const modeMult = est.mode === 'smuggle' ? 1.55 : 1.0;
+  const wealthyMult = (state.pc.traitIds || []).includes('trait_wealthy') ? 1.3 : 1.0;
   let netGain = 0;
   const events: string[] = [];
 
@@ -83,7 +93,7 @@ export function settleEstateMonth(
       }
     } else {
       const raw = (sh.minY || 40) + rng() * ((sh.maxY || 80) - (sh.minY || 40));
-      const earn = Math.round(raw * market.mult * modeMult);
+      const earn = Math.round(raw * market.mult * modeMult * wealthyMult);
       netGain += earn;
       if (sh.id === 'teahouse') applyFx(state, { cunning: 2 });
       if (sh.id === 'brothel') applyFx(state, { cunning: 3, family: 2 });

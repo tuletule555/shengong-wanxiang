@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { X } from 'lucide-vue-next';
 import { getHeadUrl } from '@/data/assets';
 import { EMP_PERSONALITIES, LOOKS, ORIGINS, PC_PERSONALITIES, TRAITS } from '@/data/creation';
+import { POETRY_QUIZ_POOL, type PoetryQuestion } from '@/data/flavor';
 import { MASKS, MASK_EFFECTS, PROMO_RULES, RANKS } from '@/data/items';
 import { calcGreenTabletRate } from '@/engine/formulas';
 import { useGameStore } from '@/stores/gameStore';
@@ -10,6 +11,7 @@ import type { FxRecord } from '@/types/game';
 
 const store = useGameStore();
 const sheet = computed(() => store.activeSheet!);
+const seasonInfo = computed(() => store.getMonthSeason());
 
 const invCat = ref('全部');
 const phoenixTab = ref<string>(sheet.value.props?.tab || 'rank');
@@ -43,18 +45,82 @@ const nextRankLabel = computed(() =>
       : '已居极位'
 );
 
-const dailyList: { name: string; sub: string; fx: FxRecord }[] = [
-  { name: '对镜习仪', sub: '容貌+3 · 降破绽', fx: { beauty: 3, maskCrack: -4 } },
-  { name: '闭门研卷', sub: '心计+3 · 才艺+2', fx: { cunning: 3, talent: 2 } },
-  { name: '熏香调养', sub: '体质+4 · 心境+6', fx: { health: 4, mood: 6 } },
-  { name: '药圃采药', sub: '休养生息 · 体质+2 银两+35', fx: { health: 2, silver: 35 } }
+const dailyList: { id: string; name: string; sub: string; fx: FxRecord }[] = [
+  { id: 'mirror', name: '对镜习仪', sub: '容貌+3 · 降破绽', fx: { beauty: 3, maskCrack: -4 } },
+  { id: 'study', name: '闭门研卷', sub: '心计+3 · 才艺+2', fx: { cunning: 3, talent: 2 } },
+  { id: 'incense', name: '熏香调养', sub: '体质+4 · 心境+6', fx: { health: 4, mood: 6 } },
+  { id: 'garden_herb', name: '药圃采药', sub: '休养生息 · 体质+2 银两+35', fx: { health: 2, silver: 35 } }
 ];
 
-function doDaily(a: { name: string; fx: FxRecord }) {
+function doDaily(a: { id: string; name: string; fx: FxRecord }) {
+  store.performDailyAction(a.id, a.fx, a.name);
+}
+
+// --- 曲水流觞 · 深宫飞花令 3 轮互动诗词雅集 ---
+const quizActive = ref(false);
+const quizFinished = ref(false);
+const quizQuestions = ref<PoetryQuestion[]>([]);
+const quizIdx = ref(0);
+const quizScore = ref(0);
+const quizLastFeedback = ref('');
+const quizRewardSummary = ref('');
+
+function startPoetryQuiz() {
   if (!store.consumeAp(1)) return;
-  store.applyPcFx(a.fx);
-  store.sfx('reward');
-  store.showToast(`完成起居「${a.name}」`);
+  const shuffled = [...POETRY_QUIZ_POOL].sort(() => Math.random() - 0.5);
+  quizQuestions.value = shuffled.slice(0, 3);
+  quizIdx.value = 0;
+  quizScore.value = 0;
+  quizLastFeedback.value = '';
+  quizRewardSummary.value = '';
+  quizActive.value = true;
+  quizFinished.value = false;
+  store.sfx('click');
+}
+
+function answerPoetryQuiz(optIdx: number) {
+  const q = quizQuestions.value[quizIdx.value];
+  if (!q) return;
+  const right = optIdx === q.answerIdx;
+  if (right) {
+    quizScore.value++;
+    quizLastFeedback.value = `妙哉！对句「${q.options[q.answerIdx]}」出自 ${q.source}，满座击节赞叹！`;
+    store.sfx('reward');
+  } else {
+    quizLastFeedback.value = `惜哉微差半字，正句应为「${q.options[q.answerIdx]}」（${q.source}）。`;
+    store.sfx('click');
+  }
+
+  if (quizIdx.value < quizQuestions.value.length - 1) {
+    quizIdx.value++;
+    return;
+  }
+
+  quizFinished.value = true;
+  const s = quizScore.value;
+  const isLitEmp = store.state.emp.persId === 'emp_literary';
+  const isSharp = (store.state.pc.traitIds || []).includes('trait_sharp');
+  const isMidAutumn = store.state.month === 8;
+  const mult = (isLitEmp ? 1.4 : 1) * (isSharp ? 1.15 : 1);
+
+  const fx: FxRecord = {
+    talent: Math.round((2 + s * 2) * mult),
+    mood: 3 + s * 2,
+    favor: s >= 2 ? Math.round((s === 3 ? 7 : 3) * mult) + (isMidAutumn ? 2 : 0) : 0,
+    prestige: s === 3 ? 6 : s === 2 ? 3 : 0,
+    silver: s === 3 ? 80 : s === 2 ? 30 : 0
+  };
+  store.applyPcFx(fx);
+  const bonusNote = [
+    isLitEmp ? '风雅文青帝王偏爱' : '',
+    isMidAutumn ? '桂月清辉加成' : '',
+    isSharp ? '玲珑剔透加成' : ''
+  ].filter(Boolean).join(' · ');
+  quizRewardSummary.value = `三轮飞花令答对 ${s}/3 题！${s === 3 ? '夺得今宵魁首获赐彩头银 80 两！' : s === 2 ? '才思敏捷赢得满堂彩！' : '虽未夺魁亦增几分诗心。'}${bonusNote ? `（${bonusNote}）` : ''}`;
+  if (s === 3) {
+    store.addChronicle(`御前飞花令三战全捷艳压群芳，夺得诗词魁首并获御赐彩头！`, '飞花令夺魁');
+  }
+  store.showToast(quizRewardSummary.value);
 }
 
 function interactPet(petId: string) {
@@ -229,10 +295,17 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
       <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
     </div>
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div class="parchment-subcard rounded-2xl p-2.5 space-y-0.5 border border-[#B68938]/35">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-serif-cn font-bold sheet-gold">{{ seasonInfo.elegantName }} · {{ seasonInfo.seasonLabel }}</span>
+          <span class="text-[10.5px] sheet-jade font-semibold">{{ seasonInfo.bonusHint }}</span>
+        </div>
+        <div class="text-[11px] sheet-muted leading-relaxed">{{ seasonInfo.atmosphere }}</div>
+      </div>
       <div class="grid grid-cols-2 gap-2">
         <button
           v-for="a in dailyList"
-          :key="a.name"
+          :key="a.id"
           class="parchment-subcard rounded-2xl p-3 text-left hover:brightness-95"
           @click="doDaily(a)"
         >
@@ -240,12 +313,15 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
           <div class="text-[10.5px] sheet-muted mt-0.5">{{ a.sub }} (-1 AP)</div>
         </button>
       </div>
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-3 gap-2">
+        <button class="py-2 rounded-full bg-[#B68938] text-[#1D3832] font-bold" @click="store.openSheet('poetry_quiz')">
+          曲水飞花令
+        </button>
         <button class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.openSheet('craft')">
-          制香制药工坊
+          制香制药
         </button>
         <button class="py-2 rounded-full parchment-subcard font-bold" @click="store.openSheet('fast_forward')">
-          闭门蛰伏休养
+          闭门蛰伏
         </button>
       </div>
       <div class="space-y-1.5 pt-1">
@@ -683,6 +759,53 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
         <button class="py-3 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.fastForwardMonths(1)">蛰伏 1 个月</button>
         <button class="py-3 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.fastForwardMonths(3)">蛰伏 3 个月</button>
         <button class="py-3 rounded-2xl bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="store.fastForwardMonths(6)">蛰伏半年</button>
+      </div>
+    </div>
+  </template>
+
+  <!-- 10. 曲水流觞 · 深宫飞花令 -->
+  <template v-else-if="sheet.name === 'poetry_quiz'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">曲水流觞 · 深宫飞花令</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div v-if="!quizActive" class="space-y-3">
+        <div class="parchment-subcard rounded-2xl p-3 leading-relaxed">
+          御花园曲水亭中，诸位妃嫔以花月为令、流觞接句。三轮对诗答得越多，才艺、心境与圣宠赏赐越丰厚；全中可夺魁首彩头银 80 两。
+          <span class="sheet-gold font-semibold">风雅文青帝王、桂月（八月）与「玲珑剔透」天赋均有额外加成。</span>
+        </div>
+        <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="startPoetryQuiz">
+          入席行令 (-1 AP)
+        </button>
+      </div>
+      <div v-else-if="!quizFinished && quizQuestions[quizIdx]" class="space-y-2.5">
+        <div class="flex justify-between font-bold">
+          <span class="sheet-gold">第 {{ quizIdx + 1 }} / {{ quizQuestions.length }} 轮 · 「{{ quizQuestions[quizIdx].keyword }}」字令</span>
+          <span>已对 {{ quizScore }} 句</span>
+        </div>
+        <div v-if="quizLastFeedback" class="text-[11px] sheet-muted">{{ quizLastFeedback }}</div>
+        <div class="parchment-subcard rounded-2xl p-3.5 font-serif-cn text-[13px] leading-relaxed">
+          {{ quizQuestions[quizIdx].prompt }}
+        </div>
+        <button
+          v-for="(opt, oi) in quizQuestions[quizIdx].options"
+          :key="oi"
+          class="w-full py-2.5 px-3.5 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-serif-cn font-bold text-left"
+          @click="answerPoetryQuiz(oi)"
+        >
+          {{ opt }}
+        </button>
+      </div>
+      <div v-else class="space-y-3">
+        <div class="text-[11px] sheet-muted">{{ quizLastFeedback }}</div>
+        <div class="parchment-subcard rounded-2xl p-3.5 font-bold leading-relaxed border border-[#B68938]/50">
+          {{ quizRewardSummary }}
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="startPoetryQuiz">再开一局 (-1 AP)</button>
+          <button class="py-2 rounded-full parchment-subcard font-bold" @click="store.closeSheet()">离席回宫</button>
+        </div>
       </div>
     </div>
   </template>

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { X } from 'lucide-vue-next';
 import { DOWAGER_PERSONALITIES } from '@/data/creation';
 import { ENDINGS } from '@/data/events';
+import { ENDING_EPILOGUES } from '@/data/flavor';
 import { RANKS } from '@/data/items';
 import { mapPcToDowagerPers } from '@/engine/progression';
 import { useGameStore } from '@/stores/gameStore';
@@ -227,10 +228,16 @@ const jsonText = ref('');
       <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
     </div>
     <div class="p-4 space-y-3 text-xs">
-      <div class="parchment-subcard rounded-2xl p-4 text-center space-y-1.5 border border-[#B68938]/60">
+      <div class="parchment-subcard rounded-2xl p-4 text-center space-y-2 border border-[#B68938]/60">
         <div class="text-[11px] sheet-gold font-bold">{{ endingMeta?.cat || '功成身退' }}</div>
         <div class="font-serif-cn font-bold text-lg text-[#1D3832]">{{ endingMeta?.name || '平淡终老 · 功成身退' }}</div>
-        <p class="leading-relaxed sheet-muted pt-1">{{ sheet.props?.epilogue }}</p>
+        <div
+          v-if="sheet.props?.poem || (sheet.props?.endId && ENDING_EPILOGUES[sheet.props.endId]?.poem)"
+          class="font-serif-cn text-[13px] font-semibold text-[#8E2A2A] py-1 border-y border-[#B68938]/30"
+        >
+          {{ sheet.props?.poem || ENDING_EPILOGUES[sheet.props.endId]?.poem }}
+        </div>
+        <p class="leading-relaxed sheet-muted pt-0.5 text-left">{{ sheet.props?.epilogue }}</p>
       </div>
       <div class="space-y-2">
         <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.closeSheet()">
@@ -372,6 +379,12 @@ const jsonText = ref('');
               <span class="text-[10px] sheet-gold font-normal">· {{ e.cat }}</span>
             </div>
             <div class="text-[10.5px] sheet-muted">{{ e.cond }}</div>
+            <div
+              v-if="store.state.unlockedEndings.includes(e.id) && ENDING_EPILOGUES[e.id]"
+              class="text-[11px] font-serif-cn text-[#8E2A2A] mt-0.5"
+            >
+              {{ ENDING_EPILOGUES[e.id].poem }}
+            </div>
           </div>
           <span
             class="px-2 py-0.5 rounded-full text-[10px] shrink-0 font-bold"

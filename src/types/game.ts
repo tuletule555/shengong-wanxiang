@@ -469,6 +469,7 @@ export interface CrisisState {
   title: string;
   day: number;
   maxDays: number;
+  pressure?: number;
 }
 
 export interface SchemeDraft {
@@ -524,6 +525,7 @@ export interface TheaterChoice {
   label: string;
   fx?: FxRecord;
   npcDelta?: { id: string; bond?: number; hostility?: number } | null;
+  affairIntimate?: boolean;
   msg: string;
 }
 
@@ -630,6 +632,7 @@ export interface GameState {
   outerPass: { grantedXunKey: string; method: string };
   triggeredFixedEvents: string[];
   recentEncounterKeys: string[];
+  recentSpecialIds?: string[];
   xunRumor: string;
   rumors: RumorEntry[];
   setupStep: 1 | 2 | 3;

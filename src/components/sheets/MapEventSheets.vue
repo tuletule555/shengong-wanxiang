@@ -527,4 +527,88 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
       </div>
     </div>
   </template>
+
+  <!-- 12. 三日危机 · 御前生死博弈 -->
+  <template v-else-if="sheet.name === 'crisis_battle'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between bg-[#8E2A2A]/10">
+      <span class="font-serif-cn font-bold text-base text-[#8E2A2A]">
+        三日危机 · 第 {{ store.state.crisis.day }}/{{ store.state.crisis.maxDays }} 日御前博弈
+      </span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div class="parchment-subcard rounded-2xl p-3.5 space-y-2 border border-[#8E2A2A]/40">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-serif-cn font-bold text-sm text-[#8E2A2A]">{{ store.state.crisis.title || '御前构陷风波' }}</span>
+          <span class="px-2 py-0.5 rounded-full bg-[#8E2A2A] text-white text-[10.5px] font-bold">
+            剩余 AP：{{ store.state.ap }}/{{ store.state.maxAp }}
+          </span>
+        </div>
+        <div class="space-y-1">
+          <div class="flex justify-between text-[11px] font-semibold">
+            <span>当前危机压迫度（降至 0% 立即反杀化解）</span>
+            <span :class="(store.state.crisis.pressure ?? 65) >= 75 ? 'text-[#8E2A2A] font-bold' : 'sheet-gold'">
+              {{ store.state.crisis.pressure ?? 65 }}%
+            </span>
+          </div>
+          <div class="h-2.5 rounded-full bg-black/15 overflow-hidden">
+            <div
+              class="h-full transition-all duration-300"
+              :class="(store.state.crisis.pressure ?? 65) >= 75 ? 'bg-red-700' : 'bg-[#B68938]'"
+              :style="{ width: Math.min(100, Math.max(0, store.state.crisis.pressure ?? 65)) + '%' }"
+            />
+          </div>
+          <div class="text-[10.5px] sheet-muted leading-relaxed">
+            第 3 日结算时若压迫度仍 ≥ 75%，将触发御前降位惩戒（低位且压迫 ≥ 85% 恐贬入冷宫；持有「御赐免死金牌」可抵免一次！）。
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <button
+          class="w-full py-2.5 px-3.5 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold text-left flex justify-between items-center"
+          @click="store.runCrisisAction('debate')"
+        >
+          <span>① 御前舌辩自证清白（心计/才艺检定 · 压迫-34%）</span>
+          <span class="text-[10px] opacity-85">-1 AP</span>
+        </button>
+        <button
+          class="w-full py-2.5 px-3.5 rounded-2xl bg-[#8E2A2A] text-[#FBF4E4] font-bold text-left flex justify-between items-center"
+          @click="store.runCrisisAction('counter_dirt')"
+        >
+          <span>② 抛出后宫政敌实锤把柄反杀（需握有把柄 · 压迫-58%）</span>
+          <span class="text-[10px] opacity-85">-1 AP</span>
+        </button>
+        <button
+          class="w-full py-2.5 px-3.5 rounded-2xl parchment-subcard font-bold text-left flex justify-between items-center"
+          @click="store.runCrisisAction('bribe_note')"
+        >
+          <span>③ 递「串供暗条」或 120两疏通慎刑司（压迫-42%）</span>
+          <span class="text-[10px] sheet-muted">-1 AP</span>
+        </button>
+        <button
+          class="w-full py-2.5 px-3.5 rounded-2xl parchment-subcard font-bold text-left flex justify-between items-center"
+          @click="store.runCrisisAction('call_backer')"
+        >
+          <span>④ 叩请高好感靠山保驾（太后/皇后/陆沉舟/暗盟 · 压迫-48%）</span>
+          <span class="text-[10px] sheet-muted">-1 AP</span>
+        </button>
+        <button
+          class="w-full py-2.5 px-3.5 rounded-2xl border border-[#8E2A2A]/35 text-[#8E2A2A] font-bold text-left flex justify-between items-center"
+          @click="store.runCrisisAction('concede')"
+        >
+          <span>⑤ 弃车保帅主动请罪散银稳局（至多80两 · 压迫-38%）</span>
+          <span class="text-[10px]">-1 AP</span>
+        </button>
+      </div>
+
+      <button
+        v-if="store.state.ap <= 0"
+        class="w-full py-2.5 rounded-full bg-[#B68938] text-[#1D3832] font-serif-cn font-bold"
+        @click="store.closeSheet(); store.advanceXun()"
+      >
+        本日行动点已尽 · 推进至危机下一日
+      </button>
+    </div>
+  </template>
 </template>

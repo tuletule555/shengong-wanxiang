@@ -37,6 +37,8 @@ export interface AdvanceXunResult {
   autoSaveLabel?: string;
   fixedEvent?: FixedAnnualEventRuntime;
   shouldTrySpecialEvent?: boolean;
+  fatalEndingId?: string;
+  fatalEndingNote?: string;
   sfx: 'advance' | 'reward' | 'warn';
 }
 
@@ -462,6 +464,16 @@ export function checkMonthlyRankAndDanger(
   }
   if (bonusMsgs.length) floats.push('人脉红利：' + bonusMsgs.slice(0, 3).join(' · '));
 
+  // 帝王性格月度真实动态：风流薄情衰减、偏执深情锁宠、宽厚守成降暴戾
+  if (state.emp.persId === 'emp_playboy' && state.pc.favor > 20) {
+    state.pc.favor = Math.max(15, state.pc.favor - 3);
+    floats.push('风流帝心易移（圣宠-3）');
+  } else if (state.emp.persId === 'emp_obsessive' && state.pc.favor >= 80) {
+    state.pc.favor = Math.min(100, state.pc.favor + 1);
+  } else if (state.emp.persId === 'emp_kind' && state.emp.tyranny > 0) {
+    state.emp.tyranny = Math.max(0, state.emp.tyranny - 1);
+  }
+
   // 仇恨反噬
   const haters80 = state.npcs.filter((n) => n.unlocked && n.id !== 'emperor' && (n.hostility || 0) >= 80);
   const haters50 = state.npcs.filter((n) => n.unlocked && n.id !== 'emperor' && (n.hostility || 0) >= 50 && (n.hostility || 0) < 80);
@@ -469,7 +481,7 @@ export function checkMonthlyRankAndDanger(
     const foe = haters80[Math.floor(rng() * haters80.length)];
     state.pc.favor = Math.max(0, state.pc.favor - 6);
     state.pc.suspicion = Math.min(100, state.pc.suspicion + 8);
-    state.crisis = { active: true, title: `${foe.name}联合政敌御前发难`, day: 1, maxDays: 3 };
+    state.crisis = { active: true, title: `${foe.name}联合政敌御前发难`, day: 1, maxDays: 3, pressure: 70 };
     state.chronicles.unshift({
       date: `${state.era}${state.year}年·${state.month}月`,
       title: `死仇发难 · ${foe.name}御前构陷`,
@@ -498,11 +510,110 @@ export function checkMonthlyRankAndDanger(
   // 帝王忌惮爆表（>=95）触发御前自辩危机
   if (state.pc.suspicion >= 95 && !state.crisis.active) {
     state.pc.suspicion = 80;
-    state.crisis = { active: true, title: '帝王猜忌爆表 · 御前自证清白', day: 1, maxDays: 3 };
+    state.crisis = { active: true, title: '帝王猜忌爆表 · 御前自证清白', day: 1, maxDays: 3, pressure: 72 };
     toasts.push('警报！帝王忌惮已达顶峰，圣上召你御前对质，切入三日危机模式！');
   }
 
   return { toasts, floats, edict, triggerTyrantEvent };
+}
+
+export type CrisisActionKind = 'debate' | 'counter_dirt' | 'bribe_note' | 'call_backer' | 'concede';
+
+/** 三日危机专属御前破局行动（消耗 1 AP，真实降低压迫度甚至反杀政敌） */
+export function resolveCrisisAction(
+  state: GameState,
+  kind: CrisisActionKind,
+  rng: () => number = Math.random
+): { ok: boolean; resolved: boolean; message: string; sfx: 'reward' | 'warn' | 'drama' } {
+  if (!state.crisis.active) {
+    return { ok: false, resolved: false, message: '当前并未处于三日危机之中', sfx: 'warn' };
+  }
+  const curP = typeof state.crisis.pressure === 'number' ? state.crisis.pressure : 65;
+
+  if (kind === 'debate') {
+    if (!consumeAp(state, 1, rng)) return { ok: false, resolved: false, message: '本日行动点已耗尽，请推进至危机下一日', sfx: 'warn' };
+    const rate = Math.min(92, 34 + Math.round(state.pc.cunning * 0.42 + state.pc.talent * 0.2) + ((state.pc.traitIds || []).includes('trait_silver_tongue') ? 14 : 0));
+    if (rng() * 100 < rate) {
+      state.crisis.pressure = Math.max(0, curP - 34);
+      applyFx(state, { cunning: 3, prestige: 3 });
+      if (state.crisis.pressure <= 0) {
+        state.crisis.active = false;
+        applyFx(state, { prestige: 8, favor: 6, suspicion: -10 });
+        addChronicle(state, `三日危机「${state.crisis.title}」中舌战群雄自证清白，反获御前嘉奖！`, '绝境逆转');
+        return { ok: true, resolved: true, message: '字字珠玑彻底击碎构陷！危机提前化解（威望+8 · 圣宠+6 · 忌惮-10）！', sfx: 'reward' };
+      }
+      return { ok: true, resolved: false, message: `御前舌辩条理分明，危机压迫骤降 -34（当前 ${state.crisis.pressure}%）`, sfx: 'reward' };
+    }
+    state.crisis.pressure = Math.min(100, curP + 8);
+    applyFx(state, { suspicion: 4 });
+    return { ok: true, resolved: false, message: `辩词略有疏漏遭政敌抢白，危机压迫反升至 ${state.crisis.pressure}%`, sfx: 'warn' };
+  }
+
+  if (kind === 'counter_dirt') {
+    const heldNpc = state.npcs.find((n) => n.group === 'harem' && n.dirtHeld);
+    if (!heldNpc) return { ok: false, resolved: false, message: '手中尚未握有后宫政敌的实锤把柄', sfx: 'warn' };
+    if (!consumeAp(state, 1, rng)) return { ok: false, resolved: false, message: '本日行动点已耗尽', sfx: 'warn' };
+    heldNpc.dirtHeld = false;
+    heldNpc.hostility = 100;
+    state.crisis.pressure = Math.max(0, curP - 58);
+    applyFx(state, { prestige: 10, cunning: 6, ruthless: 5, suspicion: -12 });
+    if (state.crisis.pressure <= 0) {
+      state.crisis.active = false;
+      addChronicle(state, `御前绝境当众抛出「${heldNpc.name}」实锤把柄反杀翻盘，满座震动！`, '亮剑反杀');
+      return { ok: true, resolved: true, message: `当庭亮出「${heldNpc.name}」实锤罪证绝地反杀！危机彻底粉碎！`, sfx: 'reward' };
+    }
+    return { ok: true, resolved: false, message: `反咬「${heldNpc.name}」令局势大逆转，压迫度暴降 -58（当前 ${state.crisis.pressure}%）！`, sfx: 'reward' };
+  }
+
+  if (kind === 'bribe_note') {
+    const note = state.items.find((x) => x.id === 'scheme_confess_note' && x.qty > 0);
+    if (!note && state.pc.silver < 120) {
+      return { ok: false, resolved: false, message: '既无「串供暗条」又缺 120 两银打点慎刑司', sfx: 'warn' };
+    }
+    if (!consumeAp(state, 1, rng)) return { ok: false, resolved: false, message: '本日行动点已耗尽', sfx: 'warn' };
+    if (note) note.qty--;
+    else state.pc.silver -= 120;
+    state.crisis.pressure = Math.max(0, curP - 42);
+    applyFx(state, { suspicion: -6 });
+    if (state.crisis.pressure <= 0) {
+      state.crisis.active = false;
+      addChronicle(state, `暗中疏通慎刑司并递出串供口风，成功平息「${state.crisis.title}」。`, '慎刑平息');
+      return { ok: true, resolved: true, message: '慎刑司翻供结案！三日危机彻底平息！', sfx: 'reward' };
+    }
+    return { ok: true, resolved: false, message: `${note ? '动用串供暗条' : '重银120两打点'}奏效，危机压迫 -42（当前 ${state.crisis.pressure}%）`, sfx: 'reward' };
+  }
+
+  if (kind === 'call_backer') {
+    const dw = state.npcs.find((n) => n.id === 'dowager' && n.bond >= 60);
+    const q = state.npcs.find((n) => n.id === 'queen' && n.bond >= 60);
+    const lu = state.npcs.find((n) => n.id === 'lu' && n.bond >= 65);
+    const offAlly = state.courtOfficials.find((o) => o.bond >= 65);
+    const backer = dw?.name || q?.name || lu?.name || offAlly?.name;
+    if (!backer) {
+      return { ok: false, resolved: false, message: '须有太后/皇后好感≥60、陆沉舟≥65 或前朝暗盟交情≥65 方可请动靠山保驾', sfx: 'warn' };
+    }
+    if (!consumeAp(state, 1, rng)) return { ok: false, resolved: false, message: '本日行动点已耗尽', sfx: 'warn' };
+    state.crisis.pressure = Math.max(0, curP - 48);
+    applyFx(state, { suspicion: -8, prestige: 4 });
+    if (state.crisis.pressure <= 0) {
+      state.crisis.active = false;
+      addChronicle(state, `危难之际得「${backer}」亲自出面保举作保，风波烟消云散！`, '贵人保驾');
+      return { ok: true, resolved: true, message: `「${backer}」力排众议为你担保！危机圆满化解！`, sfx: 'reward' };
+    }
+    return { ok: true, resolved: false, message: `「${backer}」出面周旋保驾，压迫度骤降 -48（当前 ${state.crisis.pressure}%）`, sfx: 'reward' };
+  }
+
+  // concede: 弃车保帅
+  if (!consumeAp(state, 1, rng)) return { ok: false, resolved: false, message: '本日行动点已耗尽', sfx: 'warn' };
+  const pay = Math.min(state.pc.silver, 80);
+  state.pc.silver -= pay;
+  applyFx(state, { prestige: -6, suspicion: -10 });
+  state.crisis.pressure = Math.max(0, curP - 38);
+  if (state.crisis.pressure <= 0) {
+    state.crisis.active = false;
+    return { ok: true, resolved: true, message: `忍痛自罚并散银 ${pay} 两消灾，总算度过此次风波`, sfx: 'drama' };
+  }
+  return { ok: true, resolved: false, message: `主动请罪散银 ${pay} 两稳住御前，压迫降至 ${state.crisis.pressure}%`, sfx: 'drama' };
 }
 
 /** 结算立后大议（修复原原型 rankIdx = 8 越界 Bug：正确设为 rankIdx = 7 中宫皇后） */
@@ -639,16 +750,43 @@ export function advanceXun(
     state.crisis.day++;
     state.ap = state.maxAp;
     if (state.crisis.day > state.crisis.maxDays) {
+      const pressure = typeof state.crisis.pressure === 'number' ? state.crisis.pressure : 40;
+      const crisisTitle = state.crisis.title;
       state.crisis.active = false;
-      applyFx(state, { prestige: 6, cunning: 4 });
-      state.chronicles.unshift({
-        date: `${state.era}${state.year}年·${state.month}月`,
-        title: `化险为夷：${state.crisis.title}`,
-        detail: '历时三日贴身博弈，成功破局并恢复常规年轮。'
-      });
-      result.toasts.push(`危机「${state.crisis.title}」已平稳化解，切回常规月度推进`);
+      state.crisis.pressure = 0;
+
+      if (pressure >= 75) {
+        const amnesty = state.items.find((x) => x.id === 'rare_amnesty_plate' && x.qty > 0);
+        if (amnesty) {
+          amnesty.qty--;
+          applyFx(state, { suspicion: -15 });
+          addChronicle(state, `三日危机「${crisisTitle}」陷入绝境，危急关头献出「御赐免死金牌」保命过关！`, '金牌挡灾');
+          result.toasts.push('危急关头献出「御赐免死金牌」挡下一劫，保住位分与性命！');
+          result.sfx = 'warn';
+        } else if (state.pc.rankIdx === 0 && pressure >= 85) {
+          result.fatalEndingId = 'end_cold_palace';
+          result.fatalEndingNote = `在「${crisisTitle}」三日对质中未能扭转劣势，最终罪名坐实被打入冷宫。`;
+          result.sfx = 'warn';
+        } else {
+          if (state.pc.rankIdx > 0) state.pc.rankIdx--;
+          applyFx(state, { prestige: -12, favor: -10 });
+          addChronicle(state, `三日危机「${crisisTitle}」应对不力，遭御前降位为「${RANKS[state.pc.rankIdx].name}」以儆效尤！`, '危机受罚');
+          result.toasts.push(`危机压迫过高！遭御前重罚降为「${RANKS[state.pc.rankIdx].name}」（威望-12 · 圣宠-10）`);
+          result.sfx = 'warn';
+        }
+      } else {
+        applyFx(state, { prestige: 6, cunning: 4 });
+        state.chronicles.unshift({
+          date: `${state.era}${state.year}年·${state.month}月`,
+          title: `化险为夷：${crisisTitle}`,
+          detail: '历时三日贴身博弈，成功破局并恢复常规年轮。'
+        });
+        result.toasts.push(`危机「${crisisTitle}」已平稳化解，切回常规月度推进`);
+      }
     } else {
-      result.toasts.push(`危机模式：进入第 ${state.crisis.day}/${state.crisis.maxDays} 日贴身博弈`);
+      result.toasts.push(
+        `危机模式：进入第 ${state.crisis.day}/${state.crisis.maxDays} 日（当前压迫 ${state.crisis.pressure ?? 65}%，点击顶部红标可御前破局！）`
+      );
     }
     return result;
   }
@@ -670,9 +808,16 @@ export function advanceXun(
     if (monthlyRes.edict) result.edict = monthlyRes.edict;
     if (monthlyRes.triggerTyrantEvent) result.triggerTyrantEvent = true;
 
+    if (state.pc.health <= 0) {
+      result.fatalEndingId = 'end_poison';
+      result.fatalEndingNote = '长年深宫劳顿加之暗疾侵蚀，体质耗尽油尽灯枯，香消玉殒于翠微宫。';
+      result.sfx = 'warn';
+      return result;
+    }
+
     if (state.affair.risk >= 35 && !state.crisis.active && rng() * 100 < state.affair.risk - 15) {
       state.affair.risk = Math.max(0, state.affair.risk - 45);
-      state.crisis = { active: true, title: '私通御前大案 · 对质自辩', day: 1, maxDays: 3 };
+      state.crisis = { active: true, title: '私通御前大案 · 对质自辩', day: 1, maxDays: 3, pressure: 75 };
       state.chronicles.unshift({
         date: `${state.era}${state.year}年·${state.month}月`,
         title: '私情走漏 · 御前告发',

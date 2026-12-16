@@ -69,8 +69,8 @@ describe('全量静态配置基线验收（对齐 PRD V3.0 与原原型）', () 
     expect(DEFAULT_PALACE_SERVANTS.length).toBe(8);
     expect(RECRUITABLE_SERVANTS.length).toBe(4);
     expect(DEFAULT_OTHER_HEIRS.length).toBe(5);
-    expect(FIXED_ANNUAL_EVENTS.length).toBe(11);
-    expect(SPECIAL_EVENTS.length).toBeGreaterThanOrEqual(12);
+    expect(FIXED_ANNUAL_EVENTS.length).toBe(18);
+    expect(SPECIAL_EVENTS.length).toBeGreaterThanOrEqual(42);
     expect(ENDINGS.length).toBe(20);
     expect(API_PROVIDERS.length).toBe(14);
   });
@@ -114,6 +114,7 @@ describe('核心引擎零 DOM 逻辑与已修复运行时 Bug 回归测试', () 
     expect(state.chronicles[0].title).toBe('测试标题');
 
     // 验证 applyFx 兼容旧别名 vigilance/power -> suspicion/family
+    state.emp.persId = 'emp_neutral_test';
     state.pc.suspicion = 20;
     state.pc.family = 30;
     applyFx(state, { vigilance: 5, power: 10 });

@@ -17,6 +17,7 @@ import type { FxRecord } from '@/types/game';
 const store = useGameStore();
 const pc = computed(() => store.isPcMode);
 const nextEvent = computed(() => getNextFixedEvent(store.state));
+const seasonInfo = computed(() => store.getMonthSeason());
 
 const dailyActions: { id: string; name: string; sub: string; fx: FxRecord }[] = [
   { id: 'mirror', name: '对镜习仪', sub: '容貌+3 · 降破绽', fx: { beauty: 3, maskCrack: -4 } },
@@ -31,11 +32,8 @@ const consortLabel = computed(() => {
   return '承恩';
 });
 
-function doDaily(a: { name: string; fx: FxRecord }) {
-  if (!store.consumeAp(1)) return;
-  store.sfx('reward');
-  store.applyPcFx(a.fx);
-  store.showToast(`在翠微宫完成「${a.name}」`);
+function doDaily(a: { id: string; name: string; fx: FxRecord }) {
+  store.performDailyAction(a.id, a.fx, a.name);
 }
 
 function quickGotoRoom(roomKey: string) {
@@ -115,10 +113,16 @@ function quickGotoRoom(roomKey: string) {
     </div>
 
     <div class="col-span-5 min-h-0 flex flex-col justify-center gap-3 overflow-y-auto thin-scroll pr-1">
-      <div class="ink-card-strong rounded-3xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
+      <div class="ink-card-strong rounded-3xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
           <span class="font-serif-cn font-bold text-sm text-[#F5DC9F]">翠微宫起居 · 寝殿修习</span>
           <div class="flex gap-1.5">
+            <button
+              class="px-2.5 py-1 rounded-full bg-[#B68938]/30 border border-[#DFC793]/40 hover:bg-[#B68938]/50 text-[#FBF4E4] text-[10.5px] font-semibold"
+              @click="store.sfx('click'); store.openSheet('poetry_quiz')"
+            >
+              飞花令
+            </button>
             <button
               class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[10.5px]"
               @click="store.sfx('click'); store.openSheet('craft')"
@@ -132,6 +136,13 @@ function quickGotoRoom(roomKey: string) {
               蛰伏
             </button>
           </div>
+        </div>
+        <div class="p-2.5 rounded-2xl bg-black/20 border border-[#DFC793]/20 text-[11px] space-y-0.5">
+          <div class="flex items-center justify-between">
+            <span class="font-serif-cn font-bold text-[#7CE3CC]">{{ seasonInfo.elegantName }} · {{ seasonInfo.seasonLabel }}</span>
+            <span class="text-[10px] text-[#F5DC9F]">{{ seasonInfo.bonusHint }}</span>
+          </div>
+          <div class="opacity-80 leading-relaxed">{{ seasonInfo.atmosphere }}</div>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <button

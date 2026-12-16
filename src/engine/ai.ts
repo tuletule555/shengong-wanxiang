@@ -118,15 +118,74 @@ export function resolveProtocol(profile: ApiProfile): 'openai' | 'anthropic' | '
   return 'openai';
 }
 
-export function buildLocalFallbackReply(userText: string): AiReplyResult {
+/**
+ * 本地智能古风嘴炮裁判引擎：
+ * 当未配置外部 LLM API Key 时，基于玩家话术意图 + 假面 + 巧舌如簧词条动态推演古风回应与差异化属性变化
+ */
+export function buildLocalFallbackReply(userText: string, state?: GameState): AiReplyResult {
+  const txt = userText.trim();
+  const short = txt.slice(0, 26);
+  const silverBonus = state && (state.pc.traitIds || []).includes('trait_silver_tongue') ? 2 : 0;
+
+  if (/臣妾愚钝|体弱|委屈|冤枉|不敢|求|哭|泪|怜|身子|病/.test(txt)) {
+    const maskExtra = state?.pc.maskId === 'mask_innocent' ? 3 : 0;
+    return {
+      narrative: `你垂眸敛袖、声带轻颤道：「${short}」。那副我见犹怜之态令旁人一时语塞，御前亦微生怜惜。`,
+      fx: { favor: 4 + maskExtra + silverBonus, suspicion: -4, maskCrack: -2 },
+      npcDelta: { bond: 3, hostility: -3 },
+      usedRemote: false
+    };
+  }
+  if (/太后|祖制|宫规|圣上|陛下|礼法|凤印|大局/.test(txt)) {
+    return {
+      narrative: `你神色端凝、援引宫规大义言道：「${short}」。字字句句占尽名分法理，在场众人无不暗暗敛容。`,
+      fx: { prestige: 5 + silverBonus, suspicion: -3, cunning: 2 },
+      npcDelta: { bond: 2 },
+      usedRemote: false
+    };
+  }
+  if (/把柄|账册|证据|查|慎刑司|罪|敢|休怪|报应|走着瞧/.test(txt)) {
+    return {
+      narrative: `你唇角微扬、眼神骤冷，不紧不慢道出：「${short}」。绵里藏针的威慑令对方脸色微变、再不敢轻举妄动。`,
+      fx: { cunning: 5 + silverBonus, ruthless: 4, prestige: 3 },
+      npcDelta: { hostility: 4 },
+      usedRemote: false
+    };
+  }
+  if (/诗|词|茶|花|月|琴|画|书|风雅|明月|梅/.test(txt)) {
+    return {
+      narrative: `你借景托意、引经据典从容应答：「${short}」。满室清雅暗生，连挑剔的贵人也不禁颔首称妙。`,
+      fx: { talent: 4 + silverBonus, beauty: 2, favor: 3, mood: 3 },
+      npcDelta: { bond: 4 },
+      usedRemote: false
+    };
+  }
+  if (/银|钱|赏|礼|商|铺|利|分账|合作/.test(txt)) {
+    return {
+      narrative: `你眼波流转、不动声色抛出一笔双赢筹码：「${short}」。利益面前人心最易松动，席间气氛悄然转暖。`,
+      fx: { cunning: 4 + silverBonus, family: 3, mood: 2 },
+      npcDelta: { bond: 4, hostility: -4 },
+      usedRemote: false
+    };
+  }
+  if (/笑|荒谬|可笑|滑稽|装|演|少来|放肆|放屁|滚/.test(txt)) {
+    return {
+      narrative: `你毫不示弱地挑眉冷笑回击：「${short}」。一番犀利唇枪舌剑直刺要害，虽涨了气势却也微露锋芒。`,
+      fx: { prestige: 6 + silverBonus, ruthless: 3, maskCrack: 3 },
+      npcDelta: { hostility: 6 },
+      usedRemote: false
+    };
+  }
+
   return {
-    narrative: `你从容言道：「${userText.slice(0, 28)}」，令在场众人神色微变。`,
-    fx: { cunning: 3, prestige: 3 },
+    narrative: `你从容抬眸、不疾不徐言道：「${short}」。言辞进退得体、滴水不漏，令在场众人神色微变。`,
+    fx: { cunning: 3 + silverBonus, prestige: 3, mood: 2 },
+    npcDelta: { bond: 2 },
     usedRemote: false
   };
 }
 
-/** 调用已配置的第三方 LLM API；若未填 Key 或网络超时/跨域失败，无缝降级为本地规则引擎 */
+/** 调用已配置的第三方 LLM API；若未填 Key 或网络超时/跨域失败，无缝降级为本地智能规则引擎 */
 export async function invokeFreeTalkAi(
   state: GameState,
   location: string,
@@ -138,7 +197,7 @@ export async function invokeFreeTalkAi(
     (p) => p.id === state.settings.activeApiId
   );
   if (!active || !active.apiKey?.trim() || !active.baseUrl?.trim()) {
-    return buildLocalFallbackReply(userText);
+    return buildLocalFallbackReply(userText, state);
   }
 
   const proto = resolveProtocol(active);
@@ -216,9 +275,9 @@ export async function invokeFreeTalkAi(
         usedRemote: true
       };
     }
-    return buildLocalFallbackReply(userText);
+    return buildLocalFallbackReply(userText, state);
   } catch {
-    return buildLocalFallbackReply(userText);
+    return buildLocalFallbackReply(userText, state);
   } finally {
     if (timer) clearTimeout(timer);
   }

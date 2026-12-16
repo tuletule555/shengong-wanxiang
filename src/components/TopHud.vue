@@ -53,14 +53,15 @@ function openSettings() {
           </div>
           <div class="flex items-center gap-1.5">
             <span class="text-[11px] text-[#FAF7F0]/90 whitespace-nowrap">
-              {{ store.state.era }}{{ store.state.year }}年 · {{ store.state.month }}月
+              {{ store.state.era }}{{ store.state.year }}年 · {{ store.getMonthSeason().elegantName }}
             </span>
-            <span
+            <button
               v-if="store.state.crisis.active"
-              class="px-1.5 py-0.5 rounded-full bg-red-600/85 text-white text-[9.5px] font-bold whitespace-nowrap animate-pulse"
+              class="px-2 py-0.5 rounded-full bg-red-600/90 hover:bg-red-500 text-white text-[9.5px] font-bold whitespace-nowrap animate-pulse shadow cursor-pointer"
+              @click="store.sfx('drama'); store.openSheet('crisis_battle')"
             >
-              危机第{{ store.state.crisis.day }}/{{ store.state.crisis.maxDays }}日
-            </span>
+              危机第{{ store.state.crisis.day }}/{{ store.state.crisis.maxDays }}日 · 压迫{{ store.state.crisis.pressure ?? 65 }}%（破局）
+            </button>
           </div>
         </div>
       </div>

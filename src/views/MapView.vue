@@ -69,6 +69,22 @@ function enterSubLocation(sub: MapSubLocation, idx: number) {
   store.triggerDynamicLocEncounter(loc, sub);
 }
 
+const LOC_THEATER_POOLS: Record<string, string[]> = {
+  loc_garden: ['garden_hua', 'moon_feast', 'snow_plum'],
+  loc_dowager: ['cining_tea', 'garden_hua'],
+  loc_hospital: ['hospital_rain'],
+  loc_eunuch: ['eunuch_auction'],
+  loc_emperor: ['emperor_tea', 'court_storm'],
+  loc_queen: ['queen_audience', 'moon_feast'],
+  loc_concubines: ['garden_hua', 'snow_plum'],
+  loc_observatory: ['master_stars'],
+  loc_prison: ['cold_palace'],
+  loc_blackmarket: ['eunuch_auction', 'lantern_night'],
+  loc_teahouse: ['actor_opera', 'lantern_night'],
+  loc_academy: ['minister_meet'],
+  loc_villa: ['prince_villa', 'autumn_hunt']
+};
+
 function blindExploreLoc() {
   const loc = currentLoc.value;
   if (loc.zone === 'outer' && !outerPass.value.ok) {
@@ -76,8 +92,10 @@ function blindExploreLoc() {
     return;
   }
   if (!store.consumeAp(1)) return;
-  if (loc.theater && Math.random() < 0.45) {
-    store.triggerTheater(loc.theater);
+  const pool = LOC_THEATER_POOLS[loc.id] || (loc.theater ? [loc.theater] : []);
+  if (pool.length && Math.random() < 0.5) {
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    store.triggerTheater(pick);
   } else {
     store.triggerDynamicLocEncounter(loc, null);
   }

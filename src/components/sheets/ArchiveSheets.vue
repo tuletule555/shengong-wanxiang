@@ -258,7 +258,7 @@ function palaceSvAction(act: 'bribe' | 'perk' | 'li_mood' | 'li_whisper') {
     if (!store.consumeAp(1)) return;
     const pk = s.perkKey;
     if (pk === 'summon_boost') { store.applyPcFx({ favor: 8 }); store.state.consort.bribed = true; }
-    else if (pk === 'dowager_favor') {
+    else if (pk === 'dowager_praise' || pk === 'dowager_favor') {
       const dw = store.state.npcs.find((n) => n.id === 'dowager');
       if (dw) dw.bond = Math.min(100, dw.bond + 12);
       store.applyPcFx({ prestige: 4 });
@@ -266,11 +266,23 @@ function palaceSvAction(act: 'bribe' | 'perk' | 'li_mood' | 'li_whisper') {
       const q = store.state.npcs.find((n) => n.id === 'queen');
       if (q) q.dirtHeld = true;
       store.applyPcFx({ cunning: 6 });
-    } else if (pk === 'hua_intel') store.applyPcFx({ cunning: 6, maskCrack: -8 });
-    else if (pk === 'force_summon') store.state.consort.summoned = true;
-    else if (pk === 'food_shield') store.applyPcFx({ health: 6 });
-    else if (pk === 'prison_leak') store.applyPcFx({ cunning: 7, prestige: 5 });
-    else if (pk === 'dress_boost') store.applyPcFx({ beauty: 6, talent: 4 });
+    } else if (pk === 'hua_intel') {
+      const hua = store.state.npcs.find((n) => n.id === 'hua');
+      if (hua) hua.dirtHeld = true;
+      store.applyPcFx({ cunning: 6, maskCrack: -8 });
+    } else if (pk === 'green_tablet' || pk === 'force_summon') {
+      store.state.consort.summoned = true;
+      store.state.consort.source = '敬事房暗桩硬推绿头牌';
+    } else if (pk === 'food_shield') {
+      if (store.state.pregnancy.active && store.state.pregnancy.poisoned) {
+        store.state.pregnancy.poisoned = null;
+      }
+      store.applyPcFx({ health: 8, mood: 4 });
+    } else if (pk === 'prison_rumor' || pk === 'prison_leak') {
+      store.applyPcFx({ cunning: 7, prestige: 5, suspicion: -6 });
+    } else if (pk === 'dress_buff' || pk === 'dress_boost') {
+      store.applyPcFx({ beauty: 6, talent: 4, favor: 4 });
+    }
     store.addChronicle(`启用内廷暗桩「${s.name}」特权：${s.perkLabel}`, '暗桩建功');
     store.sfx('reward');
     store.showToast(`暗桩「${s.name}」特权生效：${s.perkLabel}`);

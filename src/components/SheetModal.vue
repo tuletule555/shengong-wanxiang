@@ -11,6 +11,7 @@ const sheet = computed(() => store.activeSheet);
 
 const chamberSet = new Set([
   'chamber_daily',
+  'poetry_quiz',
   'consort',
   'inventory',
   'phoenix',
@@ -38,6 +39,7 @@ const mapEventSet = new Set([
   'brothel',
   'miscarriage_frame',
   'tyrant_event',
+  'crisis_battle',
   'empress_selection',
   'fixed_event',
   'special_event',

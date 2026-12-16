@@ -590,3 +590,15 @@ export const FIXED_ANNUAL_EVENTS: FixedAnnualEventRuntime[] = [
         ]
       }
     ];
+
+import {
+  EXPANDED_FIXED_ANNUAL_EVENTS,
+  EXPANDED_SCENES,
+  EXPANDED_SPECIAL_EVENTS
+} from './expandedEvents';
+
+Object.assign(SCENES, EXPANDED_SCENES);
+SPECIAL_EVENTS.push(...EXPANDED_SPECIAL_EVENTS);
+FIXED_ANNUAL_EVENTS.push(...EXPANDED_FIXED_ANNUAL_EVENTS);
+FIXED_ANNUAL_EVENTS.sort((a, b) => a.year * 12 + a.month - (b.year * 12 + b.month));
+

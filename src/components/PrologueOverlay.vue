@@ -25,27 +25,48 @@ const scenes = computed(() => {
   const isMale = store.state.pc.gender === 'male';
   const originLabel = isMale ? og.maleName || og.name : og.name;
 
+  const empHookMap: Record<string, string> = {
+    emp_suspicious: '他摩挲着玉扳指，眼神深沉如渊，仿佛一眼就能看穿朝臣与秀女心底的盘算。',
+    emp_tyrant: '殿中寒意森然，方才因礼官微失仪节便令百官屏息的铁血君主，却唯独在你抬眸时停住了朱笔。',
+    emp_literary: '御案上摆着半卷墨迹未干的词稿，这位素好风雅的帝王端详你片刻，唇边忽生一丝清浅笑意。',
+    emp_playboy: '他慵懒倚在紫檀龙椅上，桃花眼微微一挑，笑称满殿胭脂之中总算来了位绝色佳人。',
+    emp_obsessive: '他的目光在你脸上停留得格外漫长，低沉嗓音落入殿中：“既进了紫禁城，往后便只许看着朕一人。”',
+    emp_kind: '这位宽厚守成的帝王眉目温和，温声问了你几句家常书画，令紧张凝重的选秀大殿霎时松快不少。',
+    emp_weak: '龙椅上的年轻天子偶有轻咳，眉宇间却藏着一丝不易察觉的隐忍，而帘后慈宁宫的目光正牢牢审视全场。',
+    emp_disguised: '他笑得如春风般无害，似对朝争毫无兴致，唯有指腹间淡淡的剑茧泄露了几分深藏不露的锋芒。',
+    emp_miser: '这位精于算计国帑的君王扫过你的素雅妆容，竟微不可察地点了点头，似极欣赏不事奢靡的节俭之风。'
+  };
+
+  const originHookMap: Record<string, string> = {
+    origin_prime: '“你是宰辅名门之后，一举一动皆系前朝权衡。翊坤宫与凤仪宫皆已盯着你，切莫因门第显赫而生骄矜。”',
+    origin_general: '“将门虎裔入宫，虽有边疆兵勋撑腰，却也最惹天子忌惮外戚握兵。今日赐居翠微宫，记住刚柔并济方能长久。”',
+    origin_scholar: '“书香清流素为哀家所重，你既有才名诗画傍身，切记慎言敏行，莫叫风雅成了招忌的由头。”',
+    origin_merchant: '“富贾之女虽出身寒微，但银钱通神、耳目灵通未尝不是筹码。进了这道朱门，光有银子还不够，得学会借势。”',
+    origin_poor: '“寒门无依却也最无累赘，深宫里多少高位主位倒在母族牵连上。你能走到今日全凭自身，往后更要步步留心。”',
+    origin_fall: '“罪臣之身能得一线生机入宫，已是天恩浩荡。忍常人所不能忍，方有雪冤翻盘之日，好自为之。”'
+  };
+
   return [
     {
       bg: 'palace_hall',
       sprite: 'emperor',
       speaker: `${store.state.era}天子 · ${store.state.emp.name}`,
       tag: '序章 · 一 · 紫禁殿选',
-      text: `${store.state.era}元年三月，春风拂过九重丹陛。你以「${originLabel}」之身应选入宫，大殿之上香雾缭绕，高坐龙椅的天子「${store.state.emp.name}」（${empPers.name}）目光掠过丹墀，朱笔一挥，亲定留牌。`
+      text: `${store.state.era}元年仲春，香雾漫过太和殿九重丹陛。你以「${originLabel}」之身应选入宫，高坐龙椅的「${store.state.emp.name}」（${empPers.name}）目光掠过丹墀。${empHookMap[store.state.emp.persId] || ''}朱笔一落，亲定留牌。`
     },
     {
       bg: 'cining',
       sprite: 'dowager',
       speaker: '慈宁宫 · 周太后',
       tag: '序章 · 二 · 慈宁训诫',
-      text: `“紫禁城深似海，容貌才情皆可为刃，亦能成祸。今日赐你位分「${rankName}」，居翠微宫，往后步步为营，莫负了家族与这身荣宠。”`
+      text: `${originHookMap[store.state.pc.originId] || '“紫禁城深似海，容貌才情皆可为刃，亦能成祸。”'}今日赐你位分「${rankName}」，居翠微宫，往后好自为之。`
     },
     {
       bg: 'chamber',
       sprite: store.state.pc.lookId,
       speaker: `${rankName} · ${store.state.pc.name}`,
       tag: '序章 · 三 · 翠微初启',
-      text: `朱门在身后缓缓合拢，贴身大宫女青黛端来热茶，轻声禀报六宫风向。红墙碧瓦之下，你是独善其身、宠冠六宫、母仪天下，还是掀翻棋盘登临绝顶——一切，自今日启程。`
+      text: `朱门在身后缓缓合拢，贴身大宫女青黛端来温热蒙顶茶，悄声递上六宫主位名录与本旬风声。红墙高瓦之下，你是独善其身、执子白首、母仪天下，还是掀翻棋盘登临九五——一切，自今日启程。`
     }
   ];
 });

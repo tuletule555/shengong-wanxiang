@@ -8,8 +8,11 @@ import {
   PC_PERSONALITIES
 } from '@/data/creation';
 import { ENDINGS, SCENES, SPECIAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
+import { NPC_MOOD_LINES } from '@/data/expandedEvents';
+import { DAILY_FLAVOR_LOGS, ENDING_EPILOGUES, getMonthSeason } from '@/data/flavor';
 import { CRAFT_RECIPES, MASKS, RANKS } from '@/data/items';
 import { MAP_LOCATIONS } from '@/data/map';
+import { ROMANCE_STAGE_CHAPTERS } from '@/data/romanceStories';
 import { NPC_DYNAMIC_LINES, RECRUITABLE_SERVANTS, ROMANCE_ROUTES } from '@/data/rosters';
 import { invokeFreeTalkAi } from '@/engine/ai';
 import {
@@ -21,6 +24,7 @@ import {
 } from '@/engine/economy';
 import {
   addMaskCrack,
+  applyCreationBonuses,
   applyFx,
   calcAppeaseGiftRate,
   calcCoupOdds,
@@ -32,6 +36,7 @@ import {
   getEventVisualMeta,
   getMaskMods,
   getPrincessMarriageFx,
+  getRomanceStage,
   hasSafeOuterPass
 } from '@/engine/formulas';
 import {
@@ -48,7 +53,9 @@ import {
   evaluateQualifiedEndings,
   launchSecondGen as runLaunchSecondGen,
   processPregnancyMonth,
+  resolveCrisisAction as runResolveCrisisAction,
   settleEmpressSelection,
+  type CrisisActionKind,
   type EdictNotification
 } from '@/engine/progression';
 import {
@@ -90,6 +97,7 @@ import type {
 
 export type SheetName =
   | 'chamber_daily'
+  | 'poetry_quiz'
   | 'consort'
   | 'inventory'
   | 'phoenix'
@@ -113,6 +121,7 @@ export type SheetName =
   | 'brothel'
   | 'miscarriage_frame'
   | 'tyrant_event'
+  | 'crisis_battle'
   | 'empress_selection'
   | 'fixed_event'
   | 'special_event'
@@ -461,11 +470,18 @@ export const useGameStore = defineStore('game', () => {
     const d = state.setupDraft;
     const og = ORIGINS.find((o) => o.id === d.originId) || ORIGINS[0];
     const empPers = EMP_PERSONALITIES.find((p) => p.id === d.empPersId) || EMP_PERSONALITIES[0];
+    const fresh = createInitialGameState(state.settings);
+    Object.assign(state, fresh);
     state.era = d.era || '乾元';
     state.year = 1;
     state.month = 3;
     state.xun = 0;
     state.ap = 3;
+    state.children = [];
+    state.hasChildren = false;
+    state.selectedChildId = '';
+    state.triggeredFixedEvents = [];
+    state.recentSpecialIds = [];
     state.pc = {
       ...state.pc,
       name: d.pcName || '沈清辞',
@@ -498,7 +514,10 @@ export const useGameStore = defineStore('game', () => {
       empNpc.age = state.emp.age;
       empNpc.personality = empPers.name;
     }
-    if (state.pc.gender === 'male') state.hasChildren = false;
+    const bonusNotes = applyCreationBonuses(state, og.fx);
+    if (bonusNotes.length) {
+      addChronicle(state, `入宫天命显现：${bonusNotes.join('；')}。`, '天命入宫');
+    }
     state.tab = 'chamber';
     syncBgForTab('chamber');
     prologueOpen.value = true;
@@ -580,6 +599,124 @@ export const useGameStore = defineStore('game', () => {
             }
           }
         ]
+      },
+      {
+        title: '钦天监夜奏 · 荧惑守心问责',
+        tag: `暴君事件 · 暴戾值 ${tVal}`,
+        desc: `钦天监星官连夜密奏「天象有异，主后宫阴气太盛」，${state.emp.name}杀气腾腾召集高位主位至乾清宫问话，殿外刀斧手林立！`,
+        choices: [
+          {
+            label: '借古喻今引《尚书》解星象为祥瑞（需才艺≥68 或 通晓星象）',
+            fn: () => {
+              if (state.pc.talent >= 68 || (state.pc.traitIds || []).includes('trait_occult')) {
+                state.emp.tyranny = Math.max(0, state.emp.tyranny - 8);
+                applyPcFx({ favor: 12, prestige: 12, popularity: 6 });
+                addChronicle(state, '乾清宫妙解星象化凶为吉，稳住帝心且救六宫免遭牵连。', '妙解天象');
+                return '一番典籍推演令天子转怒为喜，大赞你乃天佑福星（圣宠+12 · 威望+12）！';
+              }
+              applyPcFx({ suspicion: 10, prestige: -6 });
+              return '释义略显牵强，虽未获罪却引来天子冷眼打量（忌惮+10）';
+            }
+          },
+          {
+            label: '主动请命替陛下往慈宁佛堂茹素祈福七日',
+            fn: () => {
+              const dw = state.npcs.find((n) => n.id === 'dowager');
+              if (dw) dw.bond = Math.min(100, dw.bond + 10);
+              applyPcFx({ health: -4, suspicion: -10, prestige: 6 });
+              return '周太后出言力保，圣上颔首准奏（忌惮-10 · 太后好感+10）';
+            }
+          }
+        ]
+      },
+      {
+        title: '御园醉酒 · 借酒试探忠奸',
+        tag: `暴君事件 · 暴戾值 ${tVal}`,
+        desc: `深秋寒夜，${state.emp.name}独饮烈酒七分醉意，突然捏住你的下颌冷声发问：“若有一日朕众叛亲离，你是随朕同去，还是另投新主？”`,
+        choices: [
+          {
+            label: '直视龙目淡然作答：“陛下剑锋所指，臣妾绝不退半步。”',
+            fn: () => {
+              applyPcFx({ favor: 14, prestige: 6, suspicion: -6 });
+              addChronicle(state, `御园寒夜伴醉帝，一番胆魄之言令${state.emp.name}动容。`, '伴醉得宠');
+              return '暴君大笑三声将披风裹在你肩头（圣宠+14 · 威望+6 · 忌惮-6）！';
+            }
+          },
+          {
+            label: '借醒酒汤与笑语化险为夷，绝不接谋逆话茬',
+            fn: () => {
+              applyPcFx({ cunning: 5, suspicion: -8, favor: 5 });
+              return '四两拨千斤转移了杀机，天子睡去后赏了一对玉镯（忌惮-8 · 心计+5）';
+            }
+          },
+          {
+            label: '趁他酒醉暗记龙案边一份密折内容（极高风险！）',
+            fn: () => {
+              if (state.pc.cunning >= 75) {
+                applyPcFx({ cunning: 10, military: 8, suspicion: 6 });
+                return '你悄无声息记下京营换防密令，收获极大（兵权+8 · 心计+10）！';
+              }
+              applyPcFx({ suspicion: 18, favor: -10 });
+              return '天子假醉试探骤然睁眼，寒意彻骨（忌惮+18 · 圣宠-10）！';
+            }
+          }
+        ]
+      },
+      {
+        title: '边报失利 · 迁怒后宫奢靡',
+        tag: `暴君事件 · 暴戾值 ${tVal}`,
+        desc: `北境八百里加急军报失利，${state.emp.name}震怒之下斥责六宫胭脂水粉靡费国帑，下令彻削各宫份例以充军饷！`,
+        choices: [
+          {
+            label: '率先捐出 120 两私房银并遣散冗余仪仗做表率',
+            fn: () => {
+              if (state.pc.silver < 120) {
+                applyPcFx({ prestige: 4, favor: 4 });
+                return '虽囊中羞涩只捐出首饰，仍换得圣上一句贤淑赞誉（圣宠+4）';
+              }
+              state.pc.silver -= 120;
+              state.emp.tyranny = Math.max(0, state.emp.tyranny - 6);
+              applyPcFx({ favor: 12, prestige: 12, popularity: 10, suspicion: -8 });
+              addChronicle(state, '边军急缺粮饷之际率先捐银百二十两充饷，满朝交口称贤！', '捐银助饷');
+              return '满朝文武皆赞你深明大义，天子亲笔嘉奖（威望+12 · 民望+10 · 圣宠+12）！';
+            }
+          },
+          {
+            label: '顺水推舟检举某宫私建暖阁铺张浪费',
+            fn: () => {
+              const foe = state.npcs.find((n) => n.group === 'harem' && n.unlocked);
+              if (foe) foe.hostility = Math.min(100, foe.hostility + 18);
+              applyPcFx({ favor: 8, ruthless: 8, silver: 60 });
+              return '政敌遭罚抄私库，你反领了一笔清廉赏银（银+60 · 狠辣+8 · 圣宠+8）';
+            }
+          }
+        ]
+      },
+      {
+        title: '深夜急召 · 铁腕清君侧试探',
+        tag: `暴君事件 · 暴戾值 ${tVal}`,
+        desc: `三更鼓响，养心殿忽传急旨令你即刻觐见。御案上摊着一封匿名密信，竟称你母族与前朝某位重臣过从甚密！`,
+        choices: [
+          {
+            label: '沉着逐条拆解笔迹与时日破绽，反证密信伪造（需心计≥72）',
+            fn: () => {
+              if (state.pc.cunning >= 72) {
+                applyPcFx({ prestige: 10, cunning: 6, suspicion: -14, favor: 8 });
+                addChronicle(state, '三更奉召面圣，抽丝剥茧当庭拆穿匿名诬告信，反获天子重信。', '拆穿密诬');
+                return '你一针见血点破伪造破绽，暴君当即下令严查投书之人（忌惮-14 · 威望+10）！';
+              }
+              applyPcFx({ suspicion: 12, family: -6 });
+              return '辩白未能彻底消解圣疑，母族被御史台盯梢一月（忌惮+12 · 势力-6）';
+            }
+          },
+          {
+            label: '果断自请暂避风头，交出家书由圣上亲自拆阅以明心志',
+            fn: () => {
+              applyPcFx({ suspicion: -10, family: -4, favor: 6 });
+              return '坦荡态度令暴君暂歇雷霆之怒（忌惮-10 · 圣宠+6）';
+            }
+          }
+        ]
       }
     ];
     activeTyrantEvent.value = pool[Math.floor(Math.random() * pool.length)];
@@ -626,8 +763,12 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function triggerRandomSpecialEvent(force = false) {
-    if (!force && Math.random() > 0.38) return;
-    const ev = SPECIAL_EVENTS[Math.floor(Math.random() * SPECIAL_EVENTS.length)];
+    if (!force && Math.random() > 0.42) return;
+    const recent = state.recentSpecialIds || [];
+    let candidates = SPECIAL_EVENTS.filter((e) => !recent.includes(e.id));
+    if (!candidates.length) candidates = SPECIAL_EVENTS;
+    const ev = candidates[Math.floor(Math.random() * candidates.length)];
+    state.recentSpecialIds = [ev.id, ...recent].slice(0, 8);
     activeSpecialEvent.value = ev;
     sfx('drama');
     openSheet('special_event');
@@ -686,12 +827,17 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function advanceXun() {
+    const wasCrisis = state.crisis.active;
     const res = runAdvanceXun(state);
     sfx(res.sfx);
     res.floats.forEach((f) => floatMsg(f));
     res.toasts.forEach((t) => showToast(t));
     if (res.autoSaveLabel) {
       saveToSlot('auto', res.autoSaveLabel);
+    }
+    if (res.fatalEndingId) {
+      openEndingSettlement(res.fatalEndingId, res.fatalEndingNote || '');
+      return;
     }
     if (res.edict) {
       openEdict(res.edict);
@@ -700,6 +846,8 @@ export const useGameStore = defineStore('game', () => {
         poison: res.triggerMiscarriageFrame.poison,
         wasConcealed: res.triggerMiscarriageFrame.wasConcealed
       });
+    } else if (!wasCrisis && state.crisis.active) {
+      setTimeout(() => openSheet('crisis_battle'), 180);
     } else if (res.triggerTyrantEvent) {
       setTimeout(() => triggerTyrantEvent(), 220);
     } else if (res.fixedEvent) {
@@ -738,6 +886,40 @@ export const useGameStore = defineStore('game', () => {
         if (c.npcDelta.hostility) {
           tn.hostility = Math.max(0, Math.min(100, (tn.hostility || 0) + c.npcDelta.hostility));
         }
+      }
+    }
+    // 攻略线第 3 阶段暗夜私情触发私情风险与暗孕暗线（联动太医院林太医改脉案）
+    if (c.affairIntimate && vn.npcId && vn.npcId !== 'emperor') {
+      const partner = state.npcs.find((n) => n.id === vn.npcId);
+      const riskGain = Math.max(
+        4,
+        (state.emp.persId === 'emp_obsessive' ? 24 : 16) + getMaskMods(state).affairRiskMod
+      );
+      state.affair.risk = Math.min(100, (state.affair.risk || 0) + riskGain);
+      if (partner) state.affair.lastPartnerName = partner.name;
+      if (
+        state.pc.gender === 'female' &&
+        !state.pregnancy.active &&
+        !state.consort.avoidConceive &&
+        Math.random() < 0.35
+      ) {
+        state.pregnancy = {
+          active: true,
+          discovered: false,
+          month: 0,
+          protected: false,
+          risk: 0,
+          symptomHinted: false,
+          isAffair: true,
+          fatherName: partner?.name || '神秘故人',
+          empCoverOk: false,
+          poisoned: null
+        };
+        addChronicle(
+          state,
+          `暗夜私会情难自禁（私情风险+${riskGain}%），似乎暗结珠胎，务须早赴太医院或设法承恩掩护！`,
+          '暗夜私情'
+        );
       }
     }
     if (vn.location.includes('观星台')) {
@@ -785,13 +967,10 @@ export const useGameStore = defineStore('game', () => {
         title: `${vn.location}交锋`,
         detail: reply.narrative
       });
-      const fxSummary = Object.entries(reply.fx)
-        .map(([k, v]) => `${k}${v && v > 0 ? '+' : ''}${v}`)
-        .join(' · ');
       showToast(
         reply.usedRemote
-          ? `AI 演绎生效：${reply.narrative.slice(0, 36)}`
-          : `自由应对生效：机敏舌辩，心计 +3 · 威望 +3${fxSummary ? '' : ''}`
+          ? `AI 演绎生效：${reply.narrative.slice(0, 44)}`
+          : `御前交锋：${reply.narrative.slice(0, 48)}`
       );
       state.theaterOpen = false;
       state.vn = null;
@@ -825,7 +1004,12 @@ export const useGameStore = defineStore('game', () => {
     state.recentEncounterKeys = [npc.id, ...(state.recentEncounterKeys || [])].slice(0, 4);
     const wasLocked = !npc.unlocked;
     if (wasLocked) npc.unlocked = true;
-    const lines = NPC_DYNAMIC_LINES[npc.id] || ['“真巧，竟在{sub}遇上了{pc}。”'];
+    const moodPack = NPC_MOOD_LINES[npc.id];
+    let lines = NPC_DYNAMIC_LINES[npc.id] || ['“真巧，竟在{sub}遇上了{pc}。”'];
+    if (moodPack) {
+      if ((npc.bond || 0) >= 65 && moodPack.warm.length) lines = moodPack.warm;
+      else if ((npc.hostility || 0) >= 55 && moodPack.cold.length) lines = moodPack.cold;
+    }
     const rawLine = lines[Math.floor(Math.random() * lines.length)];
     const spoken = rawLine.replace(/\{sub\}/g, subName).replace(/\{pc\}/g, state.pc.name);
     const actText = npc.activity || '缓步而行';
@@ -885,40 +1069,81 @@ export const useGameStore = defineStore('game', () => {
     openSheet('outer_quarter', { locId, passReason: pass.reason });
   }
 
-  // --- 攻略线 & 结局 ---
+  // --- 攻略线（9 人物 × 4 阶段独立剧场章节） & 结局 ---
   function romanceDate(npcId: string) {
     const n = state.npcs.find((x) => x.id === npcId);
     const rt = ROMANCE_ROUTES[npcId];
     if (!n || !rt) return;
     if (!consumeAp(1)) return;
     sfx('reward');
-    if (npcId === 'emperor') applyPcFx(rt.actFx);
-    else {
-      n.bond = Math.min(100, (n.bond || 0) + 9);
+    const romanticExtra = state.pc.persId === 'pc_romantic' ? 2 : 0;
+    const seasonExtra = state.month === 8 ? 2 : 0;
+    const baseMetric = npcId === 'emperor' ? state.pc.favor : n.bond || 0;
+    const st = getRomanceStage(baseMetric);
+
+    if (npcId === 'emperor') {
+      applyPcFx({
+        ...rt.actFx,
+        favor: (rt.actFx.favor || 0) + romanticExtra + seasonExtra
+      });
+    } else {
+      n.bond = Math.min(100, (n.bond || 0) + 7 + romanticExtra + seasonExtra);
       applyPcFx(rt.actFx);
     }
+
+    const chapters = ROMANCE_STAGE_CHAPTERS[npcId];
+    const chapter = chapters?.find((ch) => ch.stage === st.idx) || chapters?.[0];
     closeSheet();
-    state.vn = {
-      bgKey: npcId === 'wen' ? 'hospital' : npcId === 'rom_master' ? 'observatory' : npcId === 'emperor' ? 'palace_hall' : 'garden',
-      location: `${n.name} · ${rt.actName}`,
-      npcId: n.id,
-      beats: [{ speaker: `${n.title.split(' · ')[0]} · ${n.name}`, sprite: n.sprite, text: rt.line }],
-      beatIdx: 0,
-      choices: [
-        {
-          label: '执手深谈，互诉衷肠（羁绊+4 · 心境+4）',
-          fx: { mood: 4 },
-          npcDelta: npcId !== 'emperor' ? { id: n.id, bond: 4 } : null,
-          msg: `与${n.name}情意更深（羁绊再+4）`
-        },
-        {
-          label: '借机打探宫中暗流与助力（心计+5）',
-          fx: { cunning: 5 },
-          msg: `${n.name}悄声告知了数条紧要密报`
-        }
-      ],
-      done: false
-    };
+
+    if (chapter) {
+      const empName = state.emp.name || '萧景琰';
+      const beats = deepClone(chapter.beats).map((b) => ({
+        ...b,
+        speaker: b.speaker.replace(/萧景琰/g, empName),
+        text: b.text.replace(/萧景琰/g, empName)
+      }));
+      const choices: TheaterChoice[] = chapter.choices.map((ch) => ({
+        label: ch.label,
+        fx: ch.fx ? deepClone(ch.fx) : undefined,
+        npcDelta:
+          npcId !== 'emperor' && (ch.bondDelta || ch.hostilityDelta)
+            ? { id: n.id, bond: ch.bondDelta, hostility: ch.hostilityDelta }
+            : null,
+        affairIntimate: ch.affairIntimate,
+        msg: ch.msg
+      }));
+      state.vn = {
+        bgKey: chapter.bgKey,
+        location: `${n.name} · 第${chapter.stage}阶段「${chapter.title}」`,
+        npcId: n.id,
+        beats,
+        beatIdx: 0,
+        choices,
+        done: false
+      };
+    } else {
+      state.vn = {
+        bgKey: npcId === 'wen' ? 'hospital' : npcId === 'rom_master' ? 'observatory' : npcId === 'emperor' ? 'palace_hall' : 'garden',
+        location: `${n.name} · ${rt.actName}`,
+        npcId: n.id,
+        beats: [{ speaker: `${n.title.split(' · ')[0]} · ${n.name}`, sprite: n.sprite, text: rt.line }],
+        beatIdx: 0,
+        choices: [
+          {
+            label: '执手深谈，互诉衷肠（羁绊+4 · 心境+4）',
+            fx: { mood: 4 },
+            npcDelta: npcId !== 'emperor' ? { id: n.id, bond: 4 } : null,
+            msg: `与${n.name}情意更深（羁绊再+4）`
+          },
+          {
+            label: '借机打探宫中暗流与助力（心计+5）',
+            fx: { cunning: 5 },
+            msg: `${n.name}悄声告知了数条紧要密报`
+          }
+        ],
+        done: false
+      };
+    }
     state.theaterOpen = true;
   }
 
@@ -937,16 +1162,71 @@ export const useGameStore = defineStore('game', () => {
       state.unlockedEndings.push(endId);
     }
     const meta = ENDINGS.find((e) => e.id === endId);
+    const epi = ENDING_EPILOGUES[endId];
     const title = meta ? meta.name : '平淡终老 · 功成身退';
+    const fullEpilogue = customEpilogue || epi?.chronicle || meta?.cond || '深宫岁月尘埃落定，已永久收录入「结局」图鉴！';
     recordDynastyHistory(state, endId || 'custom', title);
     dynastyHistory.value = loadDynastyHistory();
     state.chronicles.unshift({
       date: `${state.era}${state.year}年·${state.month}月`,
       title: `达成终局 · ${title}`,
-      detail: customEpilogue || meta?.cond || '深宫岁月尘埃落定，已永久收录入「结局」图鉴！'
+      detail: epi ? `${epi.poem} ${fullEpilogue}` : fullEpilogue
     });
     sfx('reward');
-    openSheet('ending_settlement', { endId, epilogue: customEpilogue || meta?.cond || '' });
+    openSheet('ending_settlement', {
+      endId,
+      poem: epi?.poem || '「红墙深处浮生梦，青史留名自在心。」',
+      epilogue: fullEpilogue
+    });
+  }
+
+  // --- 寝殿沉浸起居（四时加成 + 丰富随机文案）与三日危机破局 ---
+  function performDailyAction(actionId: string, baseFx: FxRecord, actionName: string) {
+    if (!consumeAp(1)) return;
+    const pool = DAILY_FLAVOR_LOGS[actionId] || [];
+    const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+    const mergedFx: FxRecord = { ...baseFx };
+    const extraTags: string[] = [];
+
+    if (pick?.bonusFx) {
+      Object.entries(pick.bonusFx).forEach(([k, v]) => {
+        if (typeof v === 'number') (mergedFx as Record<string, number>)[k] = ((mergedFx as Record<string, number>)[k] || 0) + v;
+      });
+      if (pick.bonusHint) extraTags.push(pick.bonusHint);
+    }
+
+    // 十二月令应景微加成
+    const m = state.month;
+    if (m === 2 && actionId === 'mirror') {
+      mergedFx.beauty = (mergedFx.beauty || 0) + 1;
+      extraTags.push('杏月春衫（容貌+1）');
+    } else if (m === 4 && actionId === 'garden_herb') {
+      mergedFx.silver = (mergedFx.silver || 0) + 15;
+      extraTags.push('槐月百草（银两+15）');
+    } else if (m === 6 && actionId === 'incense') {
+      mergedFx.mood = (mergedFx.mood || 0) + 2;
+      extraTags.push('荷月避暑（心境+2）');
+    } else if (m === 7 && actionId === 'study') {
+      mergedFx.talent = (mergedFx.talent || 0) + 1;
+      extraTags.push('巧月雅集（才艺+1）');
+    } else if (m === 11 && actionId === 'study') {
+      mergedFx.cunning = (mergedFx.cunning || 0) + 1;
+      extraTags.push('冬月围炉（心计+1）');
+    }
+
+    sfx('reward');
+    applyPcFx(mergedFx);
+    const narrative = pick ? pick.text : `在翠微宫完成「${actionName}」`;
+    showToast(extraTags.length ? `${narrative} 【${extraTags.join(' · ')}】` : narrative);
+  }
+
+  function runCrisisAction(kind: CrisisActionKind) {
+    const res = runResolveCrisisAction(state, kind);
+    sfx(res.sfx);
+    showToast(res.message);
+    if (res.resolved && activeSheet.value?.name === 'crisis_battle') {
+      closeSheet();
+    }
   }
 
   function launchSecondGen(childId: string, mode: 'pc_dowager' | 'deduced' = 'pc_dowager') {
@@ -1195,6 +1475,8 @@ export const useGameStore = defineStore('game', () => {
     romanceDate,
     triggerRomanceEnding,
     openEndingSettlement,
+    performDailyAction,
+    runCrisisAction,
     launchSecondGen,
     restartFreshGame,
     useOrBuyItem,
@@ -1215,6 +1497,7 @@ export const useGameStore = defineStore('game', () => {
     calcAppeaseGiftRate: (n: any) => calcAppeaseGiftRate(state, n),
     calcFrameRate: (propId?: string) => calcFrameRate(state, propId),
     getMaskMods: () => getMaskMods(state),
+    getMonthSeason: () => getMonthSeason(state.month),
     addMaskCrack: (delta: number, reason = '') => {
       const res = addMaskCrack(state, delta, reason);
       if (res.cracked && res.message) {

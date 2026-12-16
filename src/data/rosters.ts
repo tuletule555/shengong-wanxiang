@@ -423,3 +423,9 @@ export const NPC_DYNAMIC_LINES: Record<string, string[]> = {
         '“难得在{sub}见着你，不必多礼了。陪朕走几步，说说你对近日宫中风闻的看法。”'
       ]
     };
+
+import { EXPANDED_NPC_ACTIVITIES, EXPANDED_XUN_RUMORS } from './expandedEvents';
+
+NPC_ACTIVITIES.push(...EXPANDED_NPC_ACTIVITIES);
+XUN_RUMORS_POOL.push(...EXPANDED_XUN_RUMORS);
+
