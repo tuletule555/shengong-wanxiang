@@ -1,0 +1,485 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { ArrowLeft, ChevronRight } from 'lucide-vue-next';
+import { API_PROVIDERS, PROTOCOLS } from '@/data/apiProviders';
+import { ENDINGS } from '@/data/events';
+import { computeRunAchievements } from '@/engine/progression';
+import { AudioEngine } from '@/services/audio';
+import { useGameStore } from '@/stores/gameStore';
+import type { ApiProfile, BgmTrackId, FontSizeMode, LayoutMode, SavesMap, ThemeMode } from '@/types/game';
+
+const store = useGameStore();
+const pc = computed(() => store.isPcMode);
+const currentAchs = computed(() => computeRunAchievements(store.state, store.state.lastEndingId));
+const themeNameMap: Record<ThemeMode, string> = {
+  light: '宣纸青玉',
+  crimson: '朱砂盛世',
+  dark: '烟墨暗夜'
+};
+const themeOptions: ThemeMode[] = ['light', 'crimson', 'dark'];
+const layoutOptions: { id: LayoutMode; label: string }[] = [
+  { id: 'auto', label: '自动响应' },
+  { id: 'pc', label: '桌面宽屏' },
+  { id: 'mobile', label: '移动竖屏' }
+];
+const fontSizeOptions: { id: FontSizeMode; label: string }[] = [
+  { id: 'sm', label: '雅致小号' },
+  { id: 'md', label: '标准适中' },
+  { id: 'lg', label: '舒目大号' }
+];
+const bgmTrackOptions: { id: BgmTrackId; label: string }[] = [
+  { id: 'courtyard', label: '翠微晴雪' },
+  { id: 'moonlight', label: '梅林月色' },
+  { id: 'palace', label: '紫禁晨钟' }
+];
+
+const groups = computed(() => [
+  {
+    title: '历世档案与进度',
+    items: [
+      { id: 'history', label: '历世史册与成就', desc: '查看各周目寿命、位分、达成结局与成就总览（纯览）', badge: `${store.dynastyHistory.length}世记录` },
+      { id: 'action_manual', label: '游戏手册与 20 结局图鉴', desc: '核心玩法规则说明与全 20 结局解锁条件', badge: `${store.state.unlockedEndings.length}/${ENDINGS.length}` },
+      { id: 'action_retire', label: '功成身退 · 结算与二周目', desc: '手动结算本周目，或由儿子登基开启王朝二周目', badge: `第${store.state.generation || 1}世` },
+      { id: 'action_prologue', label: '重温开局序章与新手引导', desc: '重新播放登基选秀剧场、圣旨宣读与 4 步深宫指南', badge: '沉浸体验' },
+      { id: 'saves', label: '存档管理', desc: '手动存档槽位 · 自动年档 · JSON 导入导出', badge: '4槽位' }
+    ]
+  },
+  {
+    title: '视觉与交互体验',
+    items: [
+      { id: 'style', label: '界面风格与字号', desc: '主题配色 · 对白字号 · 桌面/移动布局切换', badge: themeNameMap[store.state.settings.theme] || '宣纸青玉' },
+      { id: 'general', label: '音画与基础', desc: '古风 BGM 曲目音量 · 玉磬音效 · 自动存档', badge: store.state.settings.bgmOn ? '音乐开' : '静音' }
+    ]
+  },
+  {
+    title: 'AI 演绎引擎',
+    items: [
+      { id: 'api', label: 'AI 模型与 API 接口', desc: '14 家大模型预设 · 自定义中转与密钥配置', badge: `${store.state.settings.apiProfiles.length}项` }
+    ]
+  }
+]);
+
+const isL2Mobile = computed(() => !pc.value && store.state.settingsLevel === 2);
+const editingProfile = ref<ApiProfile | null>(null);
+const showKey = ref(false);
+
+function selectMenuItem(id: string) {
+  store.sfx('click');
+  if (id === 'action_manual') {
+    store.openSheet('manual', { tab: 'endings' });
+    return;
+  }
+  if (id === 'action_retire') {
+    store.openSheet('manual_retire');
+    return;
+  }
+  if (id === 'action_prologue') {
+    store.state.tab = 'chamber';
+    store.syncBgForTab('chamber');
+    store.prologueOpen = true;
+    return;
+  }
+  store.state.settingsTab = id;
+  if (!pc.value) store.state.settingsLevel = 2;
+}
+
+function goBack() {
+  if (isL2Mobile.value) {
+    store.sfx('click');
+    store.state.settingsLevel = 1;
+  } else {
+    store.returnFromSettings();
+  }
+}
+
+function downloadSave() {
+  const blob = new Blob([store.exportSaveJson()], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `shengong_${store.state.pc.name}_y${store.state.year}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  store.showToast('已导出 JSON 存档');
+}
+
+function startAddProvider(providerId: string) {
+  const pv = API_PROVIDERS.find((p) => p.id === providerId) || API_PROVIDERS[0];
+  editingProfile.value = {
+    id: `api_${Date.now()}`,
+    name: pv.name,
+    provider: pv.id,
+    protocol: pv.id === 'anthropic' ? 'anthropic' : pv.id === 'gemini' ? 'gemini' : 'openai',
+    baseUrl: pv.defaultUrl,
+    apiKey: '',
+    model: pv.models[0] || ''
+  };
+  showKey.value = false;
+}
+
+function saveApiProfile() {
+  if (!editingProfile.value) return;
+  const draft = { ...editingProfile.value };
+  const idx = store.state.settings.apiProfiles.findIndex((p) => p.id === draft.id);
+  const next = [...store.state.settings.apiProfiles];
+  if (idx >= 0) next[idx] = draft;
+  else next.push(draft);
+  store.updateSettings({ apiProfiles: next, activeApiId: draft.id });
+  editingProfile.value = null;
+  store.sfx('reward');
+  store.showToast(`已保存并启用「${draft.name}」`);
+}
+
+function deleteApiProfile(id: string) {
+  const next = store.state.settings.apiProfiles.filter((p) => p.id !== id);
+  const activeId = store.state.settings.activeApiId === id ? next[0]?.id || '' : store.state.settings.activeApiId;
+  store.updateSettings({ apiProfiles: next, activeApiId: activeId });
+  store.showToast('已删除该接口配置');
+}
+
+function setBgmTrack(track: BgmTrackId) {
+  store.updateSettings({ bgmTrack: track, bgmOn: true });
+  AudioEngine.restartBgm();
+}
+
+const slotDefs: { key: keyof SavesMap; title: string }[] = [
+  { key: 'auto', title: '年度自动存档' },
+  { key: 'slot1', title: '存档位 1' },
+  { key: 'slot2', title: '存档位 2' },
+  { key: 'slot3', title: '存档位 3' }
+];
+</script>
+
+<template>
+  <div class="modern-settings-page flex-1 min-h-0 flex flex-col overflow-hidden">
+    <!-- 顶栏 -->
+    <div class="modern-header px-5 py-3.5 flex items-center justify-between shrink-0 border-b border-[var(--set-divider)]">
+      <button class="flex items-center gap-1.5 text-xs font-semibold" @click="goBack">
+        <ArrowLeft class="w-4 h-4" />
+        <span>{{ isL2Mobile ? '设置列表' : '返回游戏' }}</span>
+      </button>
+      <div class="font-serif-cn font-bold text-sm tracking-wider">系统设置与档案中心</div>
+      <div class="w-16" />
+    </div>
+
+    <div class="flex-1 min-h-0 flex overflow-hidden">
+      <!-- 左侧极简菜单（无图标方框） -->
+      <aside
+        v-if="pc || !isL2Mobile"
+        class="overflow-y-auto thin-scroll p-4 space-y-5"
+        :class="pc ? 'w-[300px] border-r border-[var(--set-divider)] shrink-0' : 'flex-1'"
+      >
+        <div v-for="g in groups" :key="g.title" class="space-y-1.5">
+          <div class="px-2 text-[11px] font-semibold modern-sub">{{ g.title }}</div>
+          <div class="modern-card rounded-2xl overflow-hidden divide-y divide-[var(--set-divider)]">
+            <button
+              v-for="item in g.items"
+              :key="item.id"
+              class="w-full px-3.5 py-3 text-left flex items-center justify-between gap-2 transition hover:bg-black/5"
+              :class="pc && store.state.settingsTab === item.id ? 'bg-[var(--set-accent-soft)]' : ''"
+              @click="selectMenuItem(item.id)"
+            >
+              <div class="min-w-0">
+                <div class="text-xs font-semibold truncate">{{ item.label }}</div>
+                <div class="text-[10.5px] modern-sub truncate mt-0.5">{{ item.desc }}</div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="text-[10.5px] modern-sub">{{ item.badge }}</span>
+                <ChevronRight class="w-3.5 h-3.5 modern-sub" />
+              </div>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右侧详情区 -->
+      <section v-if="pc || isL2Mobile" class="flex-1 min-h-0 overflow-y-auto thin-scroll p-4 sm:p-6">
+        <div class="max-w-2xl mx-auto space-y-4 text-xs">
+          <!-- 历世史册与成就（纯览） -->
+          <template v-if="store.state.settingsTab === 'history'">
+            <div class="modern-card rounded-2xl p-4 space-y-3">
+              <div class="font-serif-cn font-bold text-sm">当前周目档案 · 第 {{ store.state.generation }} 世</div>
+              <div class="grid grid-cols-4 gap-2 text-center">
+                <div class="p-2 rounded-xl modern-btn-soft"><div class="text-[10px] modern-sub">位分</div><b>{{ store.currentRank.name }}</b></div>
+                <div class="p-2 rounded-xl modern-btn-soft"><div class="text-[10px] modern-sub">年岁</div><b>{{ store.state.pc.age }}岁</b></div>
+                <div class="p-2 rounded-xl modern-btn-soft"><div class="text-[10px] modern-sub">私库</div><b>{{ store.state.pc.silver }}两</b></div>
+                <div class="p-2 rounded-xl modern-btn-soft"><div class="text-[10px] modern-sub">皇嗣</div><b>{{ store.state.children.length }}人</b></div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <span v-for="a in currentAchs" :key="a" class="px-2 py-0.5 rounded-full modern-btn-soft text-[10.5px]">{{ a }}</span>
+              </div>
+              <div class="flex gap-2">
+                <button class="flex-1 py-2 rounded-xl modern-btn-soft font-semibold" @click="store.openSheet('manual', { tab: 'endings' })">
+                  查看 20 结局图鉴与手册
+                </button>
+                <button class="flex-1 py-2 rounded-xl modern-btn-primary font-semibold" @click="store.openSheet('manual_retire')">
+                  功成身退 / 开启二周目
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="font-semibold modern-sub">往期历世记录（共 {{ store.dynastyHistory.length }} 世）</div>
+              <div v-if="!store.dynastyHistory.length" class="modern-card rounded-2xl p-4 text-center modern-sub">
+                暂无已定格的历世档案，达成任意结局或功成身退后将自动记入史册。
+              </div>
+              <div
+                v-for="h in store.dynastyHistory"
+                :key="h.id"
+                class="modern-card rounded-2xl p-3.5 space-y-1"
+              >
+                <div class="flex justify-between font-bold">
+                  <span>第{{ h.generation }}世 · {{ h.pcName }}（{{ h.rankName }}）</span>
+                  <span class="modern-sub font-normal">{{ h.recordedAt }}</span>
+                </div>
+                <div>终局：<b>{{ h.endingName }}</b> · 历 {{ h.years }} 年 · 私银 {{ h.silver }} 两</div>
+              </div>
+            </div>
+          </template>
+
+          <!-- 存档管理 -->
+          <template v-else-if="store.state.settingsTab === 'saves'">
+            <div class="modern-card rounded-2xl p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-serif-cn font-bold text-sm">存档槽位管理（4 槽 + JSON）</span>
+                <div class="flex gap-1.5">
+                  <button class="px-3 py-1.5 rounded-xl modern-btn-soft font-semibold" @click="downloadSave">导出 JSON</button>
+                  <button class="px-3 py-1.5 rounded-xl modern-btn-primary font-semibold" @click="store.openSheet('import_json')">导入 JSON</button>
+                </div>
+              </div>
+              <div
+                v-for="s in slotDefs"
+                :key="s.key"
+                class="p-3 rounded-xl modern-btn-soft flex items-center justify-between gap-2"
+              >
+                <div class="min-w-0">
+                  <div class="font-bold">{{ s.title }} <span v-if="store.savesMap[s.key]" class="font-normal modern-sub">· {{ store.savesMap[s.key]?.savedAt }}</span></div>
+                  <div class="text-[11px] modern-sub truncate">{{ store.savesMap[s.key]?.summary || '空槽位' }}</div>
+                </div>
+                <div class="flex gap-1.5 shrink-0">
+                  <button v-if="store.savesMap[s.key]" class="px-3 py-1 rounded-lg modern-btn-primary font-semibold" @click="store.loadFromSlot(s.key)">读档</button>
+                  <button class="px-3 py-1 rounded-lg modern-card font-semibold" @click="store.saveToSlot(s.key, s.title)">保存</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button class="py-2.5 rounded-xl modern-card font-semibold" @click="store.setTab('title')">返回游戏首页</button>
+              <button class="py-2.5 rounded-xl modern-btn-danger font-semibold" @click="store.resetAllSaves()">清空全部存档</button>
+            </div>
+          </template>
+
+          <!-- 界面风格与字号 -->
+          <template v-else-if="store.state.settingsTab === 'style'">
+            <div class="modern-card rounded-2xl p-4 space-y-4">
+              <div class="space-y-2">
+                <div class="font-bold">界面主题配色</div>
+                <div class="grid grid-cols-3 gap-2">
+                  <button
+                    v-for="th in themeOptions"
+                    :key="th"
+                    class="py-2.5 rounded-xl font-semibold border transition"
+                    :class="store.state.settings.theme === th ? 'modern-btn-primary border-transparent' : 'modern-btn-soft border-[var(--set-border)]'"
+                    @click="store.sfx('click'); store.updateSettings({ theme: th })"
+                  >
+                    {{ themeNameMap[th] }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <div class="font-bold">桌面 / 移动端布局模式</div>
+                <div class="grid grid-cols-3 gap-2">
+                  <button
+                    v-for="lm in layoutOptions"
+                    :key="lm.id"
+                    class="py-2.5 rounded-xl font-semibold border transition"
+                    :class="store.state.settings.layoutMode === lm.id ? 'modern-btn-primary border-transparent' : 'modern-btn-soft border-[var(--set-border)]'"
+                    @click="store.sfx('click'); store.updateSettings({ layoutMode: lm.id })"
+                  >
+                    {{ lm.label }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <div class="font-bold">剧场对白字号</div>
+                <div class="grid grid-cols-3 gap-2">
+                  <button
+                    v-for="fs in fontSizeOptions"
+                    :key="fs.id"
+                    class="py-2.5 rounded-xl font-semibold border transition"
+                    :class="store.state.settings.fontSize === fs.id ? 'modern-btn-primary border-transparent' : 'modern-btn-soft border-[var(--set-border)]'"
+                    @click="store.sfx('click'); store.updateSettings({ fontSize: fs.id })"
+                  >
+                    {{ fs.label }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </template>
+
+          <!-- 音画与基础 -->
+          <template v-else-if="store.state.settingsTab === 'general'">
+            <div class="modern-card rounded-2xl p-4 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="font-bold">古风五声 BGM</div>
+                  <div class="text-[11px] modern-sub">Web Audio 实时合成古筝与竹笛</div>
+                </div>
+                <button
+                  class="px-4 py-1.5 rounded-full font-semibold"
+                  :class="store.state.settings.bgmOn ? 'modern-btn-primary' : 'modern-btn-soft'"
+                  @click="store.toggleBgm()"
+                >
+                  {{ store.state.settings.bgmOn ? '已开启' : '已静音' }}
+                </button>
+              </div>
+
+              <div class="space-y-1.5">
+                <div class="font-bold">切换古风曲目（3 首）</div>
+                <div class="grid grid-cols-3 gap-2">
+                  <button
+                    v-for="tr in bgmTrackOptions"
+                    :key="tr.id"
+                    class="py-2 rounded-xl font-semibold"
+                    :class="store.state.settings.bgmTrack === tr.id ? 'modern-btn-primary' : 'modern-btn-soft'"
+                    @click="setBgmTrack(tr.id)"
+                  >
+                    {{ tr.label }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="space-y-1">
+                <div class="flex justify-between font-bold">
+                  <span>音乐音量</span><span>{{ store.state.settings.bgmVol }}%</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  :value="store.state.settings.bgmVol"
+                  class="w-full accent-[#1E423A]"
+                  @input="store.updateSettings({ bgmVol: Number(($event.target as HTMLInputElement).value) })"
+                />
+              </div>
+
+              <div class="flex items-center justify-between">
+                <span class="font-bold">玉磬点击与事件音效</span>
+                <button
+                  class="px-4 py-1.5 rounded-full font-semibold"
+                  :class="store.state.settings.soundOn ? 'modern-btn-primary' : 'modern-btn-soft'"
+                  @click="store.updateSettings({ soundOn: !store.state.settings.soundOn })"
+                >
+                  {{ store.state.settings.soundOn ? '开' : '关' }}
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between">
+                <span class="font-bold">跨年自动存档</span>
+                <button
+                  class="px-4 py-1.5 rounded-full font-semibold"
+                  :class="store.state.settings.autoSave ? 'modern-btn-primary' : 'modern-btn-soft'"
+                  @click="store.updateSettings({ autoSave: !store.state.settings.autoSave })"
+                >
+                  {{ store.state.settings.autoSave ? '开' : '关' }}
+                </button>
+              </div>
+            </div>
+          </template>
+
+          <!-- AI API 接口配置 -->
+          <template v-else-if="store.state.settingsTab === 'api'">
+            <div class="modern-card rounded-2xl p-4 space-y-3">
+              <div class="font-serif-cn font-bold text-sm">AI 演绎引擎 · 14 家主流 API 供应商</div>
+              <div class="text-[11px] modern-sub">
+                配置 API Key 后，剧场「自由嘴炮」将实时注入当前位分/圣宠/假面/暴戾状态 JSON 调用大模型并启用 [-15, +15] 数值护栏；未配置或网络超时自动无缝降级为本地规则引擎。
+              </div>
+
+              <!-- 已配置的档案 -->
+              <div class="space-y-2">
+                <div
+                  v-for="prof in store.state.settings.apiProfiles"
+                  :key="prof.id"
+                  class="p-3 rounded-xl modern-btn-soft flex items-center justify-between gap-2"
+                >
+                  <div class="min-w-0">
+                    <div class="font-bold flex items-center gap-1.5">
+                      <span>{{ prof.name }}</span>
+                      <span
+                        v-if="store.state.settings.activeApiId === prof.id"
+                        class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9.5px]"
+                      >
+                        当前启用
+                      </span>
+                    </div>
+                    <div class="text-[10.5px] modern-sub truncate">
+                      {{ prof.model }} · {{ prof.apiKey ? '已配置密钥' : '未填密钥（将走本地降级）' }}
+                    </div>
+                  </div>
+                  <div class="flex gap-1.5 shrink-0">
+                    <button
+                      class="px-2.5 py-1 rounded-lg modern-btn-primary"
+                      @click="store.updateSettings({ activeApiId: prof.id }); store.showToast(`已切换至「${prof.name}」`)"
+                    >
+                      启用
+                    </button>
+                    <button class="px-2.5 py-1 rounded-lg modern-card" @click="editingProfile = { ...prof }">编辑</button>
+                    <button class="px-2.5 py-1 rounded-lg modern-btn-danger" @click="deleteApiProfile(prof.id)">删</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 编辑表单 -->
+              <div v-if="editingProfile" class="p-3.5 rounded-2xl border border-[var(--set-border)] space-y-2.5">
+                <div class="font-bold">编辑接口配置 · {{ editingProfile.name }}</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input v-model="editingProfile.name" placeholder="配置名称" class="px-3 py-2 rounded-xl bg-[var(--set-input-bg)] border border-[var(--set-border)]" />
+                  <select v-model="editingProfile.protocol" class="px-3 py-2 rounded-xl bg-[var(--set-input-bg)] border border-[var(--set-border)]">
+                    <option v-for="pr in PROTOCOLS" :key="pr.id" :value="pr.id">{{ pr.label }}</option>
+                  </select>
+                  <input v-model="editingProfile.baseUrl" placeholder="Base URL" class="px-3 py-2 rounded-xl bg-[var(--set-input-bg)] border border-[var(--set-border)] sm:col-span-2" />
+                  <input v-model="editingProfile.model" placeholder="模型名称" class="px-3 py-2 rounded-xl bg-[var(--set-input-bg)] border border-[var(--set-border)]" />
+                  <div class="flex gap-1">
+                    <input
+                      v-model="editingProfile.apiKey"
+                      :type="showKey ? 'text' : 'password'"
+                      placeholder="API Key（仅保存在本地浏览器）"
+                      class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[var(--set-input-bg)] border border-[var(--set-border)]"
+                    />
+                    <button class="px-2.5 rounded-xl modern-btn-soft" @click="showKey = !showKey">{{ showKey ? '隐' : '显' }}</button>
+                  </div>
+                </div>
+                <div class="flex justify-end gap-2">
+                  <button class="px-3.5 py-1.5 rounded-xl modern-btn-soft" @click="editingProfile = null">取消</button>
+                  <button class="px-4 py-1.5 rounded-xl modern-btn-primary font-bold" @click="saveApiProfile">保存并启用</button>
+                </div>
+              </div>
+
+              <!-- 14 家快速预设 -->
+              <div class="space-y-1.5 pt-2">
+                <div class="font-bold">快速新增预设供应商（14 家）</div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  <button
+                    v-for="pv in API_PROVIDERS"
+                    :key="pv.id"
+                    class="p-2 rounded-xl modern-btn-soft text-left flex items-center gap-2 hover:brightness-95"
+                    @click="startAddProvider(pv.id)"
+                  >
+                    <span
+                      class="w-6 h-6 rounded-lg text-white text-[10px] font-bold flex items-center justify-center shrink-0"
+                      :style="{ background: pv.color }"
+                    >
+                      {{ pv.badge }}
+                    </span>
+                    <span class="truncate font-semibold">{{ pv.name }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+    </div>
+  </div>
+</template>

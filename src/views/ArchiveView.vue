@@ -1,0 +1,383 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { getHeadUrl } from '@/data/assets';
+import { getChildSprite, getChildStageInfo, getLocName, getOrientationLabel, getRomanceStage } from '@/engine/formulas';
+import { ROMANCE_ROUTES } from '@/data/rosters';
+import { useGameStore } from '@/stores/gameStore';
+import type { ArchiveSubTab, HeirState } from '@/types/game';
+
+const store = useGameStore();
+store.ensureWorldRosters();
+
+const pc = computed(() => store.isPcMode);
+const officialFactionFilter = ref('全部');
+const servantGroupFilter = ref('全部');
+
+const subTabs: { id: ArchiveSubTab; label: string }[] = [
+  { id: 'npcs', label: '后宫知己' },
+  { id: 'officials', label: '前朝百官 (16)' },
+  { id: 'servants', label: '宫人暗桩' },
+  { id: 'royals', label: '皇嗣宗室' }
+];
+
+const filteredNpcs = computed(() => {
+  const f = store.state.npcFilter;
+  return store.state.npcs.filter((n) => f === 'all' || n.group === f);
+});
+
+const factions = ['全部', '清流文臣', '军功武勋', '钱粮御史', '宗室礼部', '刑律藩镇'];
+const filteredOfficials = computed(() =>
+  store.state.courtOfficials.filter(
+    (o) => officialFactionFilter.value === '全部' || o.faction === officialFactionFilter.value
+  )
+);
+
+const servantGroups = ['全部', '帝后宫', '各宫心腹', '内廷六局'];
+const filteredPalaceServants = computed(() =>
+  store.state.palaceServants.filter(
+    (s) => servantGroupFilter.value === '全部' || s.group === servantGroupFilter.value
+  )
+);
+
+const selectedChild = computed<HeirState | null>(
+  () => store.state.children.find((c) => c.id === store.state.selectedChildId) || store.state.children[0] || null
+);
+
+function relBadge(rel: string) {
+  if (rel === 'inlaw') return { text: '儿女亲家', cls: 'bg-rose-500/25 text-rose-200' };
+  if (rel === 'ally') return { text: '母族世交', cls: 'bg-emerald-500/25 text-emerald-200' };
+  if (rel === 'feud') return { text: '两族宿仇', cls: 'bg-amber-600/30 text-amber-200' };
+  return { text: '朝堂中立', cls: 'bg-white/10 text-[#FAF7F0]/80' };
+}
+
+function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
+  const ch = selectedChild.value;
+  if (!ch) return;
+  if (!store.consumeAp(1)) return;
+  if (act === 'study') {
+    ch.talent = Math.min(100, (ch.talent || 40) + 7);
+    ch.recklessness = Math.max(0, (ch.recklessness || 10) - 4);
+    store.sfx('reward');
+    store.showToast(`${ch.name}入上书房勤学，才学+7、骄纵-4`);
+  } else if (act === 'virtue') {
+    ch.virtue = Math.min(100, (ch.virtue || 50) + 8);
+    ch.recklessness = Math.max(0, (ch.recklessness || 10) - 8);
+    store.sfx('reward');
+    store.showToast(`亲自教导${ch.name}规矩礼仪，德行+8、骄纵-8（防猪队友！）`);
+  } else if (act === 'nurse') {
+    ch.health = Math.min(100, (ch.health || 75) + 8);
+    ch.nurseSafe = Math.min(100, (ch.nurseSafe || 80) + 10);
+    store.sfx('reward');
+    store.showToast(`严查乳母膳食与贴身起居，${ch.name}健康+8、防毒稳固`);
+  } else if (act === 'support') {
+    ch.support = Math.min(100, (ch.support || 30) + 10);
+    store.applyPcFx({ prestige: 3 });
+    store.sfx('reward');
+    store.showToast(`在帝后与前朝重臣前替${ch.name}造势，储望+10`);
+  } else if (act === 'title') {
+    if (ch.age < 15) {
+      store.state.ap = Math.min(store.state.maxAp, store.state.ap + 1);
+      return store.showToast('须满 15 岁成年后方可请旨封爵/议亲');
+    }
+    ch.titled = true;
+    ch.support = Math.min(100, (ch.support || 30) + 16);
+    store.applyPcFx({ prestige: 8 });
+    store.sfx('reward');
+    store.showToast(`圣上恩准为${ch.name}赐封爵位，储望暴涨+16！`);
+  }
+}
+</script>
+
+<template>
+  <div
+    class="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden"
+    :class="pc ? 'px-5 pb-4' : 'px-3 pb-2'"
+  >
+    <!-- 顶部四大模块切换 -->
+    <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div class="flex flex-wrap gap-1.5">
+        <button
+          v-for="t in subTabs"
+          :key="t.id"
+          class="px-3.5 py-1.5 rounded-full text-xs font-serif-cn transition"
+          :class="store.state.archiveTab === t.id ? 'cream-card font-bold' : 'ink-card'"
+          @click="store.sfx('click'); store.state.archiveTab = t.id"
+        >
+          {{ t.label }}
+        </button>
+      </div>
+      <button
+        v-if="store.state.archiveTab === 'servants'"
+        class="px-3 py-1.5 rounded-full cream-card text-xs font-bold"
+        @click="store.sfx('click'); store.openSheet('servants')"
+      >
+        本殿宫人 / 反间 / 收编 ({{ store.state.servants.length }})
+      </button>
+    </div>
+
+    <!-- 模块 1：后宫知己与帝后太后 (15人) -->
+    <div v-if="store.state.archiveTab === 'npcs'" class="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div class="flex items-center justify-between gap-2 shrink-0 text-xs">
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            v-for="g in [
+              { id: 'all', label: '全部' },
+              { id: 'royal', label: '帝后太后' },
+              { id: 'harem', label: '六宫妃嫔' },
+              { id: 'romance', label: '可攻略知己' },
+              { id: 'servant', label: '心腹' }
+            ]"
+            :key="g.id"
+            class="px-2.5 py-1 rounded-full text-[11px]"
+            :class="store.state.npcFilter === g.id ? 'cream-card font-bold' : 'ink-card'"
+            @click="store.sfx('click'); store.state.npcFilter = g.id"
+          >
+            {{ g.label }}
+          </button>
+        </div>
+        <button
+          class="px-2.5 py-1 rounded-full ink-card text-[11px] shrink-0"
+          @click="store.sfx('click'); store.state.npcViewMode = store.state.npcViewMode === 'list' ? 'grudges' : 'list'"
+        >
+          {{ store.state.npcViewMode === 'list' ? '切至恩怨图谱' : '切至人物列表' }}
+        </button>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1">
+        <!-- 恩怨图谱视图 -->
+        <div v-if="store.state.npcViewMode === 'grudges'" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <div
+            v-for="n in filteredNpcs.filter((x) => x.unlocked)"
+            :key="n.id"
+            class="ink-card-strong rounded-2xl p-3 space-y-1.5"
+          >
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <img :src="getHeadUrl(n.sprite)" class="w-9 h-9 rounded-full object-cover border border-[#DFC793]" />
+                <div>
+                  <div class="font-bold">{{ n.name }} · {{ n.title }}</div>
+                  <div class="text-[10.5px] opacity-75">好感 {{ n.bond }} · 敌意 {{ n.hostility }}</div>
+                </div>
+              </div>
+              <button class="px-2.5 py-1 rounded-full cream-card text-[10.5px] font-bold" @click="store.openSheet('npc_detail', { npcId: n.id })">
+                详情
+              </button>
+            </div>
+            <div class="text-[11px] opacity-85">
+              把柄状态：{{ n.dirtHeld ? `【已握把柄】${n.secret}` : '尚未查实（可派宫人或陈药童查探）' }}
+            </div>
+          </div>
+        </div>
+
+        <!-- 标准名册卡片网格 -->
+        <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+          <button
+            v-for="n in filteredNpcs"
+            :key="n.id"
+            class="ink-card-strong rounded-2xl p-3 text-left flex items-center gap-3 hover:bg-white/10 transition"
+            @click="store.sfx('click'); store.openSheet('npc_detail', { npcId: n.id })"
+          >
+            <img
+              :src="getHeadUrl(n.sprite)"
+              :alt="n.name"
+              class="w-13 h-13 rounded-2xl object-cover border border-[#DFC793]/60 shrink-0"
+              :class="!n.unlocked ? 'grayscale opacity-60' : ''"
+            />
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-serif-cn font-bold text-sm truncate text-[#FAF7F0]">{{ n.name }}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-white/10 shrink-0">
+                  {{ getLocName(n.loc) }}
+                </span>
+              </div>
+              <div class="text-[10.5px] text-[#F5DC9F] truncate">{{ n.title }} · {{ n.age }}岁</div>
+              <div class="flex items-center gap-2 text-[10.5px]">
+                <span class="text-[#7CE3CC]">好感 {{ n.id === 'emperor' ? store.state.pc.favor : n.bond }}</span>
+                <span v-if="n.hostility > 0" class="text-rose-300">敌意 {{ n.hostility }}</span>
+                <span v-if="n.dirtHeld" class="px-1.5 rounded bg-amber-500/25 text-amber-200">握把柄</span>
+              </div>
+              <div v-if="ROMANCE_ROUTES[n.id]" class="text-[10px] text-[#E7D4A8] truncate">
+                攻略阶段 {{ getRomanceStage(n.id === 'emperor' ? store.state.pc.favor : n.bond).idx }}/4 ·
+                {{ ROMANCE_ROUTES[n.id].endName }}
+              </div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 模块 2：前朝百官 (16位 · 5派系) -->
+    <div v-else-if="store.state.archiveTab === 'officials'" class="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div class="flex flex-wrap gap-1.5 shrink-0">
+        <button
+          v-for="f in factions"
+          :key="f"
+          class="px-2.5 py-1 rounded-full text-[11px]"
+          :class="officialFactionFilter === f ? 'cream-card font-bold' : 'ink-card'"
+          @click="store.sfx('click'); officialFactionFilter = f"
+        >
+          {{ f }}
+        </button>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+        <button
+          v-for="o in filteredOfficials"
+          :key="o.id"
+          class="ink-card-strong rounded-2xl p-3 text-left flex items-center gap-3 hover:bg-white/10 transition"
+          @click="store.sfx('click'); store.openSheet('official_detail', { officialId: o.id })"
+        >
+          <img :src="getHeadUrl(o.sprite)" class="w-12 h-12 rounded-2xl object-cover border border-[#DFC793]/50 shrink-0" />
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-serif-cn font-bold text-sm truncate">{{ o.name }}</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px]" :class="relBadge(o.clanRel).cls">
+                {{ relBadge(o.clanRel).text }}
+              </span>
+            </div>
+            <div class="text-[10.5px] text-[#F5DC9F] truncate">{{ o.title }}（{{ o.rank }}）· {{ o.faction }}</div>
+            <div class="flex items-center gap-2 text-[10.5px]">
+              <span class="text-[#7CE3CC]">交情 {{ o.bond }}</span>
+              <span class="opacity-75">权重 {{ o.power }}</span>
+              <span v-if="o.dirtFound" class="text-amber-300 font-bold">已握把柄</span>
+            </div>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- 模块 3：他宫与六局要职宫人 (8位) + 本殿心腹入口 -->
+    <div v-else-if="store.state.archiveTab === 'servants'" class="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            v-for="g in servantGroups"
+            :key="g"
+            class="px-2.5 py-1 rounded-full text-[11px]"
+            :class="servantGroupFilter === g ? 'cream-card font-bold' : 'ink-card'"
+            @click="store.sfx('click'); servantGroupFilter = g"
+          >
+            {{ g }}
+          </button>
+        </div>
+        <span class="text-[11px] opacity-80">收买度 ≥ 60 自动转为暗桩解锁特权</span>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+        <button
+          v-for="s in filteredPalaceServants"
+          :key="s.id"
+          class="ink-card-strong rounded-2xl p-3 text-left flex items-center gap-3 hover:bg-white/10 transition"
+          @click="store.sfx('click'); store.openSheet('palace_servant', { servantId: s.id })"
+        >
+          <img :src="getHeadUrl(s.sprite)" class="w-12 h-12 rounded-2xl object-cover border border-[#DFC793]/50 shrink-0" />
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-serif-cn font-bold text-sm truncate">{{ s.name }}</span>
+              <span
+                class="px-1.5 py-0.5 rounded-full text-[10px]"
+                :class="s.isSpy ? 'bg-emerald-500/25 text-emerald-200 font-bold' : 'bg-white/10'"
+              >
+                {{ s.isSpy ? '已成暗桩' : s.palace }}
+              </span>
+            </div>
+            <div class="text-[10.5px] text-[#F5DC9F] truncate">{{ s.title }} · {{ s.group }}</div>
+            <div class="text-[10.5px] opacity-80">收买度 {{ s.bribe }} / 100 · {{ s.perkLabel }}</div>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- 模块 4：皇嗣宗室（膝下皇嗣教养 + 5 位他宫皇子公主） -->
+    <div v-else class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 space-y-3 text-xs">
+      <!-- 膝下皇嗣教养面板 -->
+      <div class="ink-card-strong rounded-2xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="font-serif-cn font-bold text-sm text-[#F5DC9F]">膝下皇嗣（{{ store.state.children.length }} 位）</span>
+          <span class="text-[10.5px] opacity-75">年满 15 岁显现取向，可封爵、联姻与继承二周目</span>
+        </div>
+
+        <div v-if="!store.state.children.length" class="p-3 rounded-xl bg-black/20 text-center opacity-80">
+          当前膝下尚无皇嗣，可通过「承恩侍寝」十月怀胎，或在下方亲近过继他宫皇嗣！
+        </div>
+
+        <template v-else-if="selectedChild">
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="ch in store.state.children"
+              :key="ch.id"
+              class="px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5"
+              :class="selectedChild.id === ch.id ? 'cream-card font-bold' : 'ink-card'"
+              @click="store.sfx('click'); store.state.selectedChildId = ch.id"
+            >
+              <span>{{ ch.name }}（{{ ch.age }}岁）</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+            <div class="md:col-span-4 flex items-center gap-3 p-2.5 rounded-2xl bg-black/25">
+              <img
+                :src="getHeadUrl(getChildSprite(selectedChild))"
+                class="w-14 h-14 rounded-2xl object-cover border border-[#DFC793]"
+              />
+              <div class="space-y-0.5">
+                <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">
+                  {{ selectedChild.title }} · {{ selectedChild.name }}
+                </div>
+                <div class="text-[10.5px]">{{ selectedChild.age }}岁 · {{ getChildStageInfo(selectedChild).stage }}</div>
+                <div class="text-[10px] text-[#7CE3CC]">取向：{{ getOrientationLabel(selectedChild) }}</div>
+                <div v-if="selectedChild.spouse" class="text-[10px] text-amber-300">婚配：{{ selectedChild.spouse }}</div>
+              </div>
+            </div>
+
+            <div class="md:col-span-8 space-y-2">
+              <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center text-[10.5px]">
+                <div class="p-1.5 rounded-xl bg-black/25">健康<br /><b>{{ selectedChild.health }}</b></div>
+                <div class="p-1.5 rounded-xl bg-black/25">才学<br /><b>{{ selectedChild.talent }}</b></div>
+                <div class="p-1.5 rounded-xl bg-black/25">德行<br /><b>{{ selectedChild.virtue }}</b></div>
+                <div class="p-1.5 rounded-xl bg-black/25">骄纵<br /><b class="text-rose-300">{{ selectedChild.recklessness }}</b></div>
+                <div class="p-1.5 rounded-xl bg-black/25">储望<br /><b class="text-[#F5DC9F]">{{ selectedChild.support }}</b></div>
+                <div class="p-1.5 rounded-xl bg-black/25">乳母安<br /><b>{{ selectedChild.nurseSafe }}</b></div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button class="px-3 py-1.5 rounded-full cream-card font-bold" @click="educateChild('study')">上书房习文 (-1 AP)</button>
+                <button class="px-3 py-1.5 rounded-full ink-card" @click="educateChild('virtue')">严教抑骄 (-1 AP)</button>
+                <button class="px-3 py-1.5 rounded-full ink-card" @click="educateChild('nurse')">查验乳母 (-1 AP)</button>
+                <button class="px-3 py-1.5 rounded-full ink-card" @click="educateChild('support')">前朝造势 (-1 AP)</button>
+                <button class="px-3 py-1.5 rounded-full ink-card" @click="educateChild('title')">请旨封爵 (-1 AP)</button>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- 5 位他宫皇子与公主 -->
+      <div class="ink-card-strong rounded-2xl p-3.5 space-y-2.5">
+        <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">他宫皇嗣与宗室子嗣（5 位 · 支持亲近/过继）</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          <button
+            v-for="h in store.state.otherHeirs"
+            :key="h.id"
+            class="p-2.5 rounded-2xl bg-black/25 hover:bg-white/10 border border-[#DFC793]/20 text-left flex items-center gap-2.5 transition"
+            @click="store.sfx('click'); store.openSheet('other_heir', { heirId: h.id })"
+          >
+            <img :src="getHeadUrl(h.sprite)" class="w-11 h-11 rounded-xl object-cover border border-[#DFC793]/50 shrink-0" />
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-bold truncate">{{ h.name }}（{{ h.age }}岁）</span>
+                <span
+                  v-if="h.adoptable && !h.adopted"
+                  class="px-1.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 text-[9.5px]"
+                >
+                  可过继
+                </span>
+              </div>
+              <div class="text-[10px] text-[#F5DC9F] truncate">{{ h.title }} · {{ h.motherName }}</div>
+              <div class="text-[10px] opacity-80">才学 {{ h.talent }} · 储望 {{ h.support }} · 亲近 {{ h.bond }}</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

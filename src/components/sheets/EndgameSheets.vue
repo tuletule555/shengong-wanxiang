@@ -1,0 +1,444 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { X } from 'lucide-vue-next';
+import { DOWAGER_PERSONALITIES } from '@/data/creation';
+import { ENDINGS } from '@/data/events';
+import { RANKS } from '@/data/items';
+import { mapPcToDowagerPers } from '@/engine/progression';
+import { useGameStore } from '@/stores/gameStore';
+
+const store = useGameStore();
+const sheet = computed(() => store.activeSheet!);
+
+// --- 紫禁宫变筹备与三阶段决战 ---
+const coupInfo = computed(() => store.calcCoupOdds());
+const coupStep = ref<1 | 2 | 3>(1);
+const coupMomentum = ref<number>(50);
+const coupLogs = ref<string[]>([]);
+
+function startCoupBattle() {
+  store.state.coup.attempts++;
+  coupStep.value = 1;
+  coupMomentum.value = coupInfo.value.odds;
+  coupLogs.value = [];
+  store.sfx('drama');
+  store.openSheet('coup_battle');
+}
+
+function coupStep1(choice: 'lu' | 'force' | 'edict') {
+  const lu = store.state.npcs.find((n) => n.id === 'lu');
+  const dw = store.state.npcs.find((n) => n.id === 'dowager');
+  const hasTalisman = (store.state.items.find((x) => x.id === 'rare_talisman')?.qty || 0) > 0;
+  const hasPowder = (store.state.items.find((x) => x.id === 'rare_black_powder')?.qty || 0) > 0;
+  let delta = 0;
+  let msg = '';
+  if (choice === 'lu') {
+    if ((lu && lu.bond >= 65) || hasTalisman) { delta = 12; msg = '玄武门应声而开，禁军倒戈开道（胜势+12%）'; }
+    else { delta = -10; msg = '门将疑窦丛生险些鸣锣，费力才强行控制宫门（胜势-10%）'; }
+  } else if (choice === 'force') {
+    if (hasPowder || store.state.pc.traitIds.includes('trait_martial')) {
+      delta = 10;
+      store.applyPcFx({ ruthless: 6 });
+      msg = '暗卫奇袭雷霆破门，震慑内廷（胜势+10%）';
+    } else {
+      delta = -8;
+      msg = '强攻折损部分人手，惊动了外围巡防（胜势-8%）';
+    }
+  } else {
+    if ((dw && dw.bond >= 60) || store.state.pc.cunning >= 80) {
+      delta = 10;
+      msg = '假传慈宁急诏调虎离山，不费一兵一卒夺下宫门（胜势+10%）';
+    } else {
+      delta = -6;
+      msg = '值守校尉半信半疑拖延了半刻钟（胜势-6%）';
+    }
+  }
+  coupMomentum.value = Math.max(5, Math.min(98, coupMomentum.value + delta));
+  coupLogs.value = [msg];
+  coupStep.value = 2;
+  store.sfx(delta > 0 ? 'reward' : 'drama');
+}
+
+function coupStep2(choice: 'edict' | 'poison' | 'prince') {
+  const hasEdict = (store.state.items.find((x) => x.id === 'rare_edict_blank')?.qty || 0) > 0;
+  const prince = store.state.npcs.find((n) => n.id === 'rom_prince');
+  let delta = 0;
+  if (choice === 'edict') delta = hasEdict ? 14 : -12;
+  else if (choice === 'poison') delta = store.state.coup.empWeakened ? 16 : store.state.pc.ruthless >= 55 ? 6 : -8;
+  else delta = prince && prince.bond >= 65 ? 12 : store.state.pc.military >= 85 ? 8 : -6;
+
+  const finalOdds = Math.max(5, Math.min(98, coupMomentum.value + delta));
+  coupMomentum.value = finalOdds;
+
+  if (Math.random() * 100 < finalOdds) {
+    coupStep.value = 3;
+    store.sfx('reward');
+    return;
+  }
+
+  // 兵败分流
+  const hasMap = (store.state.items.find((x) => x.id === 'rare_map_escape')?.qty || 0) > 0;
+  const hasAmnesty = (store.state.items.find((x) => x.id === 'rare_amnesty_plate')?.qty || 0) > 0;
+  const lu = store.state.npcs.find((n) => n.id === 'lu');
+  const hostage = store.state.npcs.find((n) => n.id === 'rom_hostage');
+  store.sfx('drama');
+
+  if (hasMap || (lu && lu.bond >= 75) || (hostage && hostage.bond >= 75)) {
+    const savior =
+      lu && lu.bond >= 75
+        ? '陆沉舟拼死断后护你杀出重围'
+        : hostage && hostage.bond >= 75
+          ? '赫连烬率北狄死士策应接应出城'
+          : '你凭「皇城密道图」于火光中悄然潜出地宫';
+    store.openEndingSettlement('end_tunnel', `${savior}，虽失紫禁城却保全性命远遁江湖。`);
+  } else if (hasAmnesty) {
+    const it = store.state.items.find((x) => x.id === 'rare_amnesty_plate');
+    if (it) it.qty = Math.max(0, it.qty - 1);
+    store.state.pc.military = Math.max(10, store.state.pc.military - 30);
+    store.state.pc.favor = Math.max(0, store.state.pc.favor - 30);
+    store.state.pc.suspicion = 95;
+    store.state.crisis = { active: true, title: '宫变余波 · 免死金牌保命对质', day: 1, maxDays: 3 };
+    store.closeSheet();
+    store.showToast('逼宫失利！消耗「御赐免死金牌」保住一命，兵权大损并切入三日危机！');
+  } else {
+    store.state.pc.military = Math.max(5, store.state.pc.military - 35);
+    store.state.pc.favor = Math.max(0, store.state.pc.favor - 40);
+    store.state.pc.suspicion = 100;
+    store.state.crisis = { active: true, title: '谋逆逼宫败露 · 慎刑司绝境', day: 1, maxDays: 3 };
+    store.closeSheet();
+    store.showToast('宫变兵败！圣宠暴跌、忌惮拉满，切入「三日危机模式」！');
+  }
+}
+
+function finishCoupEnding(endId: 'end_emperor_female' | 'end_dowager_regent') {
+  store.state.pc.rankIdx = 8; // 8 = 太后 / 女帝
+  const epilogue =
+    endId === 'end_emperor_female'
+      ? '铁甲定乾坤，你身披十二章龙袍登临太和殿，改元称帝，成为千古无双的一代女帝！'
+      : '传国玉玺入掌，你拥立幼帝登基，自居慈宁珠帘之后垂帘听政，执掌大周朝纲数十载！';
+  store.openEndingSettlement(endId, epilogue);
+}
+
+// --- 结局结算 / 手动退休 / 二周目推演 ---
+const endingMeta = computed(() => ENDINGS.find((e) => e.id === sheet.value.props?.endId));
+const qualifiedEndings = computed(() => store.evaluateQualifiedEndings());
+const dynastyDed = computed(() => store.deduceNextDynasty());
+const pcDowagerPers = computed(() => {
+  const id = mapPcToDowagerPers(store.state);
+  return DOWAGER_PERSONALITIES.find((p) => p.id === id) || DOWAGER_PERSONALITIES[0];
+});
+const inheritSilver = computed(() => Math.max(260, Math.round((store.state.pc.silver || 0) * 0.3)));
+
+// --- 手册与 20 结局图鉴 ---
+const manualTab = ref<'rules' | 'endings'>(sheet.value.props?.tab || 'endings');
+
+// --- JSON 导入 ---
+const jsonText = ref('');
+</script>
+
+<template>
+  <!-- 1. 紫禁宫变筹备 -->
+  <template v-if="sheet.name === 'coup_prep'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base text-[#8E2A2A]">紫禁宫变 · 铁血逼宫筹备</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div class="parchment-subcard rounded-2xl p-3 space-y-1.5">
+        <div class="flex justify-between font-bold text-sm">
+          <span>综合宫变胜率推演</span>
+          <span class="text-[#8E2A2A]">{{ coupInfo.odds }}%</span>
+        </div>
+        <div class="sheet-muted">兵权 {{ store.state.pc.military }} · 民望 {{ store.state.pc.popularity }} · 威望 {{ store.state.pc.prestige }}</div>
+        <div v-if="coupInfo.notes.length" class="flex flex-wrap gap-1 pt-1">
+          <span v-for="n in coupInfo.notes" :key="n" class="px-2 py-0.5 rounded-full bg-[#1E423A]/10 text-[10.5px]">{{ n }}</span>
+        </div>
+      </div>
+      <button
+        class="w-full py-3 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-serif-cn font-bold tracking-widest shadow-lg"
+        @click="startCoupBattle"
+      >
+        今夜子时起兵 · 发动紫禁宫变！
+      </button>
+    </div>
+  </template>
+
+  <!-- 2. 紫禁宫变三阶段决战 -->
+  <template v-else-if="sheet.name === 'coup_battle'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">
+        {{ coupStep === 1 ? '宫变第一阵 · 夺取玄武宫门' : coupStep === 2 ? '宫变决胜阵 · 养心殿夺传国玉玺' : '大局已定 · 紫禁城易主！' }}
+      </span>
+      <span class="text-xs font-bold sheet-gold">当前胜势 {{ coupMomentum }}%</span>
+    </div>
+    <div class="p-4 space-y-3 text-xs">
+      <div v-if="coupStep === 1" class="space-y-2">
+        <div class="parchment-subcard rounded-2xl p-3 leading-relaxed">
+          子夜寒风呼啸，三军已潜伏宫墙外。如何撕开紫禁城第一道防线？
+        </div>
+        <button class="w-full py-2.5 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold" @click="coupStep1('lu')">
+          联络禁军统领陆沉舟 / 亮出禁军虎符开玄武门
+        </button>
+        <button class="w-full py-2.5 rounded-2xl bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="coupStep1('force')">
+          动用火器与暗卫死士雷霆强攻破门
+        </button>
+        <button class="w-full py-2.5 rounded-2xl parchment-subcard font-bold" @click="coupStep1('edict')">
+          借慈宁宫太后急诏调虎离山智取宫门
+        </button>
+      </div>
+
+      <div v-else-if="coupStep === 2" class="space-y-2">
+        <div class="parchment-subcard rounded-2xl p-3 space-y-1">
+          <div class="font-bold">前阵战报</div>
+          <div class="sheet-muted">{{ coupLogs.join('；') }}</div>
+        </div>
+        <div class="parchment-subcard rounded-2xl p-3 leading-relaxed">
+          铁甲踏碎养心殿白玉阶！{{ store.state.emp.name }}按剑立于龙案后，胜负在此一举：
+        </div>
+        <button class="w-full py-2.5 rounded-2xl bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="coupStep2('edict')">
+          宣读空白圣旨与百官联名，大义逼签禅位
+        </button>
+        <button class="w-full py-2.5 rounded-2xl parchment-subcard font-bold" @click="coupStep2('poison')">
+          趁帝王心神大乱/暗药发力，亲率精锐夺玉玺
+        </button>
+        <button class="w-full py-2.5 rounded-2xl parchment-subcard font-bold" @click="coupStep2('prince')">
+          请宗室靖安王与铁甲压阵迫其退位
+        </button>
+      </div>
+
+      <div v-else class="space-y-2.5">
+        <div class="parchment-subcard rounded-2xl p-3.5 leading-relaxed">
+          传国玉玺已落入掌中，养心殿内外百官伏地高呼！你决定如何书写自己的千秋史册：
+        </div>
+        <button class="w-full py-3 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="finishCoupEnding('end_emperor_female')">
+          👑 废帝自立 · 登基为一代女帝（《铁血逼宫 · 登基女帝》）
+        </button>
+        <button class="w-full py-3 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="finishCoupEnding('end_dowager_regent')">
+          🏯 拥立幼帝 · 幕后垂帘听政（《太后 · 垂帘听政》）
+        </button>
+      </div>
+    </div>
+  </template>
+
+  <!-- 3. 20 结局统一结算卡 -->
+  <template v-else-if="sheet.name === 'ending_settlement'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">青史定格 · 终局结算</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 text-xs">
+      <div class="parchment-subcard rounded-2xl p-4 text-center space-y-1.5 border border-[#B68938]/60">
+        <div class="text-[11px] sheet-gold font-bold">{{ endingMeta?.cat || '功成身退' }}</div>
+        <div class="font-serif-cn font-bold text-lg text-[#1D3832]">{{ endingMeta?.name || '平淡终老 · 功成身退' }}</div>
+        <p class="leading-relaxed sheet-muted pt-1">{{ sheet.props?.epilogue }}</p>
+      </div>
+      <div class="space-y-2">
+        <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.closeSheet()">
+          继续游历本周目（留恋红尘）
+        </button>
+        <button class="w-full py-2.5 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="store.openSheet('ng_plus')">
+          👑 开启第 {{ (store.state.generation || 1) + 1 }} 世二周目（真实王朝推演传承）
+        </button>
+        <button class="w-full py-2 rounded-full border border-[#8E2A2A]/35 text-[#8E2A2A] font-semibold" @click="store.restartFreshGame()">
+          清档重开一周目
+        </button>
+      </div>
+    </div>
+  </template>
+
+  <!-- 4. 功成身退手动结算 -->
+  <template v-else-if="sheet.name === 'manual_retire'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">功成身退 · 手动结算与二周目</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div class="parchment-subcard rounded-2xl p-3 space-y-2">
+        <div class="font-bold sheet-gold">当前已满足条件的特色结局（点击即可结算定格）：</div>
+        <div v-if="!qualifiedEndings.length" class="sheet-muted">
+          尚未达成高阶特色结局，仍可直接以「平淡终老」结算，或直接开启二周目传承！
+        </div>
+        <button
+          v-for="q in qualifiedEndings"
+          :key="q.id"
+          class="w-full py-2 px-3 rounded-xl bg-[#1E423A] text-[#FBF4E4] font-bold text-left flex justify-between items-center"
+          @click="store.openEndingSettlement(q.id, q.note)"
+        >
+          <span>{{ ENDINGS.find((e) => e.id === q.id)?.name || q.id }}</span>
+          <span class="text-[10px] opacity-85">点击结算 →</span>
+        </button>
+      </div>
+      <div class="space-y-2">
+        <button class="w-full py-2.5 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="store.openSheet('ng_plus')">
+          👑 直接开启第 {{ (store.state.generation || 1) + 1 }} 世二周目（真实王朝推演）
+        </button>
+        <button
+          class="w-full py-2 rounded-full parchment-subcard font-semibold"
+          @click="store.openEndingSettlement('', `你选择于${store.state.era}${store.state.year}年功成身退，以「${RANKS[store.state.pc.rankIdx]?.name || '常在'}」之尊安享余生。`)"
+        >
+          以当前位分平淡终老 · 定格本周目
+        </button>
+        <button class="w-full py-2 rounded-full border border-[#8E2A2A]/35 text-[#8E2A2A] font-semibold" @click="store.restartFreshGame()">
+          彻底重新开局（重置一周目）
+        </button>
+      </div>
+    </div>
+  </template>
+
+  <!-- 5. 二周目真实王朝推演 -->
+  <template v-else-if="sheet.name === 'ng_plus'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">第 {{ (store.state.generation || 1) + 1 }} 世 · 真实王朝传承推演</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <!-- 路线一：己出登基 · 你任慈宁太后 -->
+      <div v-if="dynastyDed.canPcBeDowager" class="parchment-subcard rounded-2xl p-3 space-y-2 border border-[#B68938]/60">
+        <div class="font-bold sheet-gold">路线一：己出登基 · 上一世的你晋尊慈宁太后</div>
+        <div class="sheet-muted">
+          你的太后性格将映射为「{{ pcDowagerPers.name }}」，继承 30% 私银（{{ inheritSilver }} 两）并永久保留已解锁的 20 结局图鉴！
+        </div>
+        <div v-if="dynastyDed.mySons.length" class="space-y-1.5">
+          <button
+            v-for="son in dynastyDed.mySons"
+            :key="son.id"
+            class="w-full py-2 px-3 rounded-xl bg-[#8E2A2A] text-[#FBF4E4] font-bold text-left"
+            @click="store.launchSecondGen(son.id, 'pc_dowager')"
+          >
+            由皇子「{{ son.name }}」（{{ son.age }}岁 · 储望{{ son.support }}）登基 → 你任慈宁太后
+          </button>
+        </div>
+        <button
+          v-else
+          class="w-full py-2 px-3 rounded-xl bg-[#8E2A2A] text-[#FBF4E4] font-bold"
+          @click="store.launchSecondGen('adopt', 'pc_dowager')"
+        >
+          以中宫之尊过继宗室登基 → 你任慈宁太后
+        </button>
+      </div>
+
+      <!-- 路线二：真实王朝自然推演 -->
+      <div class="parchment-subcard rounded-2xl p-3 space-y-2">
+        <div class="font-bold sheet-jade">
+          路线二：{{ dynastyDed.canPcBeDowager ? '不想做太后 · 走王朝自然更迭推演' : '先朝失势/早逝 · 自动触发真实王朝自然推演' }}
+        </div>
+        <div>推演新帝：<b>{{ dynastyDed.deducedPrince.name }}</b>（生母：{{ dynastyDed.deducedPrince.motherName }}）</div>
+        <div>推演新朝太后：<b>{{ dynastyDed.deducedDowager.name }}</b></div>
+        <div class="text-[10.5px] sheet-muted">{{ dynastyDed.deducedDowager.reason }}</div>
+        <button
+          class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
+          @click="store.launchSecondGen('deduced', 'deduced')"
+        >
+          按此王朝推演开启第 {{ (store.state.generation || 1) + 1 }} 世！
+        </button>
+      </div>
+    </div>
+  </template>
+
+  <!-- 6. 游戏手册与 20 结局图鉴 -->
+  <template v-else-if="sheet.name === 'manual'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">深宫玉典 · 手册与 20 结局图鉴</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          class="py-2 rounded-full font-bold"
+          :class="manualTab === 'endings' ? 'bg-[#1E423A] text-[#FBF4E4]' : 'parchment-subcard'"
+          @click="manualTab = 'endings'"
+        >
+          20 结局图鉴 ({{ store.state.unlockedEndings.length }}/{{ ENDINGS.length }})
+        </button>
+        <button
+          class="py-2 rounded-full font-bold"
+          :class="manualTab === 'rules' ? 'bg-[#1E423A] text-[#FBF4E4]' : 'parchment-subcard'"
+          @click="manualTab = 'rules'"
+        >
+          核心机制速查
+        </button>
+      </div>
+
+      <div v-if="manualTab === 'endings'" class="space-y-1.5">
+        <div
+          v-for="(e, idx) in ENDINGS"
+          :key="e.id"
+          class="parchment-subcard rounded-xl p-2.5 flex items-center justify-between gap-2"
+          :class="store.state.unlockedEndings.includes(e.id) ? 'ring-1 ring-emerald-700/50' : 'opacity-80'"
+        >
+          <div>
+            <div class="font-bold">
+              {{ idx + 1 }}. {{ e.name }}
+              <span class="text-[10px] sheet-gold font-normal">· {{ e.cat }}</span>
+            </div>
+            <div class="text-[10.5px] sheet-muted">{{ e.cond }}</div>
+          </div>
+          <span
+            class="px-2 py-0.5 rounded-full text-[10px] shrink-0 font-bold"
+            :class="store.state.unlockedEndings.includes(e.id) ? 'bg-emerald-700 text-white' : 'bg-black/10'"
+          >
+            {{ store.state.unlockedEndings.includes(e.id) ? '已解锁' : '未达成' }}
+          </span>
+        </div>
+      </div>
+
+      <div v-else class="space-y-2 leading-relaxed">
+        <div class="parchment-subcard rounded-2xl p-3">
+          <b>1. 双轨晋升与中宫大议：</b>答应→皇贵妃走月度礼部考核（子嗣与礼部交情减免门槛）+ 小概率破格恩旨；中宫皇后严禁自动晋升，须在废后/中宫空悬后通过五维筹码「立后大议」夺得。
+        </div>
+        <div class="parchment-subcard rounded-2xl p-3">
+          <b>2. 暴君机制与三日危机：</b>帝王暴戾值 ≥ 55 激活暴君月度事件（≥72 可能雷霆废后，≥70 宫变胜率+15%）；死仇 ≥ 80 或忌惮 ≥ 95 切入三日危机博弈。
+        </div>
+        <div class="parchment-subcard rounded-2xl p-3">
+          <b>3. 宫外四坊与 AI 演绎：</b>通过腰牌/易容匣/陆沉舟/密道图或省亲牌进入外城四坊经营暗庄与赌坊画舫；配置任意 14 家 LLM API Key 即可开启剧场 AI 护栏演绎（无 Key 自动无缝降级本地引擎）。
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- 7. 创角预设库 -->
+  <template v-else-if="sheet.name === 'presets'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">开局创角预设库</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-2 overflow-y-auto thin-scroll text-xs">
+      <div v-if="!store.creationPresets.length" class="p-4 text-center sheet-muted">
+        暂无保存的创角预设，可在创角第 3 步点击「存为预设」。
+      </div>
+      <div
+        v-for="p in store.creationPresets"
+        :key="p.id"
+        class="parchment-subcard rounded-2xl p-3 flex items-center justify-between gap-2"
+      >
+        <div>
+          <div class="font-bold">{{ p.name }}</div>
+          <div class="text-[10.5px] sheet-muted">{{ p.draft.pcName }} · {{ p.draft.era }}朝</div>
+        </div>
+        <div class="flex gap-1.5">
+          <button class="px-3 py-1 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.applyPreset(p.id)">载入</button>
+          <button class="px-2.5 py-1 rounded-full text-[#8E2A2A]" @click="store.deletePreset(p.id)">删</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- 8. JSON 存档导入 -->
+  <template v-else-if="sheet.name === 'import_json'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">导入 JSON 存档</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 text-xs">
+      <textarea
+        v-model="jsonText"
+        rows="7"
+        placeholder="在此粘贴导出的深宫万象存档 JSON 文本..."
+        class="w-full p-3 rounded-2xl parchment-subcard border border-[#B68938]/50 font-mono text-[11px]"
+      />
+      <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.importSaveJson(jsonText)">
+        确认解析并载入存档
+      </button>
+    </div>
+  </template>
+</template>

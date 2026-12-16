@@ -1,0 +1,457 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { FIXED_ANNUAL_EVENTS } from '@/data/events';
+import { useGameStore } from '@/stores/gameStore';
+import type { SchemesSubTab } from '@/types/game';
+
+const store = useGameStore();
+const pc = computed(() => store.isPcMode);
+
+const subTabs: { id: SchemesSubTab; label: string }[] = [
+  { id: 'workshop', label: '三槽做局' },
+  { id: 'letters', label: '密信流言' },
+  { id: 'estate', label: '宫外暗庄' },
+  { id: 'festival', label: '大典与宫变' }
+];
+
+// --- 三槽做局 ---
+const schemeItems = computed(() =>
+  store.state.items.filter((it) => (it.cat === '毒药秘药' || it.cat === '做局嫁祸') && it.qty > 0)
+);
+const scapegoatItems = computed(() =>
+  store.state.items.filter((it) => it.cat === '做局嫁祸' && it.qty > 0)
+);
+const rivalTargets = computed(() =>
+  store.state.npcs.filter((n) => n.unlocked && n.group === 'harem')
+);
+
+const schemeRates = computed(() => {
+  const mm = store.getMaskMods();
+  const actor = store.state.servants.find((s) => s.id === store.state.scheme.actorId) || store.state.servants[0];
+  const hasScapegoat = scapegoatItems.value.some((x) => x.id === store.state.scheme.scapegoatId);
+  const succ = Math.max(
+    18,
+    Math.min(
+      95,
+      36 + Math.round(store.state.pc.cunning * 0.4) + Math.round((actor?.clever || 70) * 0.22) + mm.scSucc
+    )
+  );
+  const exp = Math.max(
+    6,
+    Math.min(
+      85,
+      34 - Math.round(store.state.pc.cunning * 0.16) - (hasScapegoat ? 15 : 0) + mm.scExp
+    )
+  );
+  return { succ, exp };
+});
+
+function executeScheme() {
+  const item = store.state.items.find((x) => x.id === store.state.scheme.itemId);
+  const target = store.state.npcs.find((n) => n.id === store.state.scheme.targetId);
+  if (!item || item.qty <= 0) return store.showToast('请先在内务府或鬼市备妥毒药/做局道具！');
+  if (!target) return store.showToast('请选择要做局打击的政敌');
+  if (!store.consumeAp(1)) return;
+
+  item.qty--;
+  const scape = store.state.items.find((x) => x.id === store.state.scheme.scapegoatId);
+  if (scape && scape.qty > 0 && scape.id !== item.id) scape.qty--;
+
+  const { succ, exp } = schemeRates.value;
+  const hit = Math.random() * 100 < succ;
+  const exposed = Math.random() * 100 < exp;
+
+  if (hit) {
+    target.hostility = Math.min(100, (target.hostility || 30) + 18);
+    store.applyPcFx({ cunning: 5, ruthless: 6, prestige: 6 });
+    store.addChronicle(`暗中动用「${item.name}」对「${target.name}」设局得手，令其失势于御前。`, '深宫做局得手');
+    store.sfx('reward');
+    store.showToast(`做局大成！「${target.name}」中招吃瘪（心计+5 · 威望+6）`);
+  } else {
+    store.applyPcFx({ cunning: 2, ruthless: 3 });
+    store.sfx('drama');
+    store.showToast(`做局未竟全功，「${target.name}」似有防备`);
+  }
+
+  if (exposed) {
+    store.applyPcFx({ suspicion: 12 });
+    store.addMaskCrack(14, `动用${item.name}做局留痕`);
+    store.showToast('警报！慎刑司查出些许蛛丝马迹（忌惮+12 · 假面破绽+14）');
+  }
+}
+
+// --- 密信与流言 ---
+const letterTargetId = ref('rom_concubine');
+const letterBody = ref('');
+const rumorTarget = ref('华贵妃 · 林疏影');
+const rumorContent = ref('');
+
+function sendLetter() {
+  const npc = store.state.npcs.find((n) => n.id === letterTargetId.value);
+  if (!npc) return;
+  if (!letterBody.value.trim()) return store.showToast('请先写下密信内容');
+  if (!store.consumeAp(1)) return;
+  npc.bond = Math.min(100, (npc.bond || 40) + 6);
+  store.state.lettersLog.unshift({
+    from: `致 · ${npc.name}`,
+    date: `${store.state.era}${store.state.year}年·${store.state.month}月`,
+    body: letterBody.value.trim()
+  });
+  letterBody.value = '';
+  store.sfx('reward');
+  store.showToast(`密信已悄然送达「${npc.name}」处（好感+6）`);
+}
+
+function spreadRumor() {
+  if (!rumorContent.value.trim()) return store.showToast('请输入要散播的六宫流言');
+  if (!store.consumeAp(1)) return;
+  store.state.rumors.unshift({
+    id: `r_${Date.now()}`,
+    target: rumorTarget.value,
+    content: rumorContent.value.trim(),
+    spread: 38,
+    cred: Math.min(92, 45 + Math.round(store.state.pc.cunning * 0.35))
+  });
+  rumorContent.value = '';
+  store.applyPcFx({ cunning: 3 });
+  store.addMaskCrack(6, '散播六宫流言');
+  store.sfx('click');
+  store.showToast('新流言已在东西六宫悄然传开！');
+}
+
+function boostRumor(id: string) {
+  const r = store.state.rumors.find((x) => x.id === id);
+  if (!r) return;
+  if (store.state.pc.silver < 40) return store.showToast('银两不足 40 两');
+  store.state.pc.silver -= 40;
+  r.spread = Math.min(100, r.spread + 22);
+  r.cred = Math.min(100, r.cred + 12);
+  store.applyPcFx({ prestige: 3 });
+  store.sfx('reward');
+  store.showToast(`花银 40 两买通茶楼说书人，流言扩散至 ${r.spread}%！`);
+}
+
+// --- 暗庄经济 ---
+const canCollectEstate = computed(
+  () => store.state.estate.collectedMonth !== store.state.year * 12 + store.state.month
+);
+const openShops = computed(() => store.state.estate.shops.filter((s) => s.owned && s.status !== 'closed'));
+const estMinSum = computed(() => openShops.value.reduce((a, b) => a + b.minY, 0));
+const estMaxSum = computed(() => openShops.value.reduce((a, b) => a + b.maxY, 0));
+const coupInfo = computed(() => store.calcCoupOdds());
+</script>
+
+<template>
+  <div
+    class="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden"
+    :class="pc ? 'px-5 pb-4' : 'px-3 pb-2'"
+  >
+    <div class="flex flex-wrap gap-1.5 shrink-0">
+      <button
+        v-for="t in subTabs"
+        :key="t.id"
+        class="px-3.5 py-1.5 rounded-full text-xs font-serif-cn transition"
+        :class="store.state.schemesTab === t.id ? 'cream-card font-bold' : 'ink-card'"
+        @click="store.sfx('click'); store.state.schemesTab = t.id"
+      >
+        {{ t.label }}
+      </button>
+    </div>
+
+    <!-- 1. 三槽做局工坊 -->
+    <div
+      v-if="store.state.schemesTab === 'workshop'"
+      class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 space-y-3 text-xs"
+    >
+      <div class="ink-card-strong rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="font-serif-cn font-bold text-sm text-[#F5DC9F]">三槽做局嫁祸工坊</span>
+          <span class="text-[11px] text-[#7CE3CC]">
+            预计成功 {{ schemeRates.succ }}% · 暴露风险 {{ schemeRates.exp }}%
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="space-y-1">
+            <span class="opacity-80">① 毒药 / 设局道具（持有 {{ schemeItems.length }} 种）</span>
+            <select
+              v-model="store.state.scheme.itemId"
+              class="w-full px-3 py-2 rounded-xl bg-black/35 border border-[#DFC793]/35 text-[#FAF7F0]"
+            >
+              <option v-if="!schemeItems.length" value="">暂无毒药/做局物（请赴内务府或鬼市采买）</option>
+              <option v-for="it in schemeItems" :key="it.id" :value="it.id">
+                {{ it.name }}（×{{ it.qty }}）
+              </option>
+            </select>
+          </label>
+
+          <label class="space-y-1">
+            <span class="opacity-80">② 执行心腹宫人</span>
+            <select
+              v-model="store.state.scheme.actorId"
+              class="w-full px-3 py-2 rounded-xl bg-black/35 border border-[#DFC793]/35 text-[#FAF7F0]"
+            >
+              <option v-for="sv in store.state.servants" :key="sv.id" :value="sv.id">
+                {{ sv.name }}（机敏 {{ sv.clever }} · 忠诚 {{ sv.loyalty }}）
+              </option>
+            </select>
+          </label>
+
+          <label class="space-y-1">
+            <span class="opacity-80">③ 嫁祸掩护槽（降暴露 15%）</span>
+            <select
+              v-model="store.state.scheme.scapegoatId"
+              class="w-full px-3 py-2 rounded-xl bg-black/35 border border-[#DFC793]/35 text-[#FAF7F0]"
+            >
+              <option value="">不设嫁祸掩护</option>
+              <option v-for="sc in scapegoatItems" :key="sc.id" :value="sc.id">
+                {{ sc.name }}（×{{ sc.qty }}）
+              </option>
+            </select>
+          </label>
+
+          <label class="space-y-1">
+            <span class="opacity-80">④ 目标政敌</span>
+            <select
+              v-model="store.state.scheme.targetId"
+              class="w-full px-3 py-2 rounded-xl bg-black/35 border border-[#DFC793]/35 text-[#FAF7F0]"
+            >
+              <option v-for="rv in rivalTargets" :key="rv.id" :value="rv.id">
+                {{ rv.name }} · {{ rv.title }}（敌意 {{ rv.hostility }}）
+              </option>
+            </select>
+          </label>
+        </div>
+
+        <button class="w-full py-2.5 rounded-full cream-card font-bold text-xs" @click="executeScheme">
+          落子布暗局（消耗 1 行动点）
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. 密信与流言 -->
+    <div
+      v-else-if="store.state.schemesTab === 'letters'"
+      class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"
+    >
+      <div class="ink-card-strong rounded-2xl p-4 space-y-2.5">
+        <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">密信传书</div>
+        <select
+          v-model="letterTargetId"
+          class="w-full px-3 py-2 rounded-xl bg-black/35 border border-[#DFC793]/35 text-[#FAF7F0]"
+        >
+          <option v-for="n in store.state.npcs.filter((x) => x.unlocked && x.id !== 'maid_qingdai')" :key="n.id" :value="n.id">
+            {{ n.name }} · {{ n.title }}
+          </option>
+        </select>
+        <div class="flex gap-2">
+          <input
+            v-model="letterBody"
+            type="text"
+            placeholder="写下密信内容..."
+            class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-black/35 border border-[#DFC793]/35 text-[#FAF7F0]"
+          />
+          <button class="px-4 py-2 rounded-xl cream-card font-bold shrink-0" @click="sendLetter">寄出 (-1 AP)</button>
+        </div>
+        <div class="space-y-1.5 max-h-[240px] overflow-y-auto thin-scroll">
+          <div v-for="(l, i) in store.state.lettersLog" :key="i" class="p-2.5 rounded-xl bg-black/25 space-y-0.5">
+            <div class="flex justify-between text-[10.5px] text-[#F5DC9F]">
+              <b>{{ l.from }}</b><span>{{ l.date }}</span>
+            </div>
+            <div class="opacity-85">{{ l.body }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ink-card-strong rounded-2xl p-4 space-y-2.5">
+        <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">六宫流言操控</div>
+        <div class="grid grid-cols-2 gap-2">
+          <input
+            v-model="rumorTarget"
+            type="text"
+            placeholder="针对目标"
+            class="px-3 py-2 rounded-xl bg-black/35 border border-[#DFC793]/35 text-[#FAF7F0]"
+          />
+          <input
+            v-model="rumorContent"
+            type="text"
+            placeholder="流言内容"
+            class="px-3 py-2 rounded-xl bg-black/35 border border-[#DFC793]/35 text-[#FAF7F0]"
+          />
+        </div>
+        <button class="w-full py-2 rounded-full cream-card font-bold" @click="spreadRumor">
+          暗中散播流言 (-1 AP)
+        </button>
+        <div class="space-y-1.5 max-h-[240px] overflow-y-auto thin-scroll">
+          <div
+            v-for="r in store.state.rumors"
+            :key="r.id"
+            class="p-2.5 rounded-xl bg-black/25 flex items-center justify-between gap-2"
+          >
+            <div class="min-w-0">
+              <div class="font-bold text-[#F5DC9F] truncate">{{ r.target }}</div>
+              <div class="opacity-85 text-[11px]">{{ r.content }}</div>
+              <div class="text-[10px] text-[#7CE3CC]">扩散 {{ r.spread }}% · 可信 {{ r.cred }}%</div>
+            </div>
+            <button class="px-2.5 py-1 rounded-full bg-white/15 text-[10.5px] shrink-0" @click="boostRumor(r.id)">
+              助推 40两
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 宫外暗庄（5大商铺 + 赌坊 + 画舫） -->
+    <div
+      v-else-if="store.state.schemesTab === 'estate'"
+      class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 space-y-3 text-xs"
+    >
+      <div class="ink-card-strong rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">京城暗庄产业（5 大商号）</div>
+            <div class="text-[11px] opacity-80">
+              查账风险 {{ store.state.estate.auditRisk }}% · 印子钱欠款 {{ store.state.estate.debt || 0 }} 两 · 预计月浮
+              {{ estMinSum }}~{{ estMaxSum }} 两
+            </div>
+          </div>
+          <div class="flex gap-1.5">
+            <button class="px-3 py-1.5 rounded-full ink-card font-bold" @click="store.openSheet('casino')">
+              聚宝暗赌坊
+            </button>
+            <button class="px-3 py-1.5 rounded-full ink-card font-bold" @click="store.openSheet('brothel')">
+              醉月画舫
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5">
+          <button
+            v-for="m in ([
+              { id: 'safe', label: '明账稳健' },
+              { id: 'smuggle', label: '暗渠暴利 (×1.55)' },
+              { id: 'treasury', label: '义捐国库 (降忌惮)' }
+            ] as const)"
+            :key="m.id"
+            class="py-1.5 rounded-xl border text-[11px] font-semibold"
+            :class="store.state.estate.mode === m.id ? 'cream-card border-[#F5DC9F]' : 'bg-black/30 border-white/20 text-[#FAF7F0]/90 hover:bg-white/10'"
+            @click="store.sfx('click'); store.state.estate.mode = m.id"
+          >
+            {{ m.label }}
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          <div
+            v-for="sh in store.state.estate.shops"
+            :key="sh.id"
+            class="p-3 rounded-2xl bg-black/25 border border-[#DFC793]/20 flex flex-col justify-between gap-2"
+          >
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-[#FAF7F0]">{{ sh.name }}</span>
+                <span
+                  class="text-[10px] px-1.5 py-0.5 rounded-full"
+                  :class="
+                    !sh.owned
+                      ? 'bg-white/10'
+                      : sh.status === 'closed'
+                        ? 'bg-rose-600/35 text-rose-200'
+                        : 'bg-emerald-500/25 text-emerald-200'
+                  "
+                >
+                  {{ !sh.owned ? '未盘下' : sh.status === 'closed' ? '已被查封' : '营业中' }}
+                </span>
+              </div>
+              <div class="text-[10px] text-[#F5DC9F] mt-0.5">
+                月浮 {{ sh.minY }}~{{ sh.maxY }}两 · 风险 {{ sh.riskRate }}%
+              </div>
+              <div class="text-[10px] opacity-75 mt-0.5">{{ sh.perk }}</div>
+            </div>
+            <button
+              v-if="!sh.owned || sh.status === 'closed'"
+              class="w-full py-1.5 rounded-full cream-card font-bold text-[11px]"
+              @click="store.handleBuyOrReopenShop(sh.id)"
+            >
+              {{ sh.owned ? `重开盘活 (${Math.round(sh.cost * 0.4)}两)` : `盘下产业 (${sh.cost}两)` }}
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button class="flex-1 py-2.5 rounded-full cream-card font-bold" @click="store.settleEstate()">
+            {{
+              canCollectEstate
+                ? store.state.estate.mode === 'treasury'
+                  ? '本月献银充国库'
+                  : `月度结账（预计 ${estMinSum}~${estMaxSum} 两）`
+                : '本月账目已结清'
+            }}
+          </button>
+          <button
+            v-if="(store.state.estate.debt || 0) > 0"
+            class="px-4 py-2.5 rounded-full bg-rose-800/80 text-[#FBF4E4] font-bold"
+            @click="store.handleRepayDebt()"
+          >
+            清偿欠款 ({{ store.state.estate.debt }}两)
+          </button>
+        </div>
+
+        <div v-if="store.state.estate.ledger.length" class="space-y-1 max-h-[140px] overflow-y-auto thin-scroll">
+          <div v-for="(lg, idx) in store.state.estate.ledger.slice(0, 8)" :key="idx" class="text-[10.5px] opacity-80">
+            · [{{ lg.date }}] {{ lg.text }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. 年节大典与紫禁宫变 -->
+    <div v-else class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 space-y-3 text-xs">
+      <div class="ink-card-strong rounded-2xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">紫禁宫变 · 铁血逼宫终局线</div>
+            <div class="text-[11px] opacity-80">当前综合推演胜率：{{ coupInfo.odds }}%（兵权 {{ store.state.pc.military }} · 民望 {{ store.state.pc.popularity }}）</div>
+          </div>
+          <button
+            class="px-4 py-2 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold"
+            @click="store.sfx('drama'); store.openSheet('coup_prep')"
+          >
+            筹备与起兵逼宫
+          </button>
+        </div>
+        <div v-if="coupInfo.notes.length" class="flex flex-wrap gap-1.5">
+          <span v-for="n in coupInfo.notes" :key="n" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px]">
+            {{ n }}
+          </span>
+        </div>
+      </div>
+
+      <div class="ink-card-strong rounded-2xl p-4 space-y-2">
+        <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">11 项固定年节大典时间轴</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div
+            v-for="ev in FIXED_ANNUAL_EVENTS"
+            :key="ev.id"
+            class="p-2.5 rounded-xl bg-black/25 border border-[#DFC793]/20 flex items-center justify-between gap-2"
+          >
+            <div class="min-w-0">
+              <div class="font-bold text-[#FAF7F0] truncate">{{ ev.title }}</div>
+              <div class="text-[10.5px] opacity-75">第{{ ev.year }}年 {{ ev.month }}月</div>
+            </div>
+            <span
+              class="px-2 py-0.5 rounded-full text-[10px] shrink-0"
+              :class="
+                store.state.triggeredFixedEvents.includes(ev.id)
+                  ? 'bg-emerald-500/25 text-emerald-200'
+                  : 'bg-white/10 opacity-75'
+              "
+            >
+              {{ store.state.triggeredFixedEvents.includes(ev.id) ? '已历经' : '待触发' }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

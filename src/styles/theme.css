@@ -1,0 +1,301 @@
+/* Tailwind-compatible Preflight Reset for UnoCSS */
+*, ::before, ::after {
+  box-sizing: border-box;
+  border-width: 0;
+  border-style: solid;
+  border-color: currentColor;
+}
+button, input, optgroup, select, textarea {
+  font-family: inherit;
+  font-size: 100%;
+  font-weight: inherit;
+  line-height: inherit;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+}
+button, [type='button'], [type='reset'], [type='submit'] {
+  -webkit-appearance: button;
+  background-color: transparent;
+  background-image: none;
+  cursor: pointer;
+}
+h1, h2, h3, h4, h5, h6, p {
+  margin: 0;
+}
+img, svg {
+  display: block;
+}
+
+    :root {
+      --outer-bg: linear-gradient(135deg, #D8E4DF 0%, #ECEEE6 50%, #DCE5E6 100%);
+      --phone-bg: #172421;
+      --ink-glass: rgba(24, 34, 31, 0.58);
+      --ink-glass-strong: rgba(20, 30, 27, 0.78);
+      --ink-border: rgba(235, 220, 186, 0.34);
+      --cream-bg: rgba(251, 244, 228, 0.96);
+      --cream-border: #DFC793;
+      --cream-text: #1E423A;
+      --ivory-text: #FAF7F0;
+      --sheet-bg: linear-gradient(180deg, rgba(252, 247, 236, 0.97) 0%, rgba(244, 235, 216, 0.97) 100%);
+      --sheet-card: rgba(255, 252, 245, 0.82);
+      --sheet-border: rgba(206, 179, 126, 0.55);
+      --sheet-text: #1D3832;
+      --sheet-sub: #665B48;
+      --accent-gold: #B68938;
+      --accent-jade: #2B7A6C;
+      --dialogue-size: 14px;
+      --font-serif: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+      --font-sans: "PingFang SC", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+
+      /* 全屏温润新中式极简设置页变量（与宣纸青玉/朱砂/烟墨完全统一） */
+      --set-bg: #F4EFE4;
+      --set-header: #FAF6EC;
+      --set-card: #FFFDF8;
+      --set-border: #E5D9C0;
+      --set-divider: #EFE7D6;
+      --set-text: #1F342E;
+      --set-sub: #746958;
+      --set-pill-bg: #EAE1CE;
+      --set-pill-active: #FFFDF8;
+      --set-input-bg: #F7F2E7;
+      --set-primary: #1E423A;
+      --set-primary-text: #FBF4E4;
+      --set-soft-bg: #EFE7D6;
+      --set-soft-text: #2A403A;
+      --set-accent: #A97C36;
+      --set-accent-soft: rgba(30, 66, 58, 0.09);
+      --set-danger-bg: #FBECEB;
+      --set-danger-text: #A83232;
+      --set-danger-border: #EAC5C2;
+    }
+
+    html[data-theme="crimson"] {
+      --outer-bg: linear-gradient(135deg, #E8D5CF 0%, #F3EAE0 50%, #E4D0C8 100%);
+      --phone-bg: #261417;
+      --ink-glass: rgba(48, 22, 26, 0.60);
+      --ink-glass-strong: rgba(38, 17, 21, 0.78);
+      --ink-border: rgba(240, 212, 165, 0.36);
+      --cream-bg: rgba(253, 244, 229, 0.96);
+      --cream-border: #E2BE7D;
+      --cream-text: #5A1E28;
+      --sheet-bg: linear-gradient(180deg, rgba(253, 246, 237, 0.97) 0%, rgba(246, 232, 217, 0.97) 100%);
+      --sheet-card: rgba(255, 251, 246, 0.84);
+      --sheet-border: rgba(212, 165, 118, 0.55);
+      --sheet-text: #461A22;
+      --sheet-sub: #7A544E;
+      --accent-gold: #B97F2E;
+      --accent-jade: #8C3144;
+      --set-bg: #F6EFE6;
+      --set-header: #FBF5EC;
+      --set-card: #FFFDF9;
+      --set-border: #E8D4C2;
+      --set-divider: #F1E3D6;
+      --set-text: #461A22;
+      --set-sub: #7E5E57;
+      --set-pill-bg: #EDE0D2;
+      --set-pill-active: #FFFDF9;
+      --set-input-bg: #F9F2EA;
+      --set-primary: #6B212D;
+      --set-primary-text: #FDF4E5;
+      --set-soft-bg: #F2E5D8;
+      --set-soft-text: #56232C;
+      --set-accent: #B3792B;
+      --set-accent-soft: rgba(107, 33, 45, 0.08);
+      --set-danger-bg: #FBEAEA;
+      --set-danger-text: #9E2626;
+      --set-danger-border: #E9C2C2;
+    }
+
+    html[data-theme="dark"] {
+      --outer-bg: linear-gradient(135deg, #0D141C 0%, #192431 50%, #0B1118 100%);
+      --phone-bg: #111820;
+      --ink-glass: rgba(22, 29, 38, 0.68);
+      --ink-glass-strong: rgba(18, 24, 32, 0.86);
+      --ink-border: rgba(224, 202, 156, 0.30);
+      --cream-bg: rgba(248, 240, 222, 0.95);
+      --cream-border: #D8BD85;
+      --cream-text: #1B2C3B;
+      --sheet-bg: linear-gradient(180deg, rgba(31, 37, 43, 0.97) 0%, rgba(23, 28, 34, 0.97) 100%);
+      --sheet-card: rgba(255, 249, 236, 0.08);
+      --sheet-border: rgba(223, 199, 147, 0.30);
+      --sheet-text: #F7F1E4;
+      --sheet-sub: rgba(247, 241, 228, 0.72);
+      --accent-gold: #E4C482;
+      --accent-jade: #7DD8C6;
+      --set-bg: #131A21;
+      --set-header: #19222B;
+      --set-card: #1D2731;
+      --set-border: rgba(224, 202, 156, 0.20);
+      --set-divider: rgba(224, 202, 156, 0.10);
+      --set-text: #F4EDE0;
+      --set-sub: #9CA6AF;
+      --set-pill-bg: #12181F;
+      --set-pill-active: #273441;
+      --set-input-bg: #151D25;
+      --set-primary: #DFC080;
+      --set-primary-text: #162028;
+      --set-soft-bg: #25313E;
+      --set-soft-text: #E6DEC9;
+      --set-accent: #7DD8C6;
+      --set-accent-soft: rgba(223, 192, 128, 0.14);
+      --set-danger-bg: rgba(185, 58, 58, 0.16);
+      --set-danger-text: #F08D8D;
+      --set-danger-border: rgba(240, 141, 141, 0.28);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--outer-bg);
+      font-family: var(--font-sans);
+      color: var(--ivory-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      transition: background 0.3s ease;
+    }
+    .font-serif-cn { font-family: var(--font-serif); }
+
+    /* 双端响应外壳：移动端默认保持精致竖屏，PC 宽屏自动展开为宽屏桌面端游戏视口 */
+    .app-shell {
+      width: 100%;
+      max-width: 416px;
+      height: min(868px, calc(100vh - 24px));
+      background: var(--phone-bg);
+      border-radius: 38px;
+      box-shadow: 0 28px 65px -16px rgba(12, 24, 22, 0.36), 0 0 0 8px rgba(255, 255, 255, 0.48);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: max-width 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.32s ease;
+    }
+
+    /* PC 宽屏桌面端模式 */
+    body.is-pc {
+      padding: 10px;
+    }
+    body.is-pc .app-shell {
+      max-width: 1360px;
+      height: min(860px, calc(100vh - 20px));
+      border-radius: 24px;
+      box-shadow: 0 30px 72px -18px rgba(10, 20, 18, 0.42), 0 0 0 1px rgba(223, 199, 147, 0.35);
+    }
+
+    @media (max-width: 520px) {
+      body { padding: 0 !important; }
+      .app-shell { max-width: 100% !important; height: 100vh !important; border-radius: 0 !important; box-shadow: none !important; }
+    }
+
+    .ink-card {
+      background: var(--ink-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--ink-border);
+      color: var(--ivory-text);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.20);
+    }
+    .ink-card-strong {
+      background: var(--ink-glass-strong);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--ink-border);
+      color: var(--ivory-text);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+    }
+    .cream-card {
+      background: var(--cream-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--cream-border);
+      color: var(--cream-text);
+      box-shadow: 0 8px 20px rgba(14, 28, 25, 0.18);
+    }
+    .parchment-sheet {
+      background: var(--sheet-bg);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1.5px solid var(--sheet-border);
+      color: var(--sheet-text);
+      box-shadow: 0 -10px 36px rgba(15, 22, 20, 0.28);
+    }
+    .parchment-subcard {
+      background: var(--sheet-card);
+      border: 1px solid var(--sheet-border);
+      color: var(--sheet-text);
+    }
+    .sheet-muted { color: var(--sheet-sub); }
+    .sheet-gold { color: var(--accent-gold); }
+    .sheet-jade { color: var(--accent-jade); }
+
+    .portrait-stage {
+      background: radial-gradient(circle at 50% 35%, rgba(251, 244, 228, 0.94) 0%, rgba(226, 211, 179, 0.80) 100%);
+      border: 1.5px solid #DFC793;
+    }
+    html[data-theme="dark"] .portrait-stage {
+      background: radial-gradient(circle at 50% 35%, rgba(223, 199, 147, 0.30) 0%, rgba(24, 34, 42, 0.88) 100%);
+      border: 1.5px solid rgba(223, 199, 147, 0.45);
+    }
+
+    /* 温润新中式极简设置页类 */
+    .modern-settings-page { background: var(--set-bg); color: var(--set-text); }
+    .modern-header { background: var(--set-header); border-bottom: 1px solid var(--set-border); color: var(--set-text); }
+    .modern-card { background: var(--set-card); border: 1px solid var(--set-border); color: var(--set-text); box-shadow: 0 2px 10px rgba(30, 35, 32, 0.04); }
+    .modern-divider > * + * { border-top: 1px solid var(--set-divider); }
+    .modern-sub { color: var(--set-sub); }
+    .modern-input { background: var(--set-input-bg); border: 1px solid var(--set-border); color: var(--set-text); }
+    .modern-input:focus { outline: none; border-color: var(--set-accent); background: var(--set-card); }
+    .modern-btn-primary { background: var(--set-primary); color: var(--set-primary-text); }
+    .modern-btn-soft { background: var(--set-soft-bg); color: var(--set-soft-text); }
+    .modern-btn-danger { background: var(--set-danger-bg); color: var(--set-danger-text); border: 1px solid var(--set-danger-border); }
+    .modern-pill-bar { background: var(--set-pill-bg); }
+    .modern-pill-active { background: var(--set-pill-active); color: var(--set-text); box-shadow: 0 1px 4px rgba(20, 28, 25, 0.10); }
+    .modern-accent-text { color: var(--set-accent); }
+    .modern-sheet { background: var(--set-card); border: 1px solid var(--set-border); color: var(--set-text); }
+
+    .thin-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(160, 148, 124, 0.42); border-radius: 99px; }
+
+    @keyframes sheetPop { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes floatStat { 0% { opacity: 0; transform: translateY(8px) scale(0.95); } 20% { opacity: 1; transform: translateY(0) scale(1); } 80% { opacity: 1; transform: translateY(-16px); } 100% { opacity: 0; transform: translateY(-28px); } }
+    @keyframes pulseRing { 0%, 100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.22); opacity: 0.25; } }
+    @keyframes petalDrift { 0% { transform: translate(0, -10px) rotate(0deg); opacity: 0; } 20% { opacity: 0.85; } 80% { opacity: 0.75; } 100% { transform: translate(-36px, 280px) rotate(220deg); opacity: 0; } }
+    .anim-sheet { animation: sheetPop 0.2s ease-out; }
+    .anim-float-stat { animation: floatStat 1.8s ease-out forwards; }
+    .anim-pulse { animation: pulseRing 1.8s infinite ease-in-out; }
+    .petal { position: absolute; width: 9px; height: 6px; border-radius: 60% 40% 60% 40%; background: radial-gradient(circle, #FFD4DF 0%, #D9657E 100%); pointer-events: none; animation: petalDrift 6.5s linear infinite; }
+
+    /* --- 沉浸式古风动效系统 --- */
+    @keyframes kenBurns { 0% { transform: scale(1.0) translate3d(0,0,0); } 100% { transform: scale(1.08) translate3d(-1.2%, -0.8%, 0); } }
+    @keyframes spriteEnter { 0% { opacity: 0; transform: translateY(18px) scale(0.97); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes spriteBreath { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+    @keyframes edictUnroll { 0% { opacity: 0; transform: scaleX(0.12); } 100% { opacity: 1; transform: scaleX(1); } }
+    @keyframes sealStamp { 0% { opacity: 0; transform: scale(2.4) rotate(-18deg); } 70% { opacity: 1; transform: scale(0.92) rotate(-6deg); } 100% { opacity: 1; transform: scale(1) rotate(-8deg); } }
+    @keyframes petalFloat {
+      0% { transform: translate3d(0, -10%, 0) rotate(0deg); opacity: 0; }
+      15% { opacity: 0.78; }
+      85% { opacity: 0.65; }
+      100% { transform: translate3d(42px, 110vh, 0) rotate(260deg); opacity: 0; }
+    }
+    @keyframes fadeSlideUp { 0% { opacity: 0; transform: translateY(10px); } 100% { opacity: 1; transform: translateY(0); } }
+    .anim-kenburns { animation: kenBurns 16s ease-in-out infinite alternate; }
+    .anim-sprite-in { animation: spriteEnter 0.55s cubic-bezier(.22,1,.36,1) both, spriteBreath 5.2s ease-in-out 0.6s infinite; }
+    .anim-edict-unroll { animation: edictUnroll 0.75s cubic-bezier(.22,1,.36,1) both; transform-origin: center center; }
+    .anim-seal-stamp { animation: sealStamp 0.45s cubic-bezier(.22,1,.36,1) 0.55s both; }
+    .anim-fade-up { animation: fadeSlideUp 0.42s cubic-bezier(.22,1,.36,1) both; }
+    .edict-silk {
+      background: linear-gradient(180deg, #F6DC93 0%, #EBC467 48%, #DFB350 100%);
+      box-shadow: 0 22px 55px rgba(0,0,0,0.65), inset 0 0 0 2px rgba(138,85,18,0.45), inset 0 0 26px rgba(138,85,18,0.22);
+      color: #2B1A08;
+    }
+    .edict-roller {
+      background: linear-gradient(180deg, #5A281A 0%, #3A160D 50%, #5A281A 100%);
+      box-shadow: inset 0 0 0 1px rgba(245,220,159,0.55), 0 6px 18px rgba(0,0,0,0.5);
+    }
+    .ambient-petal {
+      position: absolute; top: -12px; border-radius: 999px 0 999px 0;
+      pointer-events: none; animation: petalFloat linear infinite;
+    }

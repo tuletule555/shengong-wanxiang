@@ -1,0 +1,689 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { X } from 'lucide-vue-next';
+import { getHeadUrl } from '@/data/assets';
+import { EMP_PERSONALITIES, LOOKS, ORIGINS, PC_PERSONALITIES, TRAITS } from '@/data/creation';
+import { MASKS, MASK_EFFECTS, PROMO_RULES, RANKS } from '@/data/items';
+import { calcGreenTabletRate } from '@/engine/formulas';
+import { useGameStore } from '@/stores/gameStore';
+import type { FxRecord } from '@/types/game';
+
+const store = useGameStore();
+const sheet = computed(() => store.activeSheet!);
+
+const invCat = ref('全部');
+const phoenixTab = ref<string>(sheet.value.props?.tab || 'rank');
+const wardrobeSub = ref<'looks' | 'outfits'>('looks');
+
+const invCats = ['全部', '调香养颜', '医理子嗣', '毒药秘药', '解药急救', '礼品教具', '做局嫁祸', '情报出宫', '绝版终局'];
+const ownedItems = computed(() => store.state.items.filter((it) => it.qty > 0));
+const filteredInvItems = computed(() =>
+  ownedItems.value.filter((it) => invCat.value === '全部' || it.cat === invCat.value)
+);
+
+const pcOrigin = computed(() => ORIGINS.find((o) => o.id === store.state.pc.originId) || ORIGINS[0]);
+const pcPers = computed(() => PC_PERSONALITIES.find((p) => p.id === store.state.pc.persId) || PC_PERSONALITIES[0]);
+const empPers = computed(() => EMP_PERSONALITIES.find((p) => p.id === store.state.emp.persId) || EMP_PERSONALITIES[0]);
+const pcTraits = computed(() => TRAITS.filter((t) => store.state.pc.traitIds.includes(t.id)));
+
+const greenTabletRate = computed(() => calcGreenTabletRate(store.state));
+const availableLooks = computed(() =>
+  LOOKS.filter((l) => l.gender === store.state.pc.gender)
+);
+
+// 修复 off-by-one：rankIdx < 6 才显示下一常规考核（6=皇贵妃封顶，7=皇后须走立后大议）
+const nextPromoRule = computed(() =>
+  store.state.pc.rankIdx < 6 ? PROMO_RULES[store.state.pc.rankIdx + 1] : null
+);
+const nextRankLabel = computed(() =>
+  store.state.pc.rankIdx < 6
+    ? RANKS[store.state.pc.rankIdx + 1].name
+    : store.state.pc.rankIdx === 6
+      ? '中宫皇后（须经立后大议）'
+      : '已居极位'
+);
+
+const dailyList: { name: string; sub: string; fx: FxRecord }[] = [
+  { name: '对镜习仪', sub: '容貌+3 · 降破绽', fx: { beauty: 3, maskCrack: -4 } },
+  { name: '闭门研卷', sub: '心计+3 · 才艺+2', fx: { cunning: 3, talent: 2 } },
+  { name: '熏香调养', sub: '体质+4 · 心境+6', fx: { health: 4, mood: 6 } },
+  { name: '药圃采药', sub: '休养生息 · 体质+2 银两+35', fx: { health: 2, silver: 35 } }
+];
+
+function doDaily(a: { name: string; fx: FxRecord }) {
+  if (!store.consumeAp(1)) return;
+  store.applyPcFx(a.fx);
+  store.sfx('reward');
+  store.showToast(`完成起居「${a.name}」`);
+}
+
+function interactPet(petId: string) {
+  const pet = store.state.pets.find((p) => p.id === petId);
+  if (!pet) return;
+  if (!pet.owned) {
+    if (store.state.pc.rankIdx < 2) return store.showToast('须晋升至「贵人」及以上方可领养御宠');
+    if (store.state.pc.silver < 120) return store.showToast('领养御宠需备银 120 两');
+    store.state.pc.silver -= 120;
+    pet.owned = true;
+    store.sfx('reward');
+    store.showToast(`已迎回御宠「${pet.name}」！`);
+    return;
+  }
+  if (!store.consumeAp(1)) return;
+  store.applyPcFx({ mood: 8, talent: pet.id === 'pet_thrush' ? 3 : 0, cunning: pet.id === 'pet_fox' ? 2 : 0 });
+  store.sfx('reward');
+  store.showToast(`与「${pet.name}」嬉戏互动，心境大好！`);
+}
+
+function attendEmperor() {
+  if (!store.state.consort.summoned) {
+    return store.showToast('今旬尚未被翻绿头牌，可先打点敬事房或赴养心殿求见');
+  }
+  if (!store.consumeAp(1)) return;
+  store.state.consort.summoned = false;
+  store.state.consort.lastEmpMonth = store.state.year * 12 + store.state.month;
+  const hasAllure = (store.state.items.find((x) => x.id === 'incense_allure')?.qty || 0) > 0;
+  store.applyPcFx({ favor: hasAllure ? 12 : 8, prestige: 3, mood: 5 });
+
+  // 受孕判定
+  if (store.state.pc.gender === 'female' && !store.state.pregnancy.active && !store.state.consort.avoidConceive) {
+    const hasFertility = (store.state.items.find((x) => x.id === 'med_fertility_tea')?.qty || 0) > 0;
+    const prob = hasFertility ? 0.55 : 0.34;
+    if (Math.random() < prob) {
+      store.state.pregnancy = {
+        active: true,
+        discovered: false,
+        month: 0,
+        protected: false,
+        risk: 0,
+        symptomHinted: false,
+        isAffair: false,
+        fatherName: store.state.emp.name,
+        empCoverOk: true,
+        poisoned: null
+      };
+    }
+  }
+  store.state.consort.avoidConceive = false;
+  store.addChronicle(`今夜奉召伴驾承恩，${store.state.emp.name}龙颜大悦，赏赐颇丰。`, '承恩侍寝');
+  store.sfx('reward');
+  store.showToast('承恩伴驾圆满！圣宠大涨，静候佳音');
+}
+
+function bribeGreenTablet() {
+  if (store.state.consort.bribed) return store.showToast('本旬已打点过敬事房');
+  if (store.state.pc.silver < 80) return store.showToast('打点敬事房需银 80 两');
+  store.state.pc.silver -= 80;
+  store.state.consort.bribed = true;
+  store.sfx('click');
+  store.showToast('已暗中打点敬事房（下旬翻牌概率 +28%）');
+}
+
+function protectPregnancy() {
+  const tonic = store.state.items.find((x) => x.id === 'med_fetal_tonic');
+  if (tonic && tonic.qty > 0) {
+    tonic.qty--;
+    store.state.pregnancy.protected = true;
+    store.sfx('reward');
+    store.showToast('服下「固本安胎散」，十月护胎防护已稳固！');
+  } else if (store.state.pc.silver >= 100) {
+    store.state.pc.silver -= 100;
+    store.state.pregnancy.protected = true;
+    store.sfx('reward');
+    store.showToast('耗银 100 两延请太医日夜煎药安胎，护胎防护已设！');
+  } else {
+    store.showToast('行囊无固本安胎散且现银不足 100 两');
+  }
+}
+
+function curePregnancyPoison() {
+  const anti = store.state.items.find((x) => x.cat === '解药急救' && x.qty > 0);
+  if (!anti) return store.showToast('行囊中暂无解药，请速赴太医院或内务府采买！');
+  anti.qty--;
+  const pType = store.state.pregnancy.poisoned?.type || '暗毒';
+  store.state.pregnancy.poisoned = null;
+  store.applyPcFx({ health: 6 });
+  store.sfx('reward');
+  store.showToast(`急服「${anti.name}」，化解体内的「${pType}」威胁！`);
+}
+
+function equipMask(id: string) {
+  store.state.pc.maskId = id;
+  store.sfx('click');
+  store.showToast(`已切换社交假面为「${MASKS.find((m) => m.id === id)?.name}」`);
+}
+
+function repairMask() {
+  if (store.state.pc.maskCrack <= 0) return store.showToast('当前假面天衣无缝，无需修复');
+  if (!store.consumeAp(1)) return;
+  store.state.pc.maskCrack = Math.max(0, store.state.pc.maskCrack - 26);
+  store.applyPcFx({ mood: 4 });
+  store.sfx('reward');
+  store.showToast(`静心打磨言行，人设破绽降至 ${store.state.pc.maskCrack}%！`);
+}
+
+function pickOutfit(id: string) {
+  const o = store.state.outfits.find((x) => x.id === id);
+  if (!o) return;
+  if (!o.owned) {
+    const cost = 180;
+    if (store.state.pc.silver < cost) return store.showToast(`尚衣局定制此华服需银 ${cost} 两`);
+    store.state.pc.silver -= cost;
+    o.owned = true;
+    store.showToast(`已耗银 ${cost} 两定制并换上「${o.name}」！`);
+  } else {
+    store.showToast(`已换上华服「${o.name}」（${o.bonus}）`);
+  }
+  store.state.pc.outfitId = o.id;
+  store.sfx('reward');
+}
+
+function buyDecor(id: string) {
+  const dc = store.state.palaceDecors.find((d) => d.id === id);
+  if (!dc) return;
+  if (!dc.owned) {
+    if (store.state.pc.rankIdx < 3) return store.showToast('须晋升至「嫔」（一宫主位）方可装潢本宫');
+    if (store.state.pc.silver < dc.cost) return store.showToast(`装潢需银 ${dc.cost} 两`);
+    store.state.pc.silver -= dc.cost;
+    dc.owned = true;
+  }
+  store.state.palaceDecorId = dc.id;
+  store.applyPcFx({ prestige: 4, mood: 4 });
+  store.sfx('reward');
+  store.showToast(`翠微宫已焕新装潢为「${dc.name}」！`);
+}
+
+function manageSubordinate(id: string, kind: 'reward' | 'scold') {
+  const sb = store.state.subordinates.find((x) => x.id === id);
+  if (!sb) return;
+  if (kind === 'reward') {
+    if (store.state.pc.silver < 30) return store.showToast('赏赐需银 30 两');
+    store.state.pc.silver -= 30;
+    sb.loyalty = Math.min(100, sb.loyalty + 16);
+    if (sb.loyalty >= 80) sb.vassal = true;
+    store.sfx('reward');
+    store.showToast(`赏赐「${sb.name}」，忠诚升至 ${sb.loyalty}${sb.vassal ? '（已收为死忠附庸！）' : ''}`);
+  } else {
+    sb.fear = Math.min(100, sb.fear + 18);
+    store.applyPcFx({ prestige: 3, ruthless: 2 });
+    store.sfx('click');
+    store.showToast(`敲打立威，「${sb.name}」敬畏升至 ${sb.fear}`);
+  }
+}
+
+function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
+  const c = store.state.courtCandidates.find((x) => x.id === id);
+  if (!c) return;
+  c.status = status;
+  store.applyPcFx({ prestige: 4, family: status === '留牌子' ? 4 : 0 });
+  store.sfx('reward');
+  store.showToast(`已裁定秀女「${c.name}」——【${status}】`);
+}
+</script>
+
+<template>
+  <!-- 1. 起居与御宠 -->
+  <template v-if="sheet.name === 'chamber_daily'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">翠微宫起居 · 修习与御宠</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          v-for="a in dailyList"
+          :key="a.name"
+          class="parchment-subcard rounded-2xl p-3 text-left hover:brightness-95"
+          @click="doDaily(a)"
+        >
+          <div class="font-bold">{{ a.name }}</div>
+          <div class="text-[10.5px] sheet-muted mt-0.5">{{ a.sub }} (-1 AP)</div>
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.openSheet('craft')">
+          制香制药工坊
+        </button>
+        <button class="py-2 rounded-full parchment-subcard font-bold" @click="store.openSheet('fast_forward')">
+          闭门蛰伏休养
+        </button>
+      </div>
+      <div class="space-y-1.5 pt-1">
+        <div class="font-bold sheet-gold">寝宫御宠（贵人及以上解锁领养 · 120两）</div>
+        <div
+          v-for="pet in store.state.pets"
+          :key="pet.id"
+          class="parchment-subcard rounded-2xl p-2.5 flex items-center justify-between gap-2"
+        >
+          <div class="min-w-0">
+            <div class="font-bold">{{ pet.name }}</div>
+            <div class="text-[10.5px] sheet-muted">{{ pet.desc }}</div>
+          </div>
+          <button
+            class="px-3 py-1 rounded-full font-bold shrink-0 text-[11px]"
+            :class="pet.owned ? 'bg-[#1E423A] text-[#FBF4E4]' : 'border border-[#1E423A]/40'"
+            @click="interactPet(pet.id)"
+          >
+            {{ pet.owned ? '抚育 (-1AP)' : '领养 120两' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- 2. 承恩与十月护胎 -->
+  <template v-else-if="sheet.name === 'consort'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">承恩侍寝 · 绿头牌与十月护胎</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div class="parchment-subcard rounded-2xl p-3 space-y-1.5">
+        <div class="flex justify-between font-bold">
+          <span>今旬翻牌状态</span>
+          <span :class="store.state.consort.summoned ? 'text-rose-700' : 'sheet-muted'">
+            {{ store.state.consort.summoned ? '已翻绿头牌！' : `未翻牌（下旬预估 ${greenTabletRate}%）` }}
+          </span>
+        </div>
+        <div class="text-[10.5px] sheet-muted">
+          圣宠 {{ store.state.pc.favor }} · 忌惮 {{ store.state.pc.suspicion }} · 避子汤状态：{{
+            store.state.consort.avoidConceive ? '已服（本月避孕）' : '未服'
+          }}
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button
+            class="py-2 rounded-full font-bold"
+            :class="store.state.consort.summoned ? 'bg-[#8E2A2A] text-[#FBF4E4]' : 'parchment-subcard opacity-75'"
+            @click="attendEmperor"
+          >
+            奉召伴驾承恩 (-1 AP)
+          </button>
+          <button class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="bribeGreenTablet">
+            打点敬事房 80两 (+28%)
+          </button>
+        </div>
+      </div>
+
+      <div v-if="store.state.pregnancy.active" class="parchment-subcard rounded-2xl p-3 space-y-2 border-2 border-rose-700/35">
+        <div class="font-bold text-rose-800">
+          {{ store.state.pregnancy.discovered ? `十月护胎中 · 已孕 ${store.state.pregnancy.month}/10 月` : `隐秘暗孕中 · 第 ${store.state.pregnancy.month} 月` }}
+        </div>
+        <div class="text-[11px] sheet-muted">
+          安胎防护：{{ store.state.pregnancy.protected ? '已稳固' : '未设防护（易滑胎）' }} ·
+          暗毒警报：{{ store.state.pregnancy.poisoned ? `⚠️ 疑中「${store.state.pregnancy.poisoned.type}」！` : '暂无异常' }}
+        </div>
+        <div class="flex gap-2">
+          <button class="flex-1 py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="protectPregnancy">
+            安胎护脉
+          </button>
+          <button
+            v-if="store.state.pregnancy.poisoned"
+            class="flex-1 py-2 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold"
+            @click="curePregnancyPoison"
+          >
+            急服解药排毒
+          </button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- 3. 行囊（60 件道具） -->
+  <template v-else-if="sheet.name === 'inventory'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">贴身行囊（已持有 {{ ownedItems.length }} 种）</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div class="flex flex-wrap gap-1.5">
+        <button
+          v-for="c in invCats"
+          :key="c"
+          class="px-2.5 py-1 rounded-full text-[11px]"
+          :class="invCat === c ? 'bg-[#1E423A] text-[#FBF4E4] font-bold' : 'parchment-subcard'"
+          @click="invCat = c"
+        >
+          {{ c }}
+        </button>
+      </div>
+      <div v-if="!filteredInvItems.length" class="p-4 text-center sheet-muted">
+        该分类下暂无持有物品，可前往「舆图 → 内务府采办司」或「京城鬼市」采购！
+      </div>
+      <div class="space-y-2">
+        <div
+          v-for="it in filteredInvItems"
+          :key="it.id"
+          class="parchment-subcard rounded-2xl p-3 flex items-center justify-between gap-2"
+        >
+          <div class="min-w-0">
+            <div class="font-bold">{{ it.name }} <span class="sheet-jade">×{{ it.qty }}</span></div>
+            <div class="text-[10.5px] sheet-muted">{{ it.desc }}</div>
+          </div>
+          <button
+            class="px-3.5 py-1.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold shrink-0"
+            @click="store.useOrBuyItem(it.id, false)"
+          >
+            使用
+          </button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- 4. 凤印与中宫立后管理 -->
+  <template v-else-if="sheet.name === 'phoenix'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">凤印管理 · 位分考核与中宫立后</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div class="flex flex-wrap gap-1.5">
+        <button
+          v-for="tb in [
+            { id: 'rank', label: '位分考核' },
+            { id: 'queen', label: '中宫与立后' },
+            { id: 'subs', label: '同宫小主' },
+            { id: 'decor', label: '装潢本宫' },
+            { id: 'draft', label: '大选秀掌眼' }
+          ]"
+          :key="tb.id"
+          class="px-3 py-1 rounded-full text-[11px]"
+          :class="phoenixTab === tb.id ? 'bg-[#1E423A] text-[#FBF4E4] font-bold' : 'parchment-subcard'"
+          @click="phoenixTab = tb.id"
+        >
+          {{ tb.label }}
+        </button>
+      </div>
+
+      <div v-if="phoenixTab === 'rank'" class="space-y-2.5">
+        <div class="parchment-subcard rounded-2xl p-3 space-y-1">
+          <div class="font-bold text-sm">
+            当前位分：{{ store.currentRank.name }}（月例 {{ store.currentRank.salary }} 两 · 在位 {{ store.state.pc.monthsInRank }} 月）
+          </div>
+          <div class="sheet-muted">当前特权：{{ store.currentRank.power }}</div>
+          <div v-if="nextPromoRule" class="pt-1 text-[11px]">
+            下一级【{{ nextRankLabel }}】门槛：资历 ≥ {{ nextPromoRule.months }} 月 · 圣宠 ≥ {{ nextPromoRule.favor }} · 威望 ≥ {{ nextPromoRule.prestige }}（子嗣与礼部交情可减免，疑心须 &lt; 55）
+          </div>
+          <div v-else class="pt-1 text-[11px] font-bold sheet-gold">
+            常规晋升已达封顶，中宫皇后须前往「中宫与立后」经由立后大议晋封！
+          </div>
+        </div>
+        <div class="space-y-1">
+          <div
+            v-for="(rk, idx) in RANKS"
+            :key="rk.name"
+            class="px-3 py-1.5 rounded-xl flex items-center justify-between text-[11px]"
+            :class="idx === store.state.pc.rankIdx ? 'bg-[#1E423A] text-[#FBF4E4] font-bold' : 'parchment-subcard'"
+          >
+            <span>{{ idx + 1 }}. {{ rk.name }}（月例 {{ rk.salary }}两）</span>
+            <span class="opacity-80">{{ rk.power }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div v-else-if="phoenixTab === 'queen'" class="space-y-3">
+        <div class="parchment-subcard rounded-2xl p-3 space-y-1.5">
+          <div class="font-bold text-sm">
+            当前中宫状态：{{ store.state.queenState.status === 'vacant' ? '【中宫空悬！】' : store.state.queenState.holderName }}
+          </div>
+          <div class="sheet-muted">
+            暴君暴戾指数：{{ store.state.emp.tyranny }} · 皇后位（rankIdx=7）严禁自动晋升，必须在中宫空悬后通过五维筹码「立后大议」争夺！
+          </div>
+        </div>
+        <button
+          v-if="store.state.queenState.status === 'active' && store.state.queenState.holderNpcId !== 'pc'"
+          class="w-full py-2.5 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold"
+          @click="store.handleDeposeQueen()"
+        >
+          联手前朝参劾废后（-1 AP）
+        </button>
+        <button
+          v-if="store.state.queenState.status === 'vacant'"
+          class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
+          @click="store.openSheet('empress_selection', { bonusNote: '', extraPts: 0 })"
+        >
+          立即开启「立后大议 · 角逐中宫皇后」→
+        </button>
+      </div>
+
+      <div v-else-if="phoenixTab === 'subs'" class="space-y-2">
+        <div
+          v-for="sb in store.state.subordinates"
+          :key="sb.id"
+          class="parchment-subcard rounded-2xl p-3 flex items-center justify-between gap-2"
+        >
+          <div>
+            <div class="font-bold">{{ sb.name }} · {{ sb.title }} <span v-if="sb.vassal" class="sheet-jade">【死忠附庸】</span></div>
+            <div class="text-[10.5px] sheet-muted">忠诚 {{ sb.loyalty }} · 敬畏 {{ sb.fear }}</div>
+          </div>
+          <div class="flex gap-1.5">
+            <button class="px-2.5 py-1 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="manageSubordinate(sb.id, 'reward')">赏 30两</button>
+            <button class="px-2.5 py-1 rounded-full border border-[#8E2A2A]/40 text-[#8E2A2A] font-bold" @click="manageSubordinate(sb.id, 'scold')">敲打</button>
+          </div>
+        </div>
+      </div>
+
+      <div v-else-if="phoenixTab === 'decor'" class="space-y-2">
+        <div
+          v-for="dc in store.state.palaceDecors"
+          :key="dc.id"
+          class="parchment-subcard rounded-2xl p-3 flex items-center justify-between gap-2"
+        >
+          <div>
+            <div class="font-bold">{{ dc.name }} <span v-if="store.state.palaceDecorId === dc.id" class="sheet-jade">（使用中）</span></div>
+            <div class="text-[10.5px] sheet-muted">{{ dc.bonus }}</div>
+          </div>
+          <button class="px-3 py-1 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="buyDecor(dc.id)">
+            {{ dc.owned ? '切换' : `${dc.cost}两装潢` }}
+          </button>
+        </div>
+      </div>
+
+      <div v-else class="space-y-2">
+        <div class="sheet-muted">位分 ≥ 妃可入座三年大选秀掌眼，裁决秀女留牌子或撂牌子：</div>
+        <div
+          v-for="c in store.state.courtCandidates"
+          :key="c.id"
+          class="parchment-subcard rounded-2xl p-3 flex items-center justify-between gap-2"
+        >
+          <div class="flex items-center gap-2">
+            <img :src="getHeadUrl(c.look)" class="w-9 h-9 rounded-full object-cover" />
+            <div>
+              <div class="font-bold">{{ c.name }} · {{ c.origin }}</div>
+              <div class="text-[10.5px] sheet-muted">当前裁决：{{ c.status }}</div>
+            </div>
+          </div>
+          <div class="flex gap-1.5">
+            <button class="px-2.5 py-1 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="judgeCandidate(c.id, '留牌子')">留牌子</button>
+            <button class="px-2.5 py-1 rounded-full border border-[#8E2A2A]/40 text-[#8E2A2A] font-bold" @click="judgeCandidate(c.id, '撂牌子')">撂牌子</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- 5. 八重社交假面 -->
+  <template v-else-if="sheet.name === 'mask'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">八重社交假面（当前破绽 {{ store.state.pc.maskCrack }}%）</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div class="parchment-subcard rounded-2xl p-3 flex items-center justify-between gap-2">
+        <div>
+          <div class="font-bold">当前生效：{{ store.currentMask.name }}</div>
+          <div class="text-[10.5px] sheet-muted">{{ store.getMaskMods().label }}</div>
+        </div>
+        <button class="px-3.5 py-1.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold shrink-0" @click="repairMask">
+          修复人设 (-1AP)
+        </button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <button
+          v-for="m in MASKS"
+          :key="m.id"
+          class="parchment-subcard rounded-2xl p-3 text-left transition"
+          :class="store.state.pc.maskId === m.id ? 'ring-2 ring-[#1E423A]' : ''"
+          @click="equipMask(m.id)"
+        >
+          <div class="font-bold">{{ m.name }}</div>
+          <div class="text-[10.5px] sheet-muted mt-0.5">{{ MASK_EFFECTS[m.id]?.label || m.desc }}</div>
+        </button>
+      </div>
+    </div>
+  </template>
+
+  <!-- 6. 妆造（49 立绘 + 15 华服） -->
+  <template v-else-if="sheet.name === 'wardrobe'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">东暖阁妆台 · 立绘与十五套华服</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          class="py-2 rounded-full font-bold"
+          :class="wardrobeSub === 'looks' ? 'bg-[#1E423A] text-[#FBF4E4]' : 'parchment-subcard'"
+          @click="wardrobeSub = 'looks'"
+        >
+          立绘形象 ({{ availableLooks.length }})
+        </button>
+        <button
+          class="py-2 rounded-full font-bold"
+          :class="wardrobeSub === 'outfits' ? 'bg-[#1E423A] text-[#FBF4E4]' : 'parchment-subcard'"
+          @click="wardrobeSub = 'outfits'"
+        >
+          十五套华服 ({{ store.state.outfits.length }})
+        </button>
+      </div>
+
+      <div v-if="wardrobeSub === 'looks'" class="grid grid-cols-4 sm:grid-cols-5 gap-2">
+        <button
+          v-for="lk in availableLooks"
+          :key="lk.id"
+          class="p-1.5 rounded-xl parchment-subcard flex flex-col items-center gap-1"
+          :class="store.state.pc.lookId === lk.id ? 'ring-2 ring-[#1E423A]' : ''"
+          @click="store.state.pc.lookId = lk.id; store.sfx('reward'); store.showToast(`已切换立绘「${lk.name}」`)"
+        >
+          <img :src="getHeadUrl(lk.id)" class="w-12 h-12 rounded-lg object-cover" />
+          <span class="text-[10px] truncate w-full text-center font-semibold">{{ lk.name }}</span>
+        </button>
+      </div>
+
+      <div v-else class="space-y-2">
+        <div
+          v-for="o in store.state.outfits"
+          :key="o.id"
+          class="parchment-subcard rounded-2xl p-3 flex items-center justify-between gap-2"
+        >
+          <div>
+            <div class="font-bold">
+              {{ o.name }} <span class="text-[10px] sheet-muted font-normal">· {{ o.cat }}</span>
+            </div>
+            <div class="text-[10.5px] sheet-muted">{{ o.bonus }}</div>
+          </div>
+          <button
+            class="px-3 py-1 rounded-full font-bold shrink-0"
+            :class="store.state.pc.outfitId === o.id ? 'bg-emerald-700 text-white' : 'bg-[#1E423A] text-[#FBF4E4]'"
+            @click="pickOutfit(o.id)"
+          >
+            {{ store.state.pc.outfitId === o.id ? '穿着中' : o.owned ? '换装' : '180两定制' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- 7. 主角履历 -->
+  <template v-else-if="sheet.name === 'protagonist'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">玉牒履历 · {{ store.state.pc.name }}</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div class="parchment-subcard rounded-2xl p-3 flex items-center gap-3">
+        <img :src="getHeadUrl(store.state.pc.lookId)" class="w-14 h-14 rounded-2xl object-cover border border-[#DFC793]" />
+        <div class="space-y-0.5">
+          <div class="font-serif-cn font-bold text-sm">
+            {{ store.state.pc.name }} · {{ store.currentRank.name }}（{{ store.state.pc.age }}岁）
+          </div>
+          <div class="sheet-muted">
+            出身：{{ store.state.pc.gender === 'male' ? pcOrigin.maleName : pcOrigin.name }} · 性格：{{ pcPers.name }}
+          </div>
+          <div class="sheet-muted">
+            当朝天子：{{ store.state.emp.name }}（{{ empPers.name }} · 暴戾 {{ store.state.emp.tyranny }}）
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 text-center">
+        <div class="parchment-subcard rounded-xl p-2">容貌<br /><b>{{ store.state.pc.beauty }}</b></div>
+        <div class="parchment-subcard rounded-xl p-2">心计<br /><b>{{ store.state.pc.cunning }}</b></div>
+        <div class="parchment-subcard rounded-xl p-2">才艺<br /><b>{{ store.state.pc.talent }}</b></div>
+        <div class="parchment-subcard rounded-xl p-2">体质<br /><b>{{ store.state.pc.health }}</b></div>
+        <div class="parchment-subcard rounded-xl p-2">心境<br /><b>{{ store.state.pc.mood }}</b></div>
+        <div class="parchment-subcard rounded-xl p-2">福缘<br /><b>{{ store.state.pc.luck }}</b></div>
+        <div class="parchment-subcard rounded-xl p-2">圣宠<br /><b class="sheet-gold">{{ store.state.pc.favor }}</b></div>
+        <div class="parchment-subcard rounded-xl p-2">威望<br /><b class="sheet-jade">{{ store.state.pc.prestige }}</b></div>
+        <div class="parchment-subcard rounded-xl p-2">忌惮<br /><b class="text-rose-700">{{ store.state.pc.suspicion }}</b></div>
+        <div class="parchment-subcard rounded-xl p-2">狠辣<br /><b>{{ store.state.pc.ruthless }}</b></div>
+        <div class="parchment-subcard rounded-xl p-2">势力<br /><b>{{ store.state.pc.family }}</b></div>
+        <div class="parchment-subcard rounded-xl p-2">兵权/民望<br /><b>{{ store.state.pc.military }}/{{ store.state.pc.popularity }}</b></div>
+      </div>
+
+      <div class="parchment-subcard rounded-2xl p-3 space-y-1">
+        <div class="font-bold">天赋词条</div>
+        <div v-for="t in pcTraits" :key="t.id" class="text-[11px]">
+          <b>{{ t.name }}</b>：<span class="sheet-muted">{{ t.desc }}</span>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- 8. 制香制药工坊 -->
+  <template v-else-if="sheet.name === 'craft'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">寝宫 · 制香制药工坊</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-2 overflow-y-auto thin-scroll text-xs">
+      <div
+        v-for="r in store.craftRecipes"
+        :key="r.id"
+        class="parchment-subcard rounded-2xl p-3 flex items-center justify-between gap-2"
+      >
+        <div>
+          <div class="font-bold">
+            {{ store.state.items.find((x) => x.id === r.id)?.name }}
+            <span class="text-[10px] sheet-muted font-normal">
+              （持有 ×{{ store.state.items.find((x) => x.id === r.id)?.qty || 0 }}）
+            </span>
+          </div>
+          <div class="text-[10.5px] sheet-muted mt-0.5">{{ r.desc }}</div>
+        </div>
+        <button
+          class="px-3 py-1.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold shrink-0"
+          @click="store.craftRecipe(r.id, r.cost)"
+        >
+          {{ r.cost }}两炼制
+        </button>
+      </div>
+    </div>
+  </template>
+
+  <!-- 9. 闭门蛰伏 -->
+  <template v-else-if="sheet.name === 'fast_forward'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">闭门蛰伏 · 休养生息快进</span>
+      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-2.5 text-xs">
+      <div class="sheet-muted">闭门谢客不问是非，自动领取月例、推进孕期、恢复体质心境并小幅平息帝王疑心：</div>
+      <div class="grid grid-cols-3 gap-2">
+        <button class="py-3 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.fastForwardMonths(1)">蛰伏 1 个月</button>
+        <button class="py-3 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.fastForwardMonths(3)">蛰伏 3 个月</button>
+        <button class="py-3 rounded-2xl bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="store.fastForwardMonths(6)">蛰伏半年</button>
+      </div>
+    </div>
+  </template>
+</template>

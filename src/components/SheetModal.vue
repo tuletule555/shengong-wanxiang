@@ -1,0 +1,90 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useGameStore } from '@/stores/gameStore';
+import ArchiveSheets from './sheets/ArchiveSheets.vue';
+import ChamberSheets from './sheets/ChamberSheets.vue';
+import EndgameSheets from './sheets/EndgameSheets.vue';
+import MapEventSheets from './sheets/MapEventSheets.vue';
+
+const store = useGameStore();
+const sheet = computed(() => store.activeSheet);
+
+const chamberSet = new Set([
+  'chamber_daily',
+  'consort',
+  'inventory',
+  'phoenix',
+  'mask',
+  'wardrobe',
+  'protagonist',
+  'craft',
+  'fast_forward'
+]);
+const archiveSet = new Set([
+  'npc_detail',
+  'appease',
+  'official_detail',
+  'official_marriage',
+  'palace_servant',
+  'servants',
+  'other_heir',
+  'item_detail'
+]);
+const mapEventSet = new Set([
+  'yangxin_gate',
+  'palace_exit',
+  'outer_quarter',
+  'casino',
+  'brothel',
+  'miscarriage_frame',
+  'tyrant_event',
+  'empress_selection',
+  'fixed_event',
+  'special_event',
+  'encounter'
+]);
+const endgameSet = new Set([
+  'coup_prep',
+  'coup_battle',
+  'ending_settlement',
+  'manual_retire',
+  'ng_plus',
+  'manual',
+  'presets',
+  'import_json'
+]);
+
+function onBackdropClick(e: MouseEvent) {
+  if (e.target === e.currentTarget) {
+    // 重大必选事件与宫变决战不允许点遮罩跳过
+    if (
+      sheet.value &&
+      ['fixed_event', 'special_event', 'tyrant_event', 'coup_battle'].includes(sheet.value.name)
+    ) {
+      return;
+    }
+    store.closeSheet();
+  }
+}
+</script>
+
+<template>
+  <div
+    v-if="sheet"
+    id="sheet-overlay"
+    class="absolute inset-0 z-50 bg-black/55 backdrop-blur-sm flex justify-center p-2.5"
+    :class="store.isPcMode ? 'items-center p-6' : 'items-end'"
+    @click="onBackdropClick"
+  >
+    <div
+      id="sheet-box"
+      class="w-full parchment-sheet rounded-[26px] flex flex-col overflow-hidden anim-sheet"
+      :class="store.isPcMode ? 'max-w-[660px] max-h-[84%]' : 'max-w-[540px] max-h-[86%]'"
+    >
+      <ChamberSheets v-if="chamberSet.has(sheet.name)" />
+      <ArchiveSheets v-else-if="archiveSet.has(sheet.name)" />
+      <MapEventSheets v-else-if="mapEventSet.has(sheet.name)" />
+      <EndgameSheets v-else-if="endgameSet.has(sheet.name)" />
+    </div>
+  </div>
+</template>

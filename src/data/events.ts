@@ -1,0 +1,592 @@
+import type {
+  EndingConfig,
+  FxRecord,
+  GameState,
+  SpecialEventConfig,
+  TheaterBeat,
+  TheaterChoice
+} from '@/types/game';
+import { RANKS } from './items';
+
+export interface SceneTemplate {
+  location: string;
+  bgKey: string;
+  beats: TheaterBeat[];
+  choices: TheaterChoice[];
+}
+
+export interface FixedEventChoiceRuntime {
+  label: string;
+  fn: (state: GameState, applyFx: (fx: FxRecord) => void) => string;
+}
+
+export interface FixedAnnualEventRuntime {
+  id: string;
+  year: number;
+  month: number;
+  tag: string;
+  title: string;
+  desc: string;
+  choices: FixedEventChoiceRuntime[];
+}
+
+export const ENDINGS: EndingConfig[] = [
+  {
+    "id": "end_poison",
+    "cat": "中途折戟",
+    "name": "香消玉殒 · 毒发身亡",
+    "cond": "体质归 0 或中剧毒无解药"
+  },
+  {
+    "id": "end_execution",
+    "cat": "中途折戟",
+    "name": "三尺白绫 · 满门抄斩",
+    "cond": "忌惮≥90 触发抄家或私通/巫蛊败露"
+  },
+  {
+    "id": "end_cold_palace",
+    "cat": "中途折戟",
+    "name": "冷宫残月",
+    "cond": "罪证确凿被废打入冷宫且无人营救"
+  },
+  {
+    "id": "end_tunnel",
+    "cat": "险境流亡",
+    "name": "密道余生",
+    "cond": "逼宫失败但持有皇城密道图或高好感侍卫/质子杀出"
+  },
+  {
+    "id": "end_elope_doc",
+    "cat": "逃离樊笼",
+    "name": "杏林隐居 · 与太医私奔",
+    "cond": "温叙白羁绊≥85 + 龟息假死丸"
+  },
+  {
+    "id": "end_elope_guard",
+    "cat": "逃离樊笼",
+    "name": "策马江湖 · 与侍卫私奔",
+    "cond": "陆沉舟羁绊≥85 + 皇城密道图"
+  },
+  {
+    "id": "end_elope_other",
+    "cat": "逃离樊笼",
+    "name": "天涯并蒂 · 其余攻略私奔",
+    "cond": "王爷/质子/名伶/道长/状元任意羁绊≥85 触发专属分支"
+  },
+  {
+    "id": "end_fakedeath",
+    "cat": "逃离樊笼",
+    "name": "假死逍遥 · 独美江湖",
+    "cond": "龟息假死丸 + 宫外暗庄银两≥2000 两"
+  },
+  {
+    "id": "end_beloved",
+    "cat": "权倾后宫",
+    "name": "白首同心 · 独宠一生",
+    "cond": "圣宠≥95 且忌惮≤25，帝王偏执/宽厚线达成"
+  },
+  {
+    "id": "end_empress",
+    "cat": "权倾后宫",
+    "name": "千古贤后 · 母仪天下",
+    "cond": "位登皇后 + 威望≥95 + 后宫安稳"
+  },
+  {
+    "id": "end_dowager_peace",
+    "cat": "权倾后宫",
+    "name": "太后 · 尊荣颐养",
+    "cond": "所出皇嗣登基 + 威望≥90"
+  },
+  {
+    "id": "end_dowager_regent",
+    "cat": "权倾后宫",
+    "name": "太后 · 垂帘听政",
+    "cond": "皇嗣登基 + 前朝权臣呼应 + 狠辣度≥65"
+  },
+  {
+    "id": "end_dual_queen",
+    "cat": "特殊双线",
+    "name": "双女主 · 共掌天下",
+    "cond": "深宫知己苏婉清羁绊≥90 + 联手执掌凤印与朝政"
+  },
+  {
+    "id": "end_emperor_female",
+    "cat": "逆天改命",
+    "name": "铁血逼宫 · 登基女帝",
+    "cond": "兵权≥80 + 民望≥70 + 空白圣旨 + 赢下三日宫变"
+  },
+  {
+    "id": "end_tycoon",
+    "cat": "商道传奇",
+    "name": "富甲天下 · 京城暗庄首富",
+    "cond": "旗下拥有≥4处营业产业 + 现银≥15000两且零欠款，暗控京城半壁财脉"
+  },
+  {
+    "id": "end_buddha",
+    "cat": "避世归隐",
+    "name": "青灯古佛 · 远离尘嚣",
+    "cond": "心境≥90 + 太后好感≥80，看破红尘主动退隐慈宁佛堂终老"
+  },
+  {
+    "id": "end_steppe_queen",
+    "cat": "跨国奇缘",
+    "name": "大漠孤烟 · 塞外王妃",
+    "cond": "赫连烬羁绊≥85 + 异邦盟约密印，随北狄质子驰骋草原称后"
+  },
+  {
+    "id": "end_shadow_broker",
+    "cat": "暗流掌局",
+    "name": "幕后黑手 · 紫禁无冕之王",
+    "cond": "握有≥4人实锤把柄 + 心计≥95 + 威望≥80，不争后位却操控六宫废立"
+  },
+  {
+    "id": "end_master_poet",
+    "cat": "风雅流芳",
+    "name": "一代才女 · 传世诗画大家",
+    "cond": "才艺≥98 + 失传广陵古谱 + 民望≥70，名动天下青史留名"
+  },
+  {
+    "id": "end_prison_debt",
+    "cat": "商海折戟",
+    "name": "债台高筑 · 暗庄崩盘抄没",
+    "cond": "印子钱欠款≥800两且查账风险爆表，遭御史抄没牵连入狱"
+  }
+];
+
+export const SCENES: Record<string, SceneTemplate> = {
+      emperor_tea: {
+        location: '养心殿 · 勤政前殿', bgKey: 'palace_hall',
+        beats: [
+          { speaker: '萧景琰', sprite: 'emperor', text: '深夜仍来献茶？朕倒想听听，你对江南漕运折子有何高见。' },
+          { speaker: '旁白', sprite: 'emperor', text: '御案烛影摇曳，天子目光深沉如墨，正静待你的应对。' }
+        ],
+        choices: [
+          { label: '借策论切中时弊（心计检定）', fx: { favor: 7, prestige: 5, suspicion: 3 }, msg: '天子颔首赞许，圣宠与威望齐升' },
+          { label: '温言奉茶示弱藏拙（降忌惮）', fx: { favor: 5, suspicion: -6 }, msg: '帝王戒心顿消，留你伴驾片刻' },
+          { label: '顺势递话替娘家美言', fx: { family: 6, suspicion: 5 }, msg: '家族势力暗涨，但帝王微生警惕' }
+        ]
+      },
+      garden_hua: {
+        location: '御花园 · 千秋亭梅林', bgKey: 'garden',
+        beats: [
+          { speaker: '华贵妃 · 林疏影', sprite: 'hua', text: '哟，这不是新晋的小主么？梅林风寒，可别学某些人借病争宠。' },
+          { speaker: '柔嫔 · 苏婉清', sprite: 'rom_concubine', text: '（暗中拉你衣袖，微微摇头示意勿与她硬碰）' }
+        ],
+        choices: [
+          { label: '巧舌反讽绵里藏针（自由嘴炮）', fx: { prestige: 6, cunning: 4, favor: 3 }, msg: '四两拨千斤令华贵妃吃瘪，威望大涨' },
+          { label: '顺势落泪扮弱（假面演艺）', fx: { favor: 6, maskCrack: -4 }, msg: '恰逢御驾经过，圣宠 +6' },
+          { label: '礼数周全退避，暗记其把柄', fx: { cunning: 5, mood: 4 }, msg: '全身而退并收获一则宫闱风声' }
+        ]
+      },
+      queen_audience: {
+        location: '凤仪宫 · 正殿请安', bgKey: 'palace_hall',
+        beats: [
+          { speaker: '谢皇后', sprite: 'queen', text: '万寿节将近，六宫份例与贺礼皆需早作筹谋。你素来通透，可愿替本宫分忧？' }
+        ],
+        choices: [
+          { label: '欣然领命，借机翻阅六宫账册', fx: { prestige: 6, cunning: 5, silver: 60 }, msg: '深得中宫青眼，并获赏银 60 两' },
+          { label: '谦称才疏学浅，推举苏婉清同行', fx: { mood: 6, prestige: 3 }, msg: '与苏婉清羁绊加深，稳妥脱身' }
+        ]
+      },
+      master_stars: {
+        location: '观星台 · 浑天仪高台', bgKey: 'observatory',
+        beats: [
+          { speaker: '国师 · 谢云鹤', sprite: 'rom_master', text: '紫微星畔客星初现。施主命格非凡，深夜登台，所求是恩宠，还是江山？' }
+        ],
+        choices: [
+          { label: '求一纸吉兆谶语助我立威', fx: { prestige: 8, luck: 5 }, msg: '国师赠你星象吉签，已解锁特殊攻略「谢云鹤」' },
+          { label: '与国师清谈玄理，结为方外之交', fx: { mood: 10, talent: 5 }, msg: '心境澄明，国师羁绊大增' }
+        ]
+      },
+      actor_opera: {
+        location: '京城茶楼 · 梨园后台', bgKey: 'blackmarket',
+        beats: [
+          { speaker: '名伶 · 柳惊鸿', sprite: 'rom_actor', text: '戏台上下皆是局。小主微服至此，是想听一曲《牡丹亭》，还是买一桩京城秘闻？' }
+        ],
+        choices: [
+          { label: '重金买下京城舆论风声（-50两）', fx: { silver: -50, popularity: 8, cunning: 5 }, msg: '已解锁特殊攻略「柳惊鸿」，民望与情报齐涨' },
+          { label: '请教梨园易容与水袖身段', fx: { beauty: 5, talent: 5 }, msg: '容貌与才艺精进，与柳惊鸿相谈甚欢' }
+        ]
+      },
+      minister_meet: {
+        location: '青云书院 · 藏书竹亭', bgKey: 'garden',
+        beats: [
+          { speaker: '寒门状元 · 裴清晏', sprite: 'rom_minister', text: '寒门子弟入仕维艰。阁下慷慨赠书资助，这份雪中送炭之情，清晏铭记于心。' }
+        ],
+        choices: [
+          { label: '资助银两结为前朝暗棋（-60两）', fx: { silver: -60, family: 8, prestige: 6 }, msg: '已解锁特殊攻略「裴清晏」，前朝暗棋落子' },
+          { label: '切磋时政策论，共议民生', fx: { talent: 6, popularity: 6 }, msg: '才艺与民间民望提升' }
+        ]
+      },
+      prince_villa: {
+        location: '城郊别院 · 密室沙盘', bgKey: 'observatory',
+        beats: [
+          { speaker: '靖安王 · 萧承曜', sprite: 'rom_prince', text: '宫墙之内步步杀机。这座别院的暗庄收益，本王愿与你三七分账——甚至共谋更大的局。' },
+          { speaker: '北狄质子 · 赫连烬', sprite: 'rom_hostage', text: '（倚窗把玩狼首银扣，琥珀色眼眸微微抬起）有意思，大周深宫竟有这等人物。' }
+        ],
+        choices: [
+          { label: '收取暗庄分红，稳步积累私产', fx: { silver: 150, cunning: 4 }, msg: '暗庄分红入账 150 两，已解锁「赫连烬」' },
+          { label: '暗中试探兵权与边疆密报', fx: { military: 8, prestige: 5 }, msg: '宫禁兵权暗增，已解锁「赫连烬」' }
+        ]
+      },
+      cold_palace: {
+        location: '冷宫偏门 · 残月枯井', bgKey: 'blackmarket',
+        beats: [
+          { speaker: '禁军统领 · 陆沉舟', sprite: 'lu', text: '夜深露重，此处并非小主该来之地。若寻旧年秘辛……我替你把风一炷香。' }
+        ],
+        choices: [
+          { label: '搜查废妃遗留暗格', fx: { cunning: 7, military: 4 }, msg: '搜出前朝残信线索，与陆沉舟默契加深' },
+          { label: '将亲绣香囊赠予陆沉舟致谢', fx: { mood: 6, military: 6 }, msg: '陆沉舟收下香囊，兵权亲和度提升' }
+        ]
+      }
+    };
+
+export const SPECIAL_EVENTS: SpecialEventConfig[] = [
+      {
+        id: 'ev_mad_concubine', tag: '深宫秘辛', title: '冷宫疯妃的半枚残玉',
+        desc: '暮色四合，你行经冷宫偏门时，墙角枯井旁一名疯癫废妃忽然拉住你的衣袖，颤声塞来半枚刻着前朝暗纹的羊脂残玉，口中喃喃「当年先帝并非病逝……」。',
+        choices: [
+          { label: '暗中收下残玉，回去细查旧案', fx: { cunning: 6, luck: 3 }, log: '暗收冷宫疯妃半枚前朝残玉，心计大进。', toast: '你悄然收起残玉（心计+6，福缘+3）' },
+          { label: '将残玉原封禀报慈宁宫太后', fx: { prestige: 6, mood: 2 }, npcBond: { id: 'dowager', delta: 8 }, log: '向太后上交冷宫残玉表忠心，颇得慈宁宫赞许。', toast: '太后赞你守规懂事（威望+6，太后好感+8）' },
+          { label: '拂袖抽身，装作从未听见', fx: { suspicion: -4, mood: 3 }, log: '冷宫奇遇选择明哲保身，避开前朝是非。', toast: '明哲保身，帝王忌惮 -4' }
+        ]
+      },
+      {
+        id: 'ev_pond_fall', tag: '后宫风波', title: '荷花池畔 · 低位秀女落水',
+        desc: '御花园千秋亭畔忽闻惊呼，同届低位小主脚下一滑跌入冰冷池水！你余光瞥见假山后似有高位宫人匆忙闪避的裙角。',
+        choices: [
+          { label: '命宫人奋力下水搭救', fx: { health: -4, prestige: 6 }, npcBond: { id: 'concubine_liu', delta: 14 }, log: '于荷花池救起落水姐妹，收获死心塌地的后宫同盟。', toast: '成功救人！姐妹感激涕零（威望+6，柳盈盈好感+14）' },
+          { label: '冷眼旁观，暗中记下推人者衣饰', fx: { cunning: 7, ruthless: 5 }, log: '冷眼旁观落水风波，暗中握住了推人者的把柄。', toast: '悄然握住一线把柄（心计+7，狠辣+5）' },
+          { label: '高声呼救，恰好引来不远处圣驾', fx: { favor: 6, suspicion: 2 }, npcHostility: { id: 'hua', delta: 6 }, log: '荷花池畔高声呼救博得圣上垂怜，却引来宠妃侧目。', toast: '圣上赞你仁善（圣宠+6，华贵妃敌意+6）' }
+        ]
+      },
+      {
+        id: 'ev_charcoal', tag: '内务刁难', title: '内务府克扣银霜炭',
+        desc: '霜寒渐重，内务府管事偏送来一筐潮湿呛人的黑炭，阴阳怪气道「各宫份例紧巴，小主先将就着」，明摆着看人下菜碟。',
+        choices: [
+          { label: '当众摔盆立威，直接递话凤仪宫讨公道', fx: { prestige: 7, cunning: 4 }, log: '严惩克扣炭火的内务府奴才，在六宫立住威严。', toast: '管事连连磕头换上银霜炭（威望+7，心计+4）' },
+          { label: '悄悄塞四十两银票息事宁人', cost: 40, fx: { health: 6, mood: 4 }, log: '花银打点内务府换得上等银霜炭，安稳度冬。', toast: '破财消灾，换回上等银霜炭（-40两，体质+6）' },
+          { label: '故作咳嗽卖惨，借机博圣上怜惜', fx: { favor: 6, maskCrack: -5 }, log: '借黑炭呛咳演了一出病弱怜人戏码，反得圣上垂怜。', toast: '圣上闻讯怒斥内务府并赐赏（圣宠+6，破绽-5）' }
+        ]
+      },
+      {
+        id: 'ev_poetry', tag: '御前雅集', title: '御前突发 · 飞花令斗诗',
+        desc: '圣上晚间雅兴大发，于御花园设「月」字飞花令，众妃争相吟咏，轮到你时已近尾声，满座目光齐刷刷投来。',
+        choices: [
+          { label: '引经据典惊艳四座，拔得头筹', fx: { favor: 8, talent: 5, silver: 100 }, log: '御前飞花令惊艳压倒群芳，获御赐百两黄金与圣宠。', toast: '满座喝彩！获御赐百两与圣宠（圣宠+8，才艺+5，+100两）' },
+          { label: '刻意藏拙，借机捧场让贤避锋芒', fx: { suspicion: -5, mood: 4 }, npcHostility: { id: 'hua', delta: -5 }, log: '飞花令上刻意藏拙避其锋芒，缓和了敌对妃嫔戒心。', toast: '低调避锋芒（忌惮-5，华贵妃敌意-5）' }
+        ]
+      },
+      {
+        id: 'ev_cat_cup', tag: '修罗场', title: '雪白御猫撞翻贵妃羊脂玉盏',
+        desc: '御猫忽然从廊柱跃下，径直撞碎了华贵妃案上御赐的羊脂玉盏！华贵妃柳眉倒竖，当众指责是你故意纵猫冲撞。',
+        choices: [
+          { label: '巧舌如簧借题发挥，反将一军', fx: { cunning: 7, prestige: 5 }, npcHostility: { id: 'hua', delta: 8 }, log: '御猫碎盏风波中巧舌反击，令华贵妃哑口无言。', toast: '言辞犀利化险为夷（心计+7，威望+5，华贵妃敌意+8）' },
+          { label: '柔弱屈膝赔罪，以退为进', fx: { favor: 5, prestige: -2, mood: -2 }, log: '玉盏风波中柔弱退让，虽受委屈却博得御前同情。', toast: '众人皆觉贵妃咄咄逼人（圣宠+5，威望-2）' },
+          { label: '干脆掏八十两赔礼息事', cost: 80, fx: { suspicion: -3 }, log: '赔银化解玉盏风波，未让事态扩大。', toast: '花 80 两摆平风波，相安无事' }
+        ]
+      },
+      {
+        id: 'ev_west_merchant', tag: '鬼市奇货', title: '京城鬼市 · 西域神秘商队',
+        desc: '贴身宫人暗报，京城黑市今夜来了支西域胡商，兜售几匣来历不明的宫廷奇药与秘香，天亮前便要拔营离京。',
+        choices: [
+          { label: '豪掷百两买下神秘药匣', cost: 100, giveItem: ['anti_musk', 'poison_musk', 'med_fetal_tonic'], fx: { luck: 4 }, log: '在鬼市西域商队购得罕见宫廷秘药一匣。', toast: '开匣大喜！获得珍稀秘药 ×1' },
+          { label: '不买奇货，只顺手打探边疆密闻', fx: { cunning: 5 }, unlockNpc: 'rom_hostage', log: '借西域商队打探边疆密闻，意外结识北狄质子赫连烬线索。', toast: '获边疆密闻（心计+5，已解锁「赫连烬」）' }
+        ]
+      },
+      {
+        id: 'ev_opera', tag: '梨园风雅', title: '宫宴献戏 · 梨园魁首登台',
+        desc: '宫廷夜宴特召京城梨园魁首柳惊鸿登台唱《牡丹亭》，水袖翻飞间竟与你隔座遥遥对视一眼，似有深意。',
+        choices: [
+          { label: '散席后遣人赠玉簪暗结知己', fx: { mood: 6, talent: 3 }, unlockNpc: 'rom_actor', npcBond: { id: 'rom_actor', delta: 10 }, log: '宫宴后赠簪结交梨园魁首柳惊鸿，打通京城三教九流耳目。', toast: '结识梨园魁首「柳惊鸿」（已解锁群芳，好感+10）' },
+          { label: '借戏词典故含沙射影敲打死仇', fx: { cunning: 6, prestige: 4 }, npcHostility: { id: 'hua', delta: 7 }, log: '借《牡丹亭》戏词含沙射影讽刺政敌，占尽口舌上风。', toast: '借戏敲打政敌（心计+6，威望+4）' }
+        ]
+      },
+      {
+        id: 'ev_emp_cold', tag: '御前良机', title: '圣上微恙 · 养心殿侍疾',
+        desc: '天寒地冻，养心殿传出消息称圣上批折至深夜偶感风寒，各宫妃嫔纷纷绞尽脑汁想往御前凑。',
+        choices: [
+          { label: '请温叙白配温补参茶亲自送去', fx: { favor: 9, health: -2 }, npcBond: { id: 'wen', delta: 6 }, log: '请温叙白配制温补参茶侍疾，深得圣上感动。', toast: '圣上饮罢大赞贴心（圣宠+9，温叙白好感+6）' },
+          { label: '连夜赴佛堂抄经祈福，不争近前', fx: { prestige: 7, luck: 5 }, npcBond: { id: 'dowager', delta: 8 }, log: '圣上微恙时静心礼佛祈福，深获太后与朝野好评。', toast: '太后盛赞贤德（威望+7，福缘+5，太后好感+8）' }
+        ]
+      },
+      {
+        id: 'ev_servant_bribe', tag: '内鬼暗战', title: '掖庭暗巷 · 宫人遭重金收买',
+        desc: '青黛急报：方才撞见有人在掖庭暗巷塞给小顺子一袋金瓜子，似想打探你寝殿的起居饮食与香料底细！',
+        choices: [
+          { label: '将计就计，喂一份假情报反杀对方', fx: { cunning: 8, prestige: 5 }, log: '将计就计借假情报反算幕后眼线，大获全胜。', toast: '反间计得手（心计+8，威望+5）' },
+          { label: '当即严惩立规，敲山震虎', fx: { ruthless: 5, mood: -2 }, servantLoyalty: 12, log: '严厉敲打寝殿下人，令本宫上下铁板一块。', toast: '本宫宫人凛然归心（贴身宫人忠诚+12，狠辣+5）' }
+        ]
+      },
+      {
+        id: 'ev_star_omen', tag: '天象异动', title: '钦天监夜奏 · 荧惑守心',
+        desc: '观星台突传天象异动，流言称后宫有人冲撞龙脉，一时间六宫人人自危。',
+        choices: [
+          { label: '夜登观星台拜会国师谢云鹤', fx: { luck: 6, cunning: 4 }, unlockNpc: 'rom_master', npcBond: { id: 'rom_master', delta: 10 }, log: '天象异动之夜登台拜会国师谢云鹤，化险为夷。', toast: '结识钦天监国师「谢云鹤」（已解锁群芳，福缘+6）' },
+          { label: '顺水推舟，暗中将祸水引向死仇', fx: { cunning: 6, ruthless: 6 }, rumorBoost: 18, log: '借天象流言暗中推波助澜，令政敌深陷舆论漩涡。', toast: '流言大肆发酵（舆论传播+18%，心计+6）' }
+        ]
+      },
+      {
+        id: 'ev_estate_crisis', tag: '宫外商道', title: '城郊暗庄 · 漕运商路受阻',
+        desc: '城郊暗庄掌柜递来加急密信：本季度绸缎茶船在通州码头被地痞与官差联手扣留，若不尽快疏通恐亏空月息。',
+        choices: [
+          { label: '遣暗线砸六十两疏通官面，反吞对手商路', cost: 60, estateUp: 30, fx: { cunning: 4 }, log: '果断砸银打通通州漕运，暗庄月息永久大涨。', toast: '暗庄商路大开！月收益永久 +30 两' },
+          { label: '修书托靖安王萧承曜出面压阵', fx: { family: 5 }, npcBond: { id: 'rom_prince', delta: 9 }, log: '托靖安王萧承曜出面摆平暗庄风波，彼此羁绊更深。', toast: '萧承曜一句话摆平码头（势力+5，萧承曜好感+9）' }
+        ]
+      },
+      {
+        id: 'ev_burned_letter', tag: '意外拾遗', title: '假山石缝 · 未燃尽的半截密信',
+        desc: '你在御花园假山后躲风，竟发现石缝里卡着半张未烧尽的宣纸，隐约可见几行涉及前朝科举舞弊与宫闱银钱往来的字迹。',
+        choices: [
+          { label: '小心抄录藏好，留作日后筹码', fx: { cunning: 7, silver: 50 }, log: '于御花园假山拾得残信暗中抄录，握紧重要筹码。', toast: '暗中留存重要把柄（心计+7，银两+50）' },
+          { label: '原样放回假山，静观其变避祸', fx: { luck: 6, suspicion: -4 }, log: '见残信未敢轻动，悄然退避避开一场暗战。', toast: '避开无妄之灾（福缘+6，忌惮-4）' }
+        ]
+      },
+      {
+        id: 'ev_dowager_test', tag: '慈宁考校', title: '太后午后点名 · 试探口风',
+        desc: '慈宁宫请安后太后独独留下你品茶，看似闲话家常，实则试探你对前朝外戚与后宫争宠的真实心思。',
+        choices: [
+          { label: '滴水不漏赞太后慈明，绝口不提朝政', fx: { suspicion: -5, prestige: 5 }, npcBond: { id: 'dowager', delta: 9 }, log: '慈宁宫对答如流，深得太后欢心。', toast: '太后赞你通透（威望+5，太后好感+9，忌惮-5）' },
+          { label: '借机顺水推舟，暗点华贵妃跋扈', fx: { cunning: 6 }, npcHostility: { id: 'hua', delta: 8 }, npcBond: { id: 'dowager', delta: 5 }, log: '在慈宁宫巧妙上眼药，令太后对宠妃心生不满。', toast: '太后微微颔首（心计+6，太后好感+5，贵妃敌意+8）' }
+        ]
+      },
+      {
+        id: 'ev_runaway_maid', tag: '掖庭风波', title: '小宫女欲私逃出宫被擒',
+        desc: '西角门外抓获一名试图偷溜出宫的小宫女，据说家中老母病危；管事姑姑正要动用大刑打杀。',
+        choices: [
+          { label: '花三十两替她求情并收进本宫当差', cost: 30, fx: { prestige: 6, luck: 4 }, servantLoyalty: 8, log: '救下走投无路的宫女并收为心腹，本宫忠心大增。', toast: '收得死忠眼线（-30两，威望+6，宫人忠诚+8）' },
+          { label: '冷面按宫规处置，绝不留妇人之仁', fx: { ruthless: 6, cunning: 3 }, log: '严守宫规未插手掖庭私逃案，六宫皆知你手段果决。', toast: '立住冷面威仪（狠辣+6，心计+3）' }
+        ]
+      },
+      {
+        id: 'ev_kitchen_poison', tag: '御膳暗流', title: '御膳房送来双份燕窝羹',
+        desc: '晚膳时御膳房竟多送来一盅冰糖血燕，传菜小太监眼神闪烁，只说是「贵人赏的」。',
+        choices: [
+          { label: '先拿银针与御宠试毒，再暗查来源', fx: { cunning: 6, health: 3 }, log: '识破来路不明的燕窝羹，未着道儿反顺藤查出线索。', toast: '谨慎识破隐患（心计+6，体质+3）' },
+          { label: '顺手转赠给平日爱嚼舌根的敌对宫人', fx: { ruthless: 7, mood: 4 }, log: '将可疑燕窝顺手转赠他处，借力打力看了一场好戏。', toast: '借力打力（狠辣+7，心境+4）' }
+        ]
+      },
+      {
+        id: 'ev_snow_zither', tag: '雪夜雅遇', title: '梅林深处 · 孤亭古琴声',
+        desc: '雪夜漫步梅林，忽闻亭中传来一曲极清冷的《广陵散》，拨弦之人背影修长，竟似是独自避静的大人物。',
+        choices: [
+          { label: '以箫声轻和一曲，不问姓名只论知音', fx: { talent: 6, favor: 6, mood: 5 }, log: '梅林雪夜以箫和琴，风雅之名悄然传开。', toast: '琴箫和鸣惊艳一时（才艺+6，圣宠+6，心境+5）' },
+          { label: '悄然退去，免得撞破他人私密', fx: { luck: 5, suspicion: -3 }, log: '雪夜梅林知趣退避，躲开一场无端猜忌。', toast: '进退有度（福缘+5，忌惮-3）' }
+        ]
+      },
+      {
+        id: 'ev_border_victory', tag: '前朝捷报', title: '北境大捷 · 圣上大赦六宫',
+        desc: '八百里加急传来北境大捷喜讯，龙颜大悦，宣旨六宫普赏银两与绫罗绸缎。',
+        choices: [
+          { label: '领赏后上书捐出半数赏银犒劳将士', fx: { prestige: 10, military: 6, favor: 5 }, log: '北境大捷时慷慨捐银犒军，赢得前朝武将与圣上盛赞。', toast: '贤名传遍前朝（威望+10，兵权亲和+6，圣宠+5）' },
+          { label: '安稳落袋为安，充盈私库', fx: { silver: 150, mood: 6 }, log: '北境大捷领得丰厚御赏，私库愈发充裕。', toast: '稳收御赏（银两+150，心境+6）' }
+        ]
+      },
+      {
+        id: 'ev_sister_borrow', tag: '后宫人情', title: '同宫姐妹登门借银救急',
+        desc: '同宫低位小主红着眼眶登门，称家中兄长被构陷下狱急需八十两疏通，恳求你伸出援手。',
+        choices: [
+          { label: '慷慨解囊借出八十两，结下救命之恩', cost: 80, fx: { prestige: 7 }, npcBond: { id: 'rom_concubine', delta: 15 }, log: '雪中送炭借银相助同宫姐妹，从此多了一枚死心塌地的暗棋。', toast: '收获铁杆姐妹（-80两，威望+7，苏婉清好感+15）' },
+          { label: '借银可以，但须立下字据并替你盯紧西苑', cost: 80, fx: { cunning: 6, ruthless: 4 }, log: '趁人之危借银收编眼线，掌控了六宫西苑动向。', toast: '收编宫内眼线（-80两，心计+6，狠辣+4）' },
+          { label: '推说手头拮据，婉言谢绝', fx: { mood: -2 }, log: '婉拒同宫借银请求，守住私库却略损人情。', toast: '保住了银两，姐妹失望离去' }
+        ]
+      },
+      {
+        id: 'ev_queen_scold', tag: '凤仪立威', title: '早间请安 · 皇后点名敲打',
+        desc: '凤仪宫请安时，皇后忽然放下茶盏，话里有话地敲打你近来衣饰过于华贵、不够节俭持重。',
+        choices: [
+          { label: '立刻起身谦卑认错，次日换素衣抄经', fx: { maskCrack: -8, suspicion: -4 }, npcBond: { id: 'queen', delta: 8 }, log: '在凤仪宫乖巧低头，成功安抚皇后戒心。', toast: '皇后神色缓和（破绽-8，皇后好感+8）' },
+          { label: '含笑回称「皆是圣上御赐，不敢辜负天恩」', fx: { prestige: 6, favor: 4 }, npcHostility: { id: 'queen', delta: 9 }, log: '搬出圣上御赐顶回皇后敲打，虽爽快却惹来中宫敌意。', toast: '不卑不亢顶回（威望+6，圣宠+4，皇后敌意+9）' }
+        ]
+      },
+      {
+        id: 'ev_storyteller', tag: '坊间舆论', title: '京城茶楼 · 说书人暗讽后宫',
+        desc: '宫外眼线密报，城南茶楼有说书人编排隐晦段子，明眼人一听便知是在影射你家族发迹旧事！',
+        choices: [
+          { label: '花五十两买通茶楼掌柜改词反讽政敌', cost: 50, fx: { cunning: 6 }, rumorBoost: 15, log: '重金反控京城茶楼说书人，将舆论炮火反引向政敌。', toast: '反控民间舆论（-50两，心计+6，流言+15%）' },
+          { label: '托陆沉舟暗中查封造谣源头', fx: { family: 5 }, npcBond: { id: 'lu', delta: 8 }, log: '托禁军统领陆沉舟雷霆平息坊间流言，二人默契大增。', toast: '流言一夜绝迹（势力+5，陆沉舟好感+8）' }
+        ]
+      },
+      {
+        id: 'ev_night_patrol', tag: '宫禁惊魂', title: '禁军夜巡 · 宫墙黑影',
+        desc: '夜半忽闻宫墙外金铁交鸣，陆沉舟率禁军追捕一名刺客，对方逃窜时竟从你院墙头掠过掉下一只黑色令牌。',
+        choices: [
+          { label: '第一时间将令牌亲手交予陆沉舟', fx: { military: 6, prestige: 4 }, npcBond: { id: 'lu', delta: 12 }, log: '夜巡遇刺事件中果断交出刺客令牌，与陆沉舟羁绊暴涨。', toast: '陆沉舟铭记于心（兵权亲和+6，陆沉舟好感+12）' },
+          { label: '私藏令牌暗查背后主使', fx: { cunning: 8, suspicion: 3 }, log: '私自留下刺客掉落的神秘令牌，掌握了一张危险底牌。', toast: '握住危险底牌（心计+8，忌惮+3）' }
+        ]
+      },
+      {
+        id: 'ev_lost_rx', tag: '太医秘闻', title: '太医院药方遗落风波',
+        desc: '你在太医院廊下拾到一页被风吹落的脉案残纸，上面赫然写着某位高位宠妃暗中长期服用「求子烈药」的方子！',
+        choices: [
+          { label: '不动声色收好，待日后御前发难', fx: { cunning: 8, ruthless: 4 }, log: '拾得高位宠妃暗服烈药脉案，成为日后致命把柄。', toast: '喜获致命把柄（心计+8，狠辣+4）' },
+          { label: '悄悄还给温叙白，替他免去失职大罪', fx: { prestige: 4 }, npcBond: { id: 'wen', delta: 12 }, log: '归还遗落脉案替温叙白解围，太医院自此对你死心塌地。', toast: '温叙白感激不尽（威望+4，温叙白好感+12）' }
+        ]
+      },
+      {
+        id: 'ev_family_letter', tag: '家族来信', title: '母家递来加急家书',
+        desc: '母家托内务府夹带家书入宫，言道家族正逢升迁关口，盼你在御前美言几句或贴补些许打点银两。',
+        choices: [
+          { label: '贴补一百两助家族打点前朝', cost: 100, fx: { family: 10, prestige: 5 }, log: '慷慨贴补母家百两银子，家族在前朝更进一步。', toast: '家族势力大涨（-100两，势力+10，威望+5）' },
+          { label: '回信劝诫母家低调蛰伏，切莫惹帝王忌惮', fx: { suspicion: -8, cunning: 5 }, log: '修书约束母家收敛锋芒，大大缓解了圣上的戒心。', toast: '帝王忌惮大降（忌惮-8，心计+5）' }
+        ]
+      },
+      {
+        id: 'ev_pet_sachet', tag: '御宠奇缘', title: '御宠叼来陌生绣花香囊',
+        desc: '寝宫御宠从御花园溜达回来，嘴里叼着一只精巧的紫罗兰香囊，里头竟藏着一张没落款的约会暗条。',
+        choices: [
+          { label: '按暗条时辰派人暗中盯梢，抓个现行', fx: { cunning: 7, silver: 60 }, log: '借御宠叼回的香囊顺藤摸瓜，敲了一笔封口银并握住把柄。', toast: '暗中渔利（心计+7，银两+60）' },
+          { label: '烧掉暗条，赏御宠一碟小鱼干了事', fx: { mood: 8, luck: 4 }, log: '烧毁无名香囊未生事端，心情舒畅。', toast: '乐得清净（心境+8，福缘+4）' }
+        ]
+      },
+      {
+        id: 'ev_dragon_boat', tag: '节庆趣事', title: '宫中提前彩排 · 龙舟竞渡赌彩',
+        desc: '御湖畔太监宫女们正为端午龙舟试水，几位爱热闹的宗室与妃嫔私下设了小彩头，邀你押注助兴。',
+        choices: [
+          { label: '押五十两给冷门黑马龙舟', cost: 50, fx: { silver: 140, luck: 5, mood: 6 }, log: '御湖押注黑马龙舟爆冷大胜，赢得满堂彩。', toast: '押中黑马大赚一笔！（净赚 90 两，福缘+5）' },
+          { label: '笑着陪看热闹，顺手结交宗室人脉', fx: { mood: 6, family: 4 }, log: '观龙舟试水时谈笑风生，拉近了与宗室勋贵的关系。', toast: '广结善缘（势力+4，心境+6）' }
+        ]
+      },
+      {
+        id: 'ev_qixi_needle', tag: '风雅巧艺', title: '七夕乞巧 · 月下穿针斗巧',
+        desc: '七夕良宵，宫中照例设月下穿针斗巧宴，拔得头筹者可得御赐巧果与锦缎。',
+        choices: [
+          { label: '凝神一针穿过九孔，技惊四座', fx: { beauty: 4, talent: 5, favor: 6, silver: 60 }, log: '七夕月下九孔穿针拔得头筹，名动六宫。', toast: '巧夺天工！（圣宠+6，才艺+5，容貌+4，+60两）' },
+          { label: '将亲手绣制的荷包悄悄赠予心上人', fx: { mood: 8 }, npcBond: { id: 'wen', delta: 8 }, log: '七夕夜暗赠亲绣荷包，情意愈深。', toast: '暗传心意（心境+8，温叙白好感+8）' }
+        ]
+      },
+      {
+        id: 'ev_old_nanny', tag: '先朝秘辛', title: '退隐老嬷嬷的临终忠告',
+        desc: '曾在先帝身边伺候的老嬷嬷病重出宫前求见你一面，低声吐露了几条后宫保命铁律与先朝旧人脉。',
+        choices: [
+          { label: '厚赐银两安顿其晚年，恭敬聆听教诲', cost: 40, fx: { cunning: 8, health: 4, luck: 5 }, log: '礼遇退隐老嬷嬷，获赠先朝保命心得。', toast: '获先朝秘辛（-40两，心计+8，福缘+5）' },
+          { label: '只礼貌致谢，不沾先朝旧事', fx: { suspicion: -4, mood: 3 }, log: '婉谢先朝旧闻，恪守本分。', toast: '安分守己（忌惮-4，心境+3）' }
+        ]
+      },
+      {
+        id: 'ev_grape_wine', tag: '异域进贡', title: '西域新贡 · 冰镇葡萄酒',
+        desc: '西域使臣进贡百坛葡萄酒，圣上分赐各宫，你领到两坛极珍稀的夜光杯美酒。',
+        choices: [
+          { label: '设小宴邀同盟姐妹与知己共饮赏月', fx: { mood: 9, prestige: 4 }, npcBond: { id: 'rom_concubine', delta: 8 }, log: '携西域美酒设月下小宴，后宫人缘大涨。', toast: '宾主尽欢（心境+9，威望+4，苏婉清好感+8）' },
+          { label: '借酒劲在御花园巧遇圣驾微醺撩拨', fx: { favor: 7, beauty: 3 }, log: '微醺海棠醉卧御花园，惹得圣上心动不已。', toast: '醉态娇媚动圣心（圣宠+7，容貌+3）' }
+        ]
+      },
+      {
+        id: 'ev_rain_wall', tag: '天灾应对', title: '连夜暴雨 · 宫墙坍塌渗水',
+        desc: '一场急雨冲塌了偏殿一角宫墙，湿气极重，内务府推诿人手不足迟迟不来修缮。',
+        choices: [
+          { label: '自掏五十两立刻请工匠连夜修妥', cost: 50, fx: { health: 6, mood: 5 }, log: '自费速修渗水宫墙，避免染上风寒。', toast: '偏殿焕然一新（-50两，体质+6，心境+5）' },
+          { label: '写一封文采斐然的奏折呈报御前诉苦', fx: { favor: 5, talent: 4, silver: 80 }, log: '借暴雨修墙呈上妙笔折子，圣上笑赏八十两修缮银。', toast: '圣上笑赏修缮银（圣宠+5，才艺+4，+80两）' }
+        ]
+      },
+      {
+        id: 'ev_draft_rumor', tag: '大选风声', title: '三年大选秀风声渐起',
+        desc: '前朝礼部已开始议论新一届秀女名录，听说江南与京畿出了好几位绝色名门闺秀，六宫顿感危机。',
+        choices: [
+          { label: '潜心精进才艺容貌，未雨绸缪稳固圣宠', fx: { beauty: 5, talent: 5, mood: 3 }, log: '听闻选秀风声后潜心修身养性，气韵更胜往昔。', toast: '内外兼修（容貌+5，才艺+5）' },
+          { label: '提前派人打探新秀底细，准备拉拢或打压', fx: { cunning: 7, family: 4 }, log: '提前布局新届秀女情报网，抢占先机。', toast: '抢占先手（心计+7，势力+4）' }
+        ]
+      }
+    ];
+
+export const FIXED_ANNUAL_EVENTS: FixedAnnualEventRuntime[] = [
+      {
+        id: 'fy_y1_m5', year: 1, month: 5, tag: '史册大事件 · 第1年五月', title: '端午龙舟宫宴 · 新人初试锋芒',
+        desc: '入宫首场大型宫宴在太液池畔举行，帝王、太后与六宫高位齐聚。华贵妃正欲借献艺压你一头，满座目光皆投向席间。',
+        choices: [
+          { label: '登台献艺一鸣惊人（才艺≥75大涨圣宠与威望）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const ok = state.pc.talent >= 75; applyFx(ok ? { favor: 10, prestige: 8, mood: 6 } : { favor: 4, talent: 4 }); return ok ? '一曲惊鸿满座喝彩！圣上龙颜大悦（圣宠+10，威望+8）' : '虽未拔得头筹亦落落大方（圣宠+4，才艺+4）'; } },
+          { label: '低调伴驾奉茶，借机观察各宫暗流', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ cunning: 8, suspicion: -5, favor: 4 }); return '藏锋守拙赢得圣上安心，顺手摸清各宫派系（心计+8，忌惮-5）'; } },
+          { label: '暗中向苏婉清递话，联手探查华贵妃账目', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const s = state.npcs.find(n => n.id === 'rom_concubine'); if (s) s.bond = Math.min(100, s.bond + 10); applyFx({ cunning: 6, silver: 80 }); return '与苏婉清结成深宫同盟，顺手截获一份份例线索（苏婉清羁绊+10，心计+6）'; } }
+        ]
+      },
+      {
+        id: 'fy_y1_m10', year: 1, month: 10, tag: '史册大事件 · 第1年十月', title: '万寿圣节 · 年度晋封大考',
+        desc: '天子万寿节至，前朝后宫共贺千秋。此乃入宫第一年最关键的晋封节点，贺礼与应对将直接影响岁末考评。',
+        choices: [
+          { label: '耗银 120 两进献孤本珍玩贺寿', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { if (state.pc.silver < 120) { applyFx({ favor: 3, mood: 2 }); return '银两不足改献清茶，略表心意（圣宠+3）'; } state.pc.silver -= 120; applyFx({ favor: 12, prestige: 10 }); return '贺礼深合圣心，满殿称赞！（圣宠+12，威望+10）'; } },
+          { label: '手抄祈福长卷敬呈帝后太后', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const d = state.npcs.find(n => n.id === 'dowager'); if (d) d.bond = Math.min(100, d.bond + 10); applyFx({ prestige: 8, suspicion: -6, maskCrack: -8 }); return '太后赞你纯孝端庄，破绽顿消（威望+8，太后好感+10，忌惮-6）'; } },
+          { label: '宴间巧施才辩，替前朝减税建言', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ popularity: 10, family: 6, cunning: 5 }); return '一席仁政之言传出宫外，民望与势力齐升（民望+10，势力+6）'; } }
+        ]
+      },
+      {
+        id: 'fy_y2_m3', year: 2, month: 3, tag: '史册大事件 · 第2年三月', title: '京畿春旱 · 慈宁宫祈雨大典',
+        desc: '开春三月京畿久旱不雨，民间流言渐起。周太后命钦天监国师谢云鹤设坛祈雨，后宫诸妃须随驾斋戒祈福。',
+        choices: [
+          { label: '捐出私房 100 两于城郊施粥赈灾', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const cost = Math.min(100, state.pc.silver); state.pc.silver -= cost; applyFx({ popularity: 14, prestige: 8, luck: 4 }); return '京城百姓感念活命之恩，善名远播！（民望+14，威望+8）'; } },
+          { label: '夜访祈雨坛与国师谢云鹤密谈天象', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const m = state.npcs.find(n => n.id === 'rom_master'); if (m) { m.unlocked = true; m.bond = Math.min(100, m.bond + 12); } applyFx({ cunning: 7, luck: 6 }); return '解锁/深交钦天监国师谢云鹤，得天象吉言庇护（羁绊+12，福缘+6）'; } },
+          { label: '暗中散播「妖妃干政致旱」谣言打击政敌', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const h = state.npcs.find(n => n.id === 'hua'); if (h) h.hostility = Math.min(100, h.hostility + 10); applyFx({ ruthless: 8, cunning: 8, prestige: 6 }); return '流言直指华贵妃，逼其闭门思过半月（心计+8，威望+6，狠辣+8）'; } }
+        ]
+      },
+      {
+        id: 'fy_y2_m9', year: 2, month: 9, tag: '史册大事件 · 第2年九月', title: '木兰秋狝 · 御林夜袭遇刺',
+        desc: '秋狝行宫夜半忽起杀声！数名黑衣刺客冲破外围直扑御帐，禁军统领陆沉舟率部浴血格杀，混乱中生死一线。',
+        choices: [
+          { label: '挺身替圣上挡下流矢（体质-15 · 圣宠暴涨+22）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ health: -15, favor: 22, prestige: 12, suspicion: -12 }); return '舍身护驾震撼六宫！圣上彻夜守榻恩宠无双（圣宠+22，忌惮-12）'; } },
+          { label: '与陆沉舟并肩稳住侧营护卫', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const lu = state.npcs.find(n => n.id === 'lu'); if (lu) lu.bond = Math.min(100, lu.bond + 15); applyFx({ military: 12, cunning: 6 }); return '与陆沉舟生死与共，暗得禁军将士敬服（陆沉舟羁绊+15，兵权+12）'; } },
+          { label: '趁乱截获刺客腰牌，查出背后主使把柄', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ cunning: 12, silver: 150, family: 8 }); return '握住刺客暗记，成为日后拿捏前朝与政敌的王牌（心计+12，势力+8）'; } }
+        ]
+      },
+      {
+        id: 'fy_y3_m3', year: 3, month: 3, tag: '史册大事件 · 第3年三月', title: '三年一度 · 六宫大选秀',
+        desc: '紫禁城迎来三年一度大选秀，数十名妙龄世家与寒门秀女入宫待选，后宫格局即将迎来新一轮洗牌！',
+        choices: [
+          { label: '暗中扶植一名寒门秀女成为自己宫中羽翼', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ family: 10, prestige: 8, cunning: 6 }); return '新晋秀女对你唯命是从，翠微宫势力大涨（势力+10，威望+8）'; } },
+          { label: '借端庄大度之态主动让贤迎新（假面光环拉满）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ favor: 8, suspicion: -8, maskCrack: -10, prestige: 6 }); return '圣上赞你贤德不妒，反更常来翠微宫歇息（圣宠+8，忌惮-8）'; } },
+          { label: '在殿选茶点略做手脚，淘汰容貌最盛的强劲对手', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ ruthless: 10, cunning: 8, favor: 5 }); return '最耀眼的世家秀女临场失仪被撂牌子（心计+8，狠辣+10）'; } }
+        ]
+      },
+      {
+        id: 'fy_y3_m8', year: 3, month: 8, tag: '史册大事件 · 第3年八月', title: '北狄使团来朝 · 鸿胪寺夜宴',
+        desc: '北狄王庭派使团携骏马珍宝入京觐见，实则暗探大军虚实。席间北狄质子赫连烬冷眼旁观，酒酣耳热之际暗流涌动。',
+        choices: [
+          { label: '与赫连烬暗中交换边疆情报', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const h = state.npcs.find(n => n.id === 'rom_hostage'); if (h) { h.unlocked = true; h.bond = Math.min(100, h.bond + 15); } applyFx({ military: 10, cunning: 8 }); return '与北狄质子赫连烬缔结隐秘默契（羁绊+15，兵权+10）'; } },
+          { label: '以诗画才情折服北狄使臣，扬大朝国威', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ prestige: 14, favor: 10, popularity: 8 }); return '满座藩使拜服，天子龙颜大悦（威望+14，圣宠+10，民望+8）'; } },
+          { label: '借外使贡品之机暗置一批宫外暗庄奇货', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ silver: 240, family: 6 }); return '借使团商队转手倒卖珍货，大赚一笔（银两+240，势力+6）'; } }
+        ]
+      },
+      {
+        id: 'fy_y4_m4', year: 4, month: 4, tag: '史册大事件 · 第4年四月', title: '江南漕运贪腐大案 · 前朝地震',
+        desc: '寒门状元裴清晏冒死弹劾江南漕运总督，牵连数位外戚重臣，朝堂风云突变，后宫娘家与暗庄亦被卷入漩涡！',
+        choices: [
+          { label: '暗中向裴清晏递出关键账册，力挺清流', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const m = state.npcs.find(n => n.id === 'rom_minister'); if (m) { m.unlocked = true; m.bond = Math.min(100, m.bond + 15); } applyFx({ popularity: 16, prestige: 10, family: 8 }); return '贪官伏法，清流奉你为深宫明主（裴清晏羁绊+15，民望+16）'; } },
+          { label: '趁机吞并倒台外戚的江南绸缎商路', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ silver: 320, family: 10, ruthless: 6 }); state.estate.auditRisk = Math.min(100, (state.estate.auditRisk || 0) + 10); return '宫外暗庄版图暴涨，现银滚滚而来（银两+320，势力+10）'; } },
+          { label: '向帝王密陈折中之策，既保国库又免株连', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ favor: 10, suspicion: -10, cunning: 8 }); return '天子赞你颇有大局观，对你戒心大减（圣宠+10，忌惮-10）'; } }
+        ]
+      },
+      {
+        id: 'fy_y4_m11', year: 4, month: 11, tag: '史册大事件 · 第4年冬月', title: '深宫巫蛊大案 · 慎刑司全宫清查',
+        desc: '寒冬腊月，御花园枯树下惊现扎满银针的巫蛊厌胜人偶！天子震怒，命慎刑司彻查六宫，人人自危。',
+        choices: [
+          { label: '先发制人将线索引向高敌意政敌', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ cunning: 10, ruthless: 10, prestige: 10 }); return '借刀杀人令政敌百口莫辩，后宫威势更盛（心计+10，威望+10）'; } },
+          { label: '坦然请太医院与慎刑司入翠微宫自证清白', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ suspicion: -12, maskCrack: -12, prestige: 8 }); return '身正不怕影子斜，反赢得帝后一致信任（忌惮-12，破绽-12）'; } },
+          { label: '暗中搭救被无辜牵连的低位嫔妃收为死忠', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ popularity: 8, family: 10, mood: 6 }); return '雪中送炭收服数宫眼线，情报网密不透风（势力+10，民望+8）'; } }
+        ]
+      },
+      {
+        id: 'fy_y5_m6', year: 5, month: 6, tag: '史册大事件 · 第5年六月', title: '宗室藩王入京朝觐 · 兵权暗涌',
+        desc: '盛夏六月，各路宗室藩王奉旨入京述职，靖安王萧承曜手握京畿宗室旧部，暗中派人向你递来密信邀约。',
+        choices: [
+          { label: '与靖安王缔结深盟，共掌京畿兵权暗棋', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const p = state.npcs.find(n => n.id === 'rom_prince'); if (p) { p.unlocked = true; p.bond = Math.min(100, p.bond + 15); } applyFx({ military: 18, family: 10 }); return '宗室与禁军暗线合流，逼宫大计指日可待（靖安王羁绊+15，兵权+18）'; } },
+          { label: '将藩王动向择要密报御前，换取中宫恩典', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ favor: 14, prestige: 12, suspicion: -10 }); return '天子视你为心腹肱股，圣宠与位分根基稳如泰山（圣宠+14，威望+12）'; } },
+          { label: '趁群王云集在鬼市重金购入空白圣旨线索', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const it = state.items.find(x => x.id === 'rare_edict_blank'); if (it) it.qty += 1; applyFx({ cunning: 8, silver: -180 }); return '千载难逢！竟从旧宗室手中秘密换得「空白圣旨·太后密诏」1份！'; } }
+        ]
+      },
+      {
+        id: 'fy_y5_m12', year: 5, month: 12, tag: '史册大事件 · 第5年腊月', title: '岁末大封六宫 · 凤印与储君之争',
+        desc: '入宫五载，岁末大封六宫在即！朝野上下关于凤印归属与储君人选争论不休，今夜便是决定后宫格局的分水岭。',
+        choices: [
+          { label: '借威望与资历力争晋封（威望+15 · 直接晋升一级位分）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { if (state.pc.rankIdx < 6) { state.pc.rankIdx++; state.pc.monthsInRank = 0; } applyFx({ prestige: 15, favor: 8 }); return `册封大典隆重落幕！晋封为「${RANKS[state.pc.rankIdx].name}」（威望+15）`; } },
+          { label: '全力为己出皇嗣造势争储（全部皇嗣势力+20）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { state.children.forEach(c => { c.support = Math.min(100, (c.support || 30) + 20); }); applyFx({ prestige: 10, family: 10 }); return '前朝重臣纷纷倒向你膝下皇嗣，储位呼声高涨！'; } },
+          { label: '韬光养晦暗积兵权与民望，静待紫禁宫变', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ military: 14, popularity: 14, suspicion: -8 }); return '不争虚名只握实权，兵权+14、民望+14、忌惮-8！'; } }
+        ]
+      },
+      {
+        id: 'fy_y6_m9', year: 6, month: 9, tag: '史册大事件 · 第6年九月', title: '先帝旧案重提 · 帝后太后三方摊牌',
+        desc: '尘封多年的先帝暴毙密卷突现朝堂！帝王与慈宁宫太后彻底撕破脸，紫禁城剑拔弩张，你的抉择将改写王朝命运。',
+        choices: [
+          { label: '联手周太后稳控慈宁宫与禁军虎符', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const d = state.npcs.find(n => n.id === 'dowager'); if (d) d.bond = Math.min(100, d.bond + 18); applyFx({ military: 20, prestige: 14 }); return '太后将先帝遗留半枚虎符托付于你！（兵权+20，威望+14）'; } },
+          { label: '力挺圣上清君侧，换取独宠与中宫绝权', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ favor: 20, prestige: 16, suspicion: -15 }); return '风波平息后天子对你彻底托付真心（圣宠+20，威望+16，忌惮-15）'; } },
+          { label: '坐山观虎斗，趁两败俱伤坐收民望与兵权', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ military: 15, popularity: 18, cunning: 12 }); return '双方元气大伤，唯你手握兵权民望渔翁得利！（兵权+15，民望+18）'; } }
+        ]
+      }
+    ];
