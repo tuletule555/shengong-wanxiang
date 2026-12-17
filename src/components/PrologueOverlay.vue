@@ -159,7 +159,7 @@ onUnmounted(() => {
   <div
     v-if="store.prologueOpen"
     id="prologue-overlay"
-    class="absolute inset-0 z-40 flex flex-col overflow-hidden bg-black"
+    class="game-overlay absolute inset-0 z-40 flex flex-col overflow-hidden bg-black"
   >
     <img
       :src="getBgUrl(currentScene.bg)"

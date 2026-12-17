@@ -47,7 +47,8 @@ function closeGuide() {
 <template>
   <div
     v-if="store.guideOpen"
-    class="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-[2px] overflow-hidden"
+    class="game-overlay absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-[2px] overflow-hidden"
+    style="--overlay-bottom-gap: 1rem"
   >
     <div class="w-full max-w-[420px] max-h-full overflow-y-auto thin-scroll parchment-sheet rounded-[24px] p-5 space-y-3.5 anim-sheet">
       <div class="flex items-center justify-between">

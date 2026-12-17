@@ -67,7 +67,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div id="app-shell" class="app-shell">
+  <div id="app-shell" class="app-shell" :class="{ 'is-settings': store.state.tab === 'settings' }">
     <!-- 全屏自适应背景层 -->
     <img
       v-if="!store.bgHidden"

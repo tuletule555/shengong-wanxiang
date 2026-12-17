@@ -7,7 +7,8 @@ const store = useGameStore();
 <template>
   <div
     v-if="store.activeEdict"
-    class="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-hidden"
+    class="game-overlay absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-hidden"
+    style="--overlay-bottom-gap: 1rem"
   >
     <div
       class="w-full max-w-[460px] max-h-full rounded-2xl border-2 border-[#D4AF37] bg-gradient-to-b from-[#FDF5D9] via-[#F7E6B4] to-[#EBD08A] text-[#3B260C] shadow-[0_24px_60px_rgba(0,0,0,0.65)] overflow-y-auto thin-scroll anim-edict relative"

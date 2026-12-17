@@ -71,7 +71,7 @@ onUnmounted(() => {
   <div
     v-if="store.state.theaterOpen && vn && beat"
     id="theater-overlay"
-    class="absolute inset-0 z-40 flex flex-col overflow-hidden bg-black"
+    class="game-overlay absolute inset-0 z-40 flex flex-col overflow-hidden bg-black"
   >
     <img :src="getBgUrl(vn.bgKey)" alt="" class="absolute inset-0 w-full h-full object-cover anim-kenburns" />
     <div

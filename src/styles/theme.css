@@ -166,6 +166,7 @@ img {
       --frame-gutter: 12px;
       --frame-top: max(var(--frame-gutter), env(safe-area-inset-top));
       --frame-bottom: max(var(--frame-gutter), env(safe-area-inset-bottom));
+      --game-bottom-inset: 0px;
       display: grid;
       place-items: center;
       padding: var(--frame-top) max(var(--frame-gutter), env(safe-area-inset-right))
@@ -213,13 +214,26 @@ img {
     }
 
     .is-immersive body { background: var(--phone-bg); }
-    html.is-immersive body #app { --frame-gutter: 0px; }
+    html.is-immersive body #app {
+      --frame-gutter: 0px;
+      --frame-bottom: 0px;
+      --game-bottom-inset: env(safe-area-inset-bottom, 0px);
+      position: fixed;
+      inset: 0;
+      height: auto;
+      grid-template-rows: minmax(0, 1fr);
+    }
     .is-immersive .app-shell {
-      height: calc(100dvh - var(--frame-top) - var(--frame-bottom));
+      height: 100%;
+      padding-bottom: var(--game-bottom-inset);
       border-radius: 0;
       box-shadow: none;
     }
+    .is-immersive .app-shell.is-settings { background: var(--set-header); }
     .is-immersive body.is-pc .app-shell { max-width: 100%; }
+    .is-immersive .game-overlay {
+      padding-bottom: calc(var(--overlay-bottom-gap, 0px) + var(--game-bottom-inset));
+    }
 
     #view-root { min-width: 0; }
     #app-shell :focus-visible {

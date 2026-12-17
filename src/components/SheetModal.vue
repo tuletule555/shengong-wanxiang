@@ -76,7 +76,8 @@ function onBackdropClick(e: MouseEvent) {
   <div
     v-if="sheet"
     id="sheet-overlay"
-    class="absolute inset-0 z-50 bg-black/55 backdrop-blur-sm flex justify-center p-2.5"
+    class="game-overlay absolute inset-0 z-50 bg-black/55 backdrop-blur-sm flex justify-center p-2.5"
+    style="--overlay-bottom-gap: 0.625rem"
     :class="store.isPcMode ? 'items-center' : 'items-end'"
     @click="onBackdropClick"
   >
