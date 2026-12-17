@@ -316,6 +316,17 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
           拜见周太后
         </button>
       </div>
+      <div v-if="store.dowagerAlive" class="rounded-2xl bg-[#B68938]/20 border border-[#F5DC9F]/35 p-3 space-y-2">
+        <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">太后举荐 · 赐宠破冰</div>
+        <div class="text-[11px] opacity-85">{{ store.dowagerRecommendBlock() || '太后好感已达 550，可顺势请太后在御前美言，直接无视养心殿门禁触发「太后赐宠」！' }}</div>
+        <button
+          class="w-full py-2 rounded-full cream-card font-bold disabled:opacity-45"
+          :disabled="!!store.dowagerRecommendBlock() || store.state.ap < 1"
+          @click="store.requestDowagerFavor()"
+        >
+          叩请太后美言赐宠 (-1 AP)
+        </button>
+      </div>
       <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">焚香礼佛祈福</div>
         <div class="text-[11px] opacity-80">静坐焚香，修养心绪，降低破绽。{{ store.dowagerAlive ? '太后在世时也会记下这份虔敬。' : '太后已故，佛堂由留守宫人照管，无人召见。' }}</div>
@@ -334,6 +345,18 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
 
     <!-- 内务府采办司（全 60 件写实道具商店） -->
     <div v-else class="space-y-3 text-xs">
+      <div v-if="store.state.activeRoom !== 'blackmarket'" class="rounded-2xl bg-[#B68938]/20 border border-[#F5DC9F]/35 p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-serif-cn font-bold text-sm text-[#F5DC9F]">敬事房偏门 · 新人挪绿头牌</span>
+          <span v-if="store.state.consort.frontRowTablet" class="text-[10.5px] text-[#7CE3CC] font-bold">本旬已挪至头排</span>
+        </div>
+        <div class="text-[11px] opacity-85">{{ store.frontRowTabletBlock() || '花 50 两银子或赠 1 件亲绣香囊 / 江南胭脂匣，可将绿头牌挪到头一排，下旬翻牌机会大涨。' }}</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button class="py-1.5 rounded-full cream-card font-bold text-[11px] disabled:opacity-45" :disabled="!!store.frontRowTabletBlock() || store.state.pc.silver < 50" @click="store.moveTabletFrontRow('silver')">50 两挪牌</button>
+          <button class="py-1.5 rounded-full bg-white/15 font-bold text-[11px] disabled:opacity-45" :disabled="!!store.frontRowTabletBlock() || !(store.state.items.find((i) => i.id === 'gift_sachet')?.qty)" @click="store.moveTabletFrontRow('gift_sachet')">赠亲绣香囊</button>
+          <button class="py-1.5 rounded-full bg-white/15 font-bold text-[11px] disabled:opacity-45" :disabled="!!store.frontRowTabletBlock() || !(store.state.items.find((i) => i.id === 'beauty_rouge_box')?.qty)" @click="store.moveTabletFrontRow('beauty_rouge_box')">赠胭脂匣</button>
+        </div>
+      </div>
       <div class="flex flex-wrap gap-1.5">
         <button
           v-for="cat in shopCategories"
@@ -418,6 +441,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
       >
         <span class="map-pin-label ink-card-strong group-hover:bg-[#FBF4E4] group-hover:text-[#1E423A]">
           {{ loc.name.split(' · ')[0] }}
+          <span v-if="store.isEmperorPublicHintActive() && store.state.consort.emperorPublicLoc === loc.id" class="ml-1 px-1.5 py-0.5 rounded-full bg-[#F5DC9F] text-[#1E423A] text-[10px] font-bold">御驾</span>
         </span>
         <span class="map-pin-dot" aria-hidden="true"></span>
       </button>
@@ -437,6 +461,13 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
       </button>
     </header>
 
+    <button
+      v-if="store.isEmperorPublicHintActive() && store.state.consort.emperorPublicLoc === currentLoc.id && !store.publicEncounterBlock(currentLoc.id)"
+      class="mx-auto px-4 py-2 rounded-full bg-[#F5DC9F] text-[#1E423A] font-bold text-xs shrink-0 relative z-10 shadow-md"
+      @click="store.attemptPublicEncounter(currentLoc.id)"
+    >
+      ✨ 蹲点偶遇破冰 · {{ store.getEmperorPublicSpot().scene }}（1 AP · 胜算 {{ store.calcPublicEncounterRate(currentLoc.id) }}%{{ store.findPublicEncounterRival(currentLoc.id) ? ' · 遇新人抢镜' : '' }}）
+    </button>
     <button v-for="visit in visits" :key="visit.key" class="mx-auto px-4 py-2 rounded-full cream-card font-bold text-xs shrink-0 relative z-10"
       @click="store.visitLegacy(visit.key)">赴约 · {{ visit.chapter.title }}（1点）</button>
     <div class="map-pins">

@@ -515,18 +515,40 @@ export const SPECIAL_EVENTS: SpecialEventConfig[] = [
 export const FIXED_ANNUAL_EVENTS: FixedAnnualEventRuntime[] = [
       {
         id: 'fy_y1_m5', year: 1, month: 5, tag: '史册大事件 · 第1年五月', title: '端午龙舟宫宴 · 新人初试锋芒',
-        desc: '入宫首场大型宫宴在太液池畔举行，帝王、太后与六宫高位齐聚。华贵妃正欲借献艺压你一头，满座目光皆投向席间。',
+        desc: '入宫首场大型宫宴在太液池畔举行，帝王、太后与六宫高位齐聚。哪怕是最低位的答应也有资格在末席献艺，华贵妃正欲压你一头，满座目光皆投向席间。',
         choices: [
-          { label: '登台献艺一鸣惊人（才艺≥750大涨圣宠与威望）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const ok = state.pc.talent >= 750; applyFx(ok ? { favor: 10, prestige: 8, mood: 6 } : { favor: 4, talent: 4 }); return ok ? '一曲惊鸿满座喝彩！圣上龙颜大悦（圣宠提升，威望提升）' : '虽未拔得头筹亦落落大方（圣宠提升，才艺提升）'; } },
+          { label: '末席登台献艺 · 一舞惊鸿破冰（才艺≥450惊艳龙颜并挪绿头牌至头排）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => {
+            const ok = state.pc.talent >= 450;
+            const modest = state.pc.talent >= 320;
+            if (ok || modest) state.consort.frontRowTablet = true;
+            applyFx(ok ? { favor: 12, prestige: 8, mood: 6 } : modest ? { favor: 7, prestige: 3, talent: 3 } : { favor: 4, talent: 4 });
+            return ok
+              ? '一舞惊鸿满座喝彩！天子龙颜大悦，敬事房即刻将你的绿头牌挪至头排！（圣宠大涨，威望提升）'
+              : modest
+                ? '虽未夺魁却清雅出尘，御前记住了你的名号，下旬绿头牌已挪至头排！（圣宠提升）'
+                : '虽未拔得头筹亦落落大方（圣宠提升，才艺提升）';
+          } },
           { label: '低调伴驾奉茶，借机观察各宫暗流', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ cunning: 8, suspicion: -5, favor: 4 }); return '藏锋守拙赢得圣上安心，顺手摸清各宫派系（心计提升，忌惮-50）'; } },
           { label: '暗中向苏婉清递话，联手探查华贵妃账目', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const s = state.npcs.find(n => n.id === 'rom_concubine'); if (s) s.bond = Math.min(1000, s.bond + 40); applyFx({ cunning: 6, silver: 80 }); return '与苏婉清结成深宫同盟，顺手截获一份份例线索（苏婉清羁绊提升，心计提升）'; } }
         ]
       },
       {
         id: 'fy_y1_m10', year: 1, month: 10, tag: '史册大事件 · 第1年十月', title: '万寿圣节 · 紫宸贺宴',
-        desc: '十月万寿，殿上钟磬相应。前朝后宫依礼入席，各宫按次奉上贺礼。',
+        desc: '十月万寿，殿上钟磬相应。前朝后宫依礼入席，哪怕低位新秀也可在末席献艺或呈上自制贺礼，一礼动龙颜。',
         choices: [
-          { label: '耗银 120 两进献孤本珍玩贺寿', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { if (state.pc.silver < 120) { applyFx({ favor: 3, mood: 2 }); return '银两不足改献清茶，略表心意（圣宠提升）'; } state.pc.silver -= 120; applyFx({ favor: 12, prestige: 10 }); return '贺礼深合圣心，满殿称赞！（圣宠提升，威望提升）'; } },
+          { label: '耗银 120 两进献孤本珍玩贺寿', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { if (state.pc.silver < 120) { applyFx({ favor: 3, mood: 2 }); return '银两不足改献清茶，略表心意（圣宠提升）'; } state.pc.silver -= 120; state.consort.frontRowTablet = true; applyFx({ favor: 12, prestige: 10 }); return '贺礼深合圣心，满殿称赞，绿头牌已挪至头排！（圣宠提升，威望提升）'; } },
+          { label: '末席献艺 / 献亲绣香囊自制贺礼 · 一礼动龙颜（才艺≥480或持香囊/屏风破冰）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => {
+            const gift = state.items.find((it) => ['gift_birthday_top', 'gift_birthday_mid', 'gift_sachet'].includes(it.id) && it.qty > 0);
+            const ok = state.pc.talent >= 480 || Boolean(gift);
+            if (gift && state.pc.talent < 480) gift.qty--;
+            if (ok) {
+              state.consort.frontRowTablet = true;
+              applyFx({ favor: 11, prestige: 6, mood: 5 });
+              return `你在末席凭${gift && state.pc.talent < 480 ? `亲制「${gift.name}」` : '一曲惊鸿才艺'}动了龙颜！天子当场垂询名号，绿头牌直挪头排！`;
+            }
+            applyFx({ favor: 4, talent: 4 });
+            return '末席献礼虽略显青涩，仍博得御前一眼垂顾（圣宠提升，才艺提升）。';
+          } },
           { label: '手抄祈福长卷敬呈帝后太后', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const d = state.npcs.find(n => n.id === 'dowager'); if (d) d.bond = Math.min(1000, d.bond + 40); applyFx({ prestige: 8, suspicion: -6, maskCrack: -8 }); return '太后赞你纯孝端庄，破绽顿消（威望提升，太后好感提升，忌惮-60）'; } },
           { label: '宴间巧施才辩，替前朝减税建言', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ popularity: 10, family: 6, cunning: 5 }); return '一席仁政之言传出宫外，民望与势力齐升（民望提升，势力提升）'; } }
         ]

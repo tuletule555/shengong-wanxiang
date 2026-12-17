@@ -507,6 +507,39 @@ function adoptOtherHeir() {
       <p v-else-if="!ordinaryNpc" class="sheet-muted">眼下无法与此人往来。</p>
 
       <div v-if="ordinaryNpc" class="space-y-2">
+        <button
+          v-if="npc.id === 'dowager' && store.dowagerAlive"
+          class="w-full py-2.5 rounded-full bg-[#B68938] text-[#1D3832] font-bold disabled:opacity-50"
+          :disabled="!!store.dowagerRecommendBlock() || store.state.ap < 1"
+          @click="store.requestDowagerFavor()"
+        >
+          {{ store.dowagerRecommendBlock() ? `太后赐宠（${store.dowagerRecommendBlock()}）` : '请太后御前美言 · 赐宠破冰（1 AP）' }}
+        </button>
+        <div
+          v-if="store.isEligiblePatronConsort(npc)"
+          class="parchment-subcard rounded-2xl p-2.5 space-y-1.5 border border-[#B68938]/35"
+        >
+          <div class="font-bold sheet-gold">高位蹭局 · 借势见驾</div>
+          <div class="text-[10.5px] sheet-muted">
+            {{ store.patronBanquetBlock(npc.id, false) || `可投靠${npc.name}借她宫里设宴伴驾露脸；高心计亦可当场截胡，但会瞬间拉满原靠山敌意。` }}
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              class="py-1.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold text-[11px] disabled:opacity-45"
+              :disabled="!!store.patronBanquetBlock(npc.id, false) || store.state.ap < 1"
+              @click="store.joinPatronBanquet(npc.id, false)"
+            >
+              陪侍露脸（1 AP）
+            </button>
+            <button
+              class="py-1.5 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold text-[11px] disabled:opacity-45"
+              :disabled="!!store.patronBanquetBlock(npc.id, true) || store.state.ap < 1"
+              @click="store.joinPatronBanquet(npc.id, true)"
+            >
+              高心计截胡（1 AP）
+            </button>
+          </div>
+        </div>
         <button v-if="business" class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
           @click="store.useNpcBusiness(npc.id)">{{ store.worldText(business.label) }}</button>
         <p v-if="business" class="text-center sheet-muted">{{ business.detail }}</p>

@@ -10,10 +10,17 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 
 export function createConsortState(): ConsortState {
   return {
-    summoned: false, source: '', bribed: false, incenseBoost: false, avoidConceive: false,
+    summoned: false, source: '', bribed: false, frontRowTablet: false,
+    emperorPublicLoc: '', emperorPublicTurn: -1, emperorPublicHinted: false, publicEncounterTurn: -1,
+    incenseBoost: false, avoidConceive: false,
     lastEmpMonth: -99, yangxinBribed: false, audienceTurn: -1, audienceResolvedTurn: -1, attendedTurn: -1,
     quietUntilTurn: 0, romanceChapters: [], reportedDirt: []
   };
+}
+
+/** 新秀入宫前 3 个月保护期（第 1 年 3–5 月，且位分在贵人及以下） */
+export function isNewbieGracePeriod(state: GameState): boolean {
+  return state.year === 1 && state.month >= 3 && state.month <= 5 && state.pc.rankIdx <= 2;
 }
 
 export function matchesEmperor(state: GameState, gender = state.pc.gender): boolean {
@@ -82,6 +89,8 @@ function competitors(s: GameState) {
 function tabletShare(state: GameState, others = competitors(state)) {
   const pc = state.pc;
   let weight = tabletWeight(state, pc);
+  if (isNewbieGracePeriod(state)) weight += 22;
+  if (state.consort.frontRowTablet) weight += 110;
   if (state.consort.bribed) weight += 15;
   if (state.consort.incenseBoost) weight += 8;
   if (state.servants.some(s => !s.deceased && s.id === 'sv_fuan' && s.loyalty >= 60)) weight += 6;
@@ -133,6 +142,7 @@ export function rollGreenTablet(state: GameState, rng: () => number = Math.rando
   consort.summoned = summoned;
   consort.source = summoned ? '敬事房翻牌' : '';
   consort.bribed = false;
+  consort.frontRowTablet = false;
   consort.incenseBoost = false;
   consort.yangxinBribed = false;
   recordTablet(state, line);

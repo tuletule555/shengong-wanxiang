@@ -44,9 +44,16 @@ import { MAP_LOCATIONS } from '@/data/map';
 import { NPC_DYNAMIC_LINES, RECRUITABLE_SERVANTS } from '@/data/rosters';
 import { actionOnCooldown, canSocializeWithNpc, currentTurn, isActiveConsort, lockAction } from '@/engine/actionLimits';
 import {
-  accuseConsort, audienceBlock, consortBlock, matchesEmperor, offerAudienceStay,
+  accuseConsort, audienceBlock, consortBlock, isNewbieGracePeriod, matchesEmperor, offerAudienceStay,
   resolveConsortStay, type AudienceReply
 } from '@/engine/imperialAudience';
+import {
+  attemptPublicEmperorEncounter, attendPatronBanquet, calcPublicEncounterRate,
+  dowagerRecommendBlock, findPublicEncounterRival, frontRowTabletBlock, getEmperorPublicLoc,
+  inquireEmperorWhereabouts, isEligiblePatronConsort, isEmperorPublicHintActive,
+  moveGreenTabletToFront, patronBanquetBlock, publicEncounterBlock, requestDowagerRecommendation,
+  type TabletFrontPayment
+} from '@/engine/newbieIcebreaker';
 import { availableStories, groupStoryAt, makeStoryNode, recordStoryOutcome, storyEffects } from '@/engine/palaceStories';
 import { royalCompanion, royalInvitation, royalScenes } from '@/engine/royalRelationships';
 import { canOfferNpcFavor, goodwillAction, imperialBribeBlock, socialMood } from '@/engine/socialRules';
@@ -572,6 +579,65 @@ export const useGameStore = defineStore('game', () => {
     state.consort[field] = true;
     if (viaSteward) applyPcFx({ suspicion: -2 });
     showToast(office === 'audience' ? '值事答应替你通传。' : '敬事房愿替你递牌，下旬更有机会被选中。');
+  }
+
+  function moveTabletFrontRow(payment: TabletFrontPayment) {
+    const res = moveGreenTabletToFront(state, payment);
+    sfx(res.ok ? 'reward' : 'warn');
+    showToast(res.message);
+    return res.ok;
+  }
+
+  function inquireEmperorSpot() {
+    const res = inquireEmperorWhereabouts(state);
+    sfx(res.ok ? 'reward' : 'warn');
+    showToast(res.message);
+    return res;
+  }
+
+  function attemptPublicEncounter(locId: string) {
+    const block = publicEncounterBlock(state, locId);
+    if (block) {
+      sfx('warn');
+      showToast(block);
+      return false;
+    }
+    if (!consumeAp(1)) return false;
+    const res = attemptPublicEmperorEncounter(state, locId);
+    sfx(res.success ? 'reward' : 'click');
+    showToast(res.message);
+    if (res.summoned) openSheet('consort');
+    return res.success;
+  }
+
+  function requestDowagerFavor() {
+    const block = dowagerRecommendBlock(state);
+    if (block) {
+      sfx('warn');
+      showToast(block);
+      return false;
+    }
+    if (!consumeAp(1)) return false;
+    const res = requestDowagerRecommendation(state);
+    sfx(res.ok ? 'reward' : 'warn');
+    showToast(res.message);
+    if (res.ok) openSheet('consort');
+    return res.ok;
+  }
+
+  function joinPatronBanquet(npcId: string, stealSpotlight = false) {
+    const block = patronBanquetBlock(state, npcId, stealSpotlight);
+    if (block) {
+      sfx('warn');
+      showToast(block);
+      return false;
+    }
+    if (!consumeAp(1)) return false;
+    const res = attendPatronBanquet(state, npcId, stealSpotlight);
+    sfx(res.ok ? (stealSpotlight ? 'drama' : 'reward') : 'warn');
+    showToast(res.message);
+    if (res.summoned) openSheet('consort');
+    return res.ok;
   }
 
   function tryImperialAudience(withSoup = false) {
@@ -2569,6 +2635,21 @@ export const useGameStore = defineStore('game', () => {
     startTimedAction,
     tryImperialAudience,
     bribeImperialOffice,
+    moveTabletFrontRow,
+    inquireEmperorSpot,
+    attemptPublicEncounter,
+    requestDowagerFavor,
+    joinPatronBanquet,
+    isNewbieGracePeriod: () => isNewbieGracePeriod(state),
+    frontRowTabletBlock: () => frontRowTabletBlock(state),
+    isEmperorPublicHintActive: () => isEmperorPublicHintActive(state),
+    getEmperorPublicSpot: () => getEmperorPublicLoc(state),
+    calcPublicEncounterRate: (locId: string) => calcPublicEncounterRate(state, locId),
+    publicEncounterBlock: (locId: string) => publicEncounterBlock(state, locId),
+    findPublicEncounterRival: (locId: string) => findPublicEncounterRival(state, locId),
+    dowagerRecommendBlock: () => dowagerRecommendBlock(state),
+    isEligiblePatronConsort: (npc: NpcState) => isEligiblePatronConsort(state, npc),
+    patronBanquetBlock: (npcId: string, stealSpotlight = false) => patronBanquetBlock(state, npcId, stealSpotlight),
     replyToEmperor,
     reportConsortToEmperor,
     attendEmperor,

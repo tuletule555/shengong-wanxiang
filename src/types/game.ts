@@ -494,6 +494,11 @@ export interface ConsortState {
   tabletHistory?: string[];
   source: string;
   bribed: boolean;
+  frontRowTablet?: boolean;
+  emperorPublicLoc?: string;
+  emperorPublicTurn?: number;
+  emperorPublicHinted?: boolean;
+  publicEncounterTurn?: number;
   incenseBoost: boolean;
   avoidConceive: boolean;
   lastEmpMonth: number;

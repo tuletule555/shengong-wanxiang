@@ -50,6 +50,24 @@ const pcTraits = computed(() => TRAITS.filter((t) => store.state.pc.traitIds.inc
 const greenTabletRate = computed(() => calcGreenTabletRate(store.state, 1));
 const stayBlock = computed(() => consortBlock(store.state));
 const stayOffered = computed(() => store.state.consort.source.endsWith('留宿'));
+const newbieGrace = computed(() => store.isNewbieGracePeriod());
+const frontRowBlock = computed(() => store.frontRowTabletBlock());
+const sachetQty = computed(() => store.state.items.find((it) => it.id === 'gift_sachet')?.qty ?? 0);
+const rougeQty = computed(() => store.state.items.find((it) => it.id === 'beauty_rouge_box')?.qty ?? 0);
+const publicHintActive = computed(() => store.isEmperorPublicHintActive());
+const publicSpot = computed(() => store.getEmperorPublicSpot());
+const publicRate = computed(() => store.calcPublicEncounterRate(publicSpot.value.locId));
+
+function jumpToPublicSpot() {
+  store.sfx('click');
+  store.closeSheet();
+  store.state.mapZone = 'inner';
+  store.state.selectedLocId = publicSpot.value.locId;
+  store.state.selectedSubIdx = null;
+  store.state.mapLevel = 2;
+  store.state.tab = 'map';
+  store.syncBgForTab('map');
+}
 const poetryCooling = computed(() => actionOnCooldown(store.state, 'poetry'));
 const availableLooks = computed(() =>
   LOOKS.filter((l) => l.gender === store.state.pc.gender)
@@ -332,6 +350,9 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
             store.state.consort.avoidConceive ? '已服（本月避孕）' : '未服'
           }}
         </div>
+        <div v-if="newbieGrace" class="rounded-xl bg-emerald-700/10 border border-emerald-700/25 px-2.5 py-1.5 text-[11px] text-emerald-900">
+          ✨ <b>新秀三月红利期生效中</b>（入宫首三月敬事房天然保留新秀露脸权重，避免开局坐冷板凳）
+        </div>
         <div class="grid grid-cols-2 gap-2 pt-1">
           <button
             class="py-2 rounded-full font-bold"
@@ -348,6 +369,72 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
           </button>
         </div>
         <p v-if="tabletBlock" class="sheet-muted">{{ tabletBlock }}</p>
+      </div>
+
+      <!-- 新人破冰路 1：敬事房走后门挪绿头牌 -->
+      <div class="parchment-subcard rounded-2xl p-3 space-y-2 border border-[#B68938]/35">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold sheet-gold">敬事房走后门 · 挪绿头牌到头排</span>
+          <span v-if="store.state.consort.frontRowTablet" class="text-[10.5px] sheet-jade font-bold">已挪至头排</span>
+        </div>
+        <p class="text-[11px] sheet-muted leading-relaxed">
+          新人绿头牌默认压在最底，花 50 两银子或送 1 件亲绣香囊 / 江南胭脂匣打点敬事房小太监，可把绿头牌挪到头一排，大幅拉高下旬翻牌率。
+        </p>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button
+            class="py-1.5 px-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold text-[11px] disabled:opacity-45"
+            :disabled="!!frontRowBlock || store.state.pc.silver < 50"
+            @click="store.moveTabletFrontRow('silver')"
+          >
+            50 两挪牌
+          </button>
+          <button
+            class="py-1.5 px-2 rounded-full parchment-subcard font-bold text-[11px] disabled:opacity-45"
+            :disabled="!!frontRowBlock || sachetQty <= 0"
+            @click="store.moveTabletFrontRow('gift_sachet')"
+          >
+            赠香囊 (×{{ sachetQty }})
+          </button>
+          <button
+            class="py-1.5 px-2 rounded-full parchment-subcard font-bold text-[11px] disabled:opacity-45"
+            :disabled="!!frontRowBlock || rougeQty <= 0"
+            @click="store.moveTabletFrontRow('beauty_rouge_box')"
+          >
+            赠胭脂 (×{{ rougeQty }})
+          </button>
+        </div>
+        <p v-if="frontRowBlock" class="text-[10.5px] sheet-muted">{{ frontRowBlock }}</p>
+      </div>
+
+      <!-- 新人破冰路 2：公域蹲点偶遇 -->
+      <div class="parchment-subcard rounded-2xl p-3 space-y-2">
+        <div class="font-bold sheet-jade">公域蹲点偶遇 · 打听御驾去向</div>
+        <p class="text-[11px] sheet-muted leading-relaxed">
+          养心殿进不去，但陛下每旬会赴御花园、慈宁佛堂或观星台散心。花 20 两问洒扫小太监，换好贴合帝王性格的假面与妆造去蹲点即可拼才貌破冰。
+        </p>
+        <div v-if="publicHintActive" class="rounded-xl bg-[#B68938]/12 p-2.5 space-y-1.5">
+          <div class="font-bold text-[#1D3832]">本旬线报：陛下午后将赴「{{ publicSpot.name }}」</div>
+          <div class="text-[10.5px] sheet-muted">{{ publicSpot.hint }} · 当前妆造/假面预计破冰胜算 <b>{{ publicRate }}%</b></div>
+          <button class="w-full py-1.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="jumpToPublicSpot">
+            前往「{{ publicSpot.name }}」蹲点偶遇 →
+          </button>
+        </div>
+        <button
+          v-else
+          class="w-full py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold disabled:opacity-45"
+          :disabled="store.state.pc.silver < 20 || store.state.emp.deceased || store.state.pc.rankIdx >= 8"
+          @click="store.inquireEmperorSpot()"
+        >
+          花 20 两向洒扫小太监打听陛下本旬去向
+        </button>
+      </div>
+
+      <!-- 反套路提示：黄金发育期 -->
+      <div class="rounded-2xl bg-[#1E423A]/8 border border-[#1E423A]/20 p-3 space-y-1">
+        <div class="font-serif-cn font-bold text-[#1D3832]">深宫潜规则 · 见不到皇帝，其实是黄金发育期</div>
+        <p class="text-[11px] leading-relaxed text-[#3A352A]">
+          初入宫未获圣宠时，帝王疑心极低、高位妃嫔也懒得把你当对手。你既可用上方挪绿头牌、公域蹲点、慈宁宫刷太后好感（≥550赐宠）、高位宠妃蹭局或五月端午/十月万寿献艺破冰，也可以故意前半年先不见驾——趁无人盯梢闷头在宫外经营暗庄行市攒第一桶金、收买眼线、刷满属性和把柄，再突然杀出来争宠！
+        </p>
       </div>
 
       <div v-if="store.state.pregnancy.active" class="parchment-subcard rounded-2xl p-3 space-y-2 border-2 border-rose-700/35">
