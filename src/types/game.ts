@@ -212,6 +212,7 @@ export interface Apprenticeship {
 }
 
 export interface CourtOfficial {
+  personality?: string;
   id: string;
   name: string;
   title: string;
@@ -374,6 +375,8 @@ export interface RumorEntry {
 }
 
 export interface SetupDraft {
+  dowagerFate?: 'random' | 'alive' | 'deceased';
+  dowagerAlive?: boolean;
   pcName: string;
   gender: Gender;
   pcLookId: string;
@@ -433,6 +436,7 @@ export interface EmperorState {
 }
 
 export interface DowagerState {
+  alive?: boolean;
   name?: string;
   age: number;
   sprite?: string;

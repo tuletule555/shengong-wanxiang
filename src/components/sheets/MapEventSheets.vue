@@ -194,12 +194,16 @@ const empressRace = computed(() => {
 // --- 固定年节大典 & 特殊奇遇视觉元数据 ---
 const fixedEv = computed(() => store.activeFixedEvent);
 const fixedVisual = computed(() =>
-  fixedEv.value ? store.getEventVisualMeta(fixedEv.value.id, fixedEv.value.title, fixedEv.value.tag) : null
+  fixedEv.value ? visualMeta(fixedEv.value.id, fixedEv.value.title, fixedEv.value.tag) : null
 );
 const specialEv = computed(() => store.activeSpecialEvent);
 const specialVisual = computed(() =>
-  specialEv.value ? store.getEventVisualMeta(specialEv.value.id, specialEv.value.title, specialEv.value.tag) : null
+  specialEv.value ? visualMeta(specialEv.value.id, specialEv.value.title, specialEv.value.tag) : null
 );
+function visualMeta(id:string,title:string,tag:string){
+  const v=store.getEventVisualMeta(id,title,tag);
+  return !store.dowagerAlive && v.sprite==='dowager' ? {...v,sprite:'maid_qingdai',speaker:'掌礼宫人'} : v;
+}
 const enc = computed(() => store.activeEncounter);
 const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id === enc.value!.npcId) : null));
 </script>
@@ -341,7 +345,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
           {{ pawnItem ? `典当${pawnItem.name}，得银 ${pawnValue} 两` : '匿名当铺 · 暂无可典当物品' }}
         </button>
         <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" v-if="outerActions.includes('actor')" @click="outerHubAction('actor')">
-          梨园后台访名伶柳惊鸿 (-1AP)
+          {{ store.worldText('梨园后台访名伶柳惊鸿 (-1AP)') }}
         </button>
         <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" v-if="outerActions.includes('sponsor_scholars')" @click="outerHubAction('sponsor_scholars')">
           青云书院资助寒门（80 两）
@@ -446,7 +450,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
           class="w-full py-2.5 px-3.5 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold text-left hover:brightness-110"
           @click="store.resolveTyrantChoice(idx)"
         >
-          {{ c.label }}
+          {{ store.worldText(c.label) }}
         </button>
       </div>
     </div>
@@ -481,7 +485,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
           :disabled="!!selectionBlock || !courtAlly || sheet.props.usedBoosts?.includes('court')" @click="store.handleEmpressBoost('court')">
           {{ !courtAlly ? '需朝臣交情 ≥ 650' : sheet.props.usedBoosts?.includes('court') ? '前朝保举已用' : '前朝暗盟保举 -100两 (+16筹)' }}
         </button>
-        <button class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-50"
+        <button v-if="store.dowagerAlive" class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-50"
           :disabled="!!selectionBlock || sheet.props.usedBoosts?.includes('dowager')" @click="store.handleEmpressBoost('dowager')">
           {{ sheet.props.usedBoosts?.includes('dowager') ? '太后保举已用' : '重礼叩请太后 -120两 (+18筹)' }}
         </button>
@@ -504,11 +508,11 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
       <img :src="getSpriteUrl(fixedVisual.sprite)" class="absolute right-2 bottom-0 h-[92%] object-contain object-bottom opacity-95" />
       <div class="absolute bottom-2.5 left-4 right-28 text-[#FAF7F0]">
         <div class="text-[10.5px] text-[#F5DC9F] font-bold">{{ fixedEv.tag }}</div>
-        <div class="font-serif-cn font-bold text-base">{{ fixedEv.title }}</div>
+        <div class="font-serif-cn font-bold text-base">{{ store.worldText(fixedEv.title) }}</div>
       </div>
     </div>
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
-      <div class="parchment-subcard rounded-2xl p-3 leading-relaxed">{{ fixedEv.desc }}</div>
+      <div class="parchment-subcard rounded-2xl p-3 leading-relaxed">{{ store.worldText(fixedEv.desc) }}</div>
       <div class="space-y-2">
         <button
           v-for="(c, idx) in fixedEv.choices"
@@ -516,7 +520,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
           class="w-full py-2.5 px-3.5 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold text-left hover:brightness-110"
           @click="store.resolveFixedEventChoice(idx)"
         >
-          {{ c.label }}
+          {{ store.worldText(c.label) }}
         </button>
       </div>
     </div>
@@ -530,19 +534,20 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
       <img :src="getSpriteUrl(specialVisual.sprite)" class="absolute right-2 bottom-0 h-[92%] object-contain object-bottom opacity-95" />
       <div class="absolute bottom-2.5 left-4 right-28 text-[#FAF7F0]">
         <div class="text-[10.5px] text-[#7CE3CC] font-bold">{{ specialEv.tag }}</div>
-        <div class="font-serif-cn font-bold text-base">{{ specialEv.title }}</div>
+        <div class="font-serif-cn font-bold text-base">{{ store.worldText(specialEv.title) }}</div>
       </div>
     </div>
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
-      <div class="parchment-subcard rounded-2xl p-3 leading-relaxed">{{ specialEv.desc }}</div>
+      <div class="parchment-subcard rounded-2xl p-3 leading-relaxed">{{ store.worldText(specialEv.desc) }}</div>
       <div class="space-y-2">
         <button
           v-for="(c, idx) in specialEv.choices"
           :key="idx"
-          class="w-full py-2.5 px-3.5 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold text-left hover:brightness-110"
+          :disabled="!store.dowagerAlive && c.npcBond?.id === 'dowager'"
+          class="w-full py-2.5 px-3.5 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold text-left hover:brightness-110 disabled:opacity-40"
           @click="store.resolveSpecialEventChoice(idx)"
         >
-          {{ c.label }}
+          {{ store.worldText(c.label) }}
         </button>
       </div>
     </div>
@@ -566,7 +571,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
         </div>
       </div>
       <div class="parchment-subcard rounded-2xl p-3.5 font-serif-cn leading-relaxed whitespace-pre-line text-[13px]">
-        {{ enc.spoken }}
+        {{ store.worldText(enc.spoken) }}
       </div>
       <div class="space-y-2">
         <button
@@ -575,7 +580,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
           class="w-full py-2.5 px-3.5 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold text-left"
           @click="store.resolveEncounterChoice(idx)"
         >
-          {{ c.label }}
+          {{ store.worldText(c.label) }}
         </button>
       </div>
       <button v-if="!enc.choices.length" class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.closeSheet()">告辞</button>

@@ -12,8 +12,11 @@ import { afterEffect } from './scores';
 import { applyFx } from './formulas';
 import { drawDialogue } from './dialogue';
 import { canonicalPerson, ensurePalaceLife, rememberPerson } from './palaceLife';
+import { characterAccess, recreatedLines } from './worldIdentity';
 
 export function lifePerson(s: GameState, id: string) {
+  if(!characterAccess(s,id))return;
+  if(s.npcs.some(n=>n.id===id&&!n.unlocked))return;
   const n = s.npcs.find(n => n.id === id && n.unlocked);
   if (n && id !== 'emperor' && n.group !== 'servant' && !canSocializeWithNpc(s, n)) return;
   const p = n ?? s.courtOfficials.find(n => n.id === id) ?? s.palaceServants.find(n => n.id === id) ??
@@ -201,6 +204,8 @@ export function decideLifeEpisode(s: GameState, index: number): { vn?: TheaterSt
 }
 
 export function drawLifeLine(s: GameState, id: string, child = false) {
+  const remade=recreatedLines(s,id);
+  if(remade.length)return drawDialogue(s,'recreated:'+id,remade);
   const young = lifePerson(s,id)?.child ?? child;
   return drawDialogue(s, 'life-talk:' + id + ':' + (young ? 'young' : s.month < 7 ? 'first' : 'second'), [...lifeLines(s,id), ...supportingDialogue(id,young)]);
 }

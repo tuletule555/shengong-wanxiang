@@ -30,7 +30,7 @@ const subTabs: { id: ArchiveSubTab; label: string }[] = [
 
 const filteredNpcs = computed(() => {
   const f = store.state.npcFilter === 'romance' ? 'all' : store.state.npcFilter;
-  return store.state.npcs.filter((n) => f === 'all' || n.group === f);
+  return store.state.npcs.filter((n) => (n.id !== 'dowager' || store.dowagerAlive) && (f === 'all' || n.group === f));
 });
 const selectedNpc = computed(() =>
   filteredNpcs.value.find((npc) => npc.unlocked && npc.id === store.state.selectedArchiveId) || filteredNpcs.value.find((npc) => npc.unlocked)
@@ -267,7 +267,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
       <button v-if="pending" class="rounded-xl ink-card-strong text-[#F5DC9F] text-xs py-2" @click="store.openSheet('official_detail', { officialId: pending.owner.id })">
         {{ pending.owner.name }} · {{ pending.started === store.currentTurn() ? '下旬起可回话' : pending.remaining ? '还剩 ' + pending.remaining + ' 旬回话' : '本旬回话截止' }} →
       </button>
-      <p v-else class="text-[11px] leading-relaxed opacity-90">初入宫可先找世交林修远投书、接差事。交情达 650 可助晋封，720 可作保，宿仇须先和解。</p>
+      <p v-else class="text-[11px] leading-relaxed opacity-90">初入宫可先找母族世交投书、接差事。交情达 650 可助晋封，720 可作保，宿仇须先和解。</p>
       <div class="flex flex-wrap gap-1.5 shrink-0">
         <button
           v-for="f in factions"

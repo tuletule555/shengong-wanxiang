@@ -1,4 +1,5 @@
 import type { GameState, Gender } from '@/types/game';
+import { extraRelationshipBlock } from './worldIdentity';
 import { canSocializeWithNpc, currentTurn } from './actionLimits';
 import { rollPalaceOrientation } from './palaceBirths';
 import { rngFor } from './courtPlan';
@@ -28,6 +29,7 @@ export function royalInvitation(state: GameState, id: string) {
   const progress = state.relationships[id];
   if (!person || person.bond < 670 || progress?.committed) return undefined;
   const stage = progress?.stage ?? 0;
+  if(extraRelationshipBlock(state,id,stage))return undefined;
   const elapsed = currentTurn(state) - (progress?.lastChapterTurn ?? -999);
   if (stage >= royalScenes.length || elapsed < chapterInterval || (progress?.trust ?? 0) < [2, 4, 6][stage] || person.bond < [670, 790, 910][stage]) return undefined;
   return { person, stage: stage + 1 };

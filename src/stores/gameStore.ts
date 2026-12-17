@@ -1,4 +1,6 @@
 import { regencyScene } from '@/engine/succession';
+import { dowagerAlive, recreatedLines, syncDowager, worldText } from '@/engine/worldIdentity';
+import { adaptFixedEvent } from '@/engine/worldEvents';
 import { banquetScene, canonicalPerson, chooseBanquet, ensurePalaceLife, startBanquet, tickPalaceLife, breakPact, lifeBadge, petitionAction } from '@/engine/palaceLife';
 import { petitions, type PetitionTemplate } from '@/data/palaceLife';
 import { secretInvitation, secretScene, resolveSecret } from '@/engine/secretBonds';
@@ -233,20 +235,22 @@ export const useGameStore = defineStore('game', () => {
   const activeEncounter = ref<EncounterPayload | null>(null);
   const audienceDialogue = ref('');
   const setupAiEnabled = ref(false);
+  const genesisStatus = ref<'idle'|'pending'|'ready'|'default'>('idle');
   let pendingGeneration: { id: string; year: number } | null = null;
 
   function generateCourt(year: number, genesis: boolean) {
     if (!state.court.aiEnabled) return;
+    if(genesis)genesisStatus.value='pending';
     const task = { id: state.court.id, year };
     pendingGeneration = task;
-    void requestCourtPlan(state, year, genesis).then((output) => {
+    void requestCourtPlan(state, year, genesis, genesis ? 55000 : 25000).then((output) => {
       if (!output || pendingGeneration !== task || state.court.id !== task.id || state.terminal) return;
       const alreadyEntered = !genesis && state.year === year && state.month === 1;
       const base = genesis || alreadyEntered ? state.court.current : state.court.next;
       if (!base || base.year !== year || (genesis && !prologueOpen.value) || (!genesis && state.year >= year && !alreadyEntered)) return;
       const packet = acceptCourtPlan(state, base, output, genesis);
       if (!packet) return;
-      if (genesis) state.court.current = packet;
+      if (genesis) { state.court.current = packet; genesisStatus.value=Object.keys(state.court.identities??{}).length?'ready':'default'; }
       else if (alreadyEntered) {
         const underway = new Set(state.court.pending.map((intent) => intent.plotId));
         packet.plots = packet.plots.map((plot, index) =>
@@ -262,12 +266,14 @@ export const useGameStore = defineStore('game', () => {
     }).catch(() => {
       // 当年已准备本地计划，模型或校验失败时继续使用它。
     }).finally(() => {
+      if(genesis && pendingGeneration===task && genesisStatus.value==='pending')genesisStatus.value='default';
       if (pendingGeneration === task) pendingGeneration = null;
     });
   }
 
   watch(prologueOpen, (open) => {
     if (!open && state.tab === 'chamber') {
+      if(genesisStatus.value==='pending')genesisStatus.value='default';
       runCourtTurn(state);
       ensureLife();
     }
@@ -310,6 +316,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function showToast(text: string) {
+    text=worldText(state,text);
     const id = msgSeq++;
     toasts.value.push({ id, text });
     if (toasts.value.length > 4) toasts.value.shift();
@@ -436,6 +443,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function openSheet(name: SheetName, props: Record<string, any> = {}, modern = false) {
+    if(['npc_detail','appease'].includes(name) && props.npcId==='dowager' && !dowagerAlive(state))return showToast('太后已故，慈宁宫无人召见。');
     if (name === 'manual' && state.court.id) rememberRun(state.terminal?.endId);
     if (state.crisis.active && ['manual_retire', 'coup_prep', 'coup_battle', 'imperial_audience'].includes(name)) {
       return showToast('当前有御前案件待审。');
@@ -773,6 +781,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function enterPalaceFromSetup() {
+    genesisStatus.value='idle';
     sfx('advance');
     const d = state.setupDraft;
     const og = ORIGINS.find((o) => o.id === d.originId) || ORIGINS[0];
@@ -816,8 +825,10 @@ export const useGameStore = defineStore('game', () => {
     state.dowager = {
       ...state.dowager,
       age: d.dowagerAge,
+      alive: d.dowagerFate === 'deceased' ? false : d.dowagerFate === 'alive' ? true : d.dowagerAlive !== false,
       persId: d.dowagerPersId
     };
+    syncDowager(state);
     const empNpc = state.npcs.find((n) => n.id === 'emperor');
     if (empNpc) {
       empNpc.name = state.emp.name;
@@ -936,10 +947,10 @@ export const useGameStore = defineStore('game', () => {
           {
             label: '主动请命替陛下往慈宁佛堂茹素祈福七日',
             fn: () => {
-              const dw = state.npcs.find((n) => n.id === 'dowager');
+              const dw = dowagerAlive(state) ? state.npcs.find((n) => n.id === 'dowager') : undefined;
               if (dw) dw.bond = Math.min(1000, dw.bond + 40);
               applyPcFx({ health: -4, suspicion: -10, prestige: 6 });
-              return '周太后出言力保，圣上颔首准奏（忌惮-100 · 太后好感提升）';
+              return dw ? '太后出言力保，圣上颔首准奏（忌惮降低 · 太后好感提升）' : '你依礼独往佛堂祈福，御前认可这份诚意（忌惮降低 · 威望提升）。';
             }
           }
         ]
@@ -1053,6 +1064,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function triggerFixedEvent(ev: FixedAnnualEventRuntime) {
+    ev=adaptFixedEvent(state,ev);
     if (!state.triggeredFixedEvents.includes(ev.id)) {
       if (isCourtDraftMonth(state) && ev.id === `fy_y${state.year}_m3`) prepareDraft(state);
       state.triggeredFixedEvents.push(ev.id);
@@ -1090,8 +1102,9 @@ export const useGameStore = defineStore('game', () => {
     if (!force && (actionOnCooldown(state, 'surprise-event') || Math.random() > 0.14)) return;
     lockAction(state, 'surprise-event', 6);
     const recent = state.recentSpecialIds || [];
-    let candidates = SPECIAL_EVENTS.filter((e) => !recent.includes(e.id));
-    if (!candidates.length) candidates = SPECIAL_EVENTS;
+    const eligible = SPECIAL_EVENTS.filter(e=>dowagerAlive(state)||e.id!=='ev_dowager_test');
+    let candidates = eligible.filter((e) => !recent.includes(e.id));
+    if (!candidates.length) candidates = eligible;
     const ev = candidates[Math.floor(Math.random() * candidates.length)];
     state.recentSpecialIds = [ev.id, ...recent].slice(0, 8);
     activeSpecialEvent.value = ev;
@@ -1104,6 +1117,7 @@ export const useGameStore = defineStore('game', () => {
     if (!ev) return closeSheet();
     const ch = ev.choices[idx];
     if (!ch) return closeSheet();
+    if(!dowagerAlive(state) && ch.npcBond?.id==='dowager')return showToast('本朝无在世太后，请另择应对。');
     if (ch.cost && state.pc.silver < ch.cost) {
       sfx('warn');
       return showToast(`银两不足 ${ch.cost} 两`);
@@ -1562,6 +1576,8 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function nextNpcLine(npc: NpcState, sub: string, location: string) {
+    const remade=recreatedLines(state,npc.id);
+    if(remade.length)return drawDialogue(state,'recreated:'+npc.id,remade) ?? remade[0];
     const mood = NPC_MOOD_LINES[npc.id];
     const disposition = npc.id === 'emperor' ? socialMood({ bond: state.pc.favor, hostility: state.pc.suspicion }) :
       socialMood(npc);
@@ -1832,7 +1848,7 @@ export const useGameStore = defineStore('game', () => {
   function showGoodwill(id: string) {
     const npc = state.npcs.find((entry) => entry.id === id);
     if (!npc || !canSocializeWithNpc(state, npc) || state.crisis.active) return;
-    const action = goodwillAction(npc);
+    const action = goodwillAction(npc,state);
     if (!action || state.pc[action.skill] < action.min) return showToast('对方眼下尚未开口邀你合办此事。');
     if (!startTimedAction(`npc-goodwill:${id}`, 6)) return;
     npc.bond = Math.min(1000, npc.bond + 16);
@@ -2296,6 +2312,7 @@ export const useGameStore = defineStore('game', () => {
     if (sheet?.name !== 'empress_selection') return;
     const block = empressSelectionBlock(state);
     if (block) return showToast(block);
+    if (kind === 'dowager' && !dowagerAlive(state)) return showToast('本朝无在世太后，无法请领懿旨。');
     if (kind === 'court' && !hasCourtAlly(state)) return showToast('须有交情达到 650 的朝臣保举。');
     const used: string[] = sheet.props.usedBoosts || [];
     if (used.includes(kind)) return showToast('本次立后大议已请过这方保举。');
@@ -2358,6 +2375,9 @@ export const useGameStore = defineStore('game', () => {
 
   return {
     state,
+    genesisStatus,
+    dowagerAlive: computed(() => dowagerAlive(state)),
+    worldText: (text: string) => worldText(state,text),
     lifeCount: computed(() => lifeBadge(state)),
     openPalaceAffairs: (tab = 'petitions', person = '') => {
       tickPalaceLife(state);

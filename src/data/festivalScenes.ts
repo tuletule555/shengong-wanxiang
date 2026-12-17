@@ -1,8 +1,9 @@
 import type { GameState, TheaterBeat } from '@/types/game';
+import { dowagerAlive } from '@/engine/worldIdentity';
 
 export function birthdayBeats(state: GameState): TheaterBeat[] {
   const queen = state.npcs.find((npc) => npc.id === state.queenState.holderNpcId);
-  const dowager = state.npcs.find((npc) => npc.id === 'dowager');
+  const dowager = dowagerAlive(state) ? state.npcs.find((npc) => npc.id === 'dowager') : undefined;
   const opening = state.emp.tyranny >= 65 ? '传旨，贺仪照行。边报未平，今日不许因朕的寿辰多征一例。' :
     state.emp.persId === 'emp_ascetic' ? '撤去第三巡酒，只留清茶。贺词慢慢念，朕听着。' :
     '诸位且坐。今日贺寿，愿来年城中少些离别，边关多几封平安信。';
@@ -10,7 +11,8 @@ export function birthdayBeats(state: GameState): TheaterBeat[] {
     { speaker: '礼官', sprite: 'emperor', text: '三声钟磬过后，殿阶尽头次第亮起宫灯。礼官唱名，群臣整衣执笏，随乐声入席。' },
     queen && state.queenState.status === 'active'
       ? { speaker: queen.name, sprite: queen.sprite, text: '本宫率六宫敬贺万寿。今日诸位各凭心意，礼重礼轻，都按册唱名。' }
-      : { speaker: dowager?.name ?? '太后', sprite: 'dowager', text: '免再劳六宫起身。传哀家的话，偏殿伺候的人，也各赏一盏热酒。' },
+      : dowager ? { speaker: dowager.name, sprite: 'dowager', text: '免再劳六宫起身。传哀家的话，偏殿伺候的人，也各赏一盏热酒。' } :
+        {speaker:'掌礼内侍',sprite:'maid_qingdai',text:'中宫无人主礼，今日六宫依御前仪注唱名。偏殿伺候的人，也按例各赏一盏热酒。'},
     { speaker: state.emp.name, sprite: 'emperor', text: opening },
     { speaker: '内侍', sprite: 'emperor', text: '灯影从金阶一路投到你足旁。内侍捧开礼簿，轻声问道：“轮到翠微宫了。今夜呈什么贺礼？”' }
   ];

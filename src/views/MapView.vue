@@ -13,7 +13,7 @@ const store = useGameStore();
 const pc = computed(() => store.isPcMode);
 const roomPortrait = computed(() => {
   if (store.state.activeRoom === 'hospital') return 'wen';
-  if (store.state.activeRoom === 'cining') return 'dowager';
+  if (store.state.activeRoom === 'cining') return store.dowagerAlive ? 'dowager' : 'maid_qingdai';
   return 'maid_qingdai';
 });
 const roomName = computed(() => {
@@ -211,12 +211,13 @@ function hospitalAction(doctor: 'wen' | 'zhang' | 'lin' | 'chen') {
 
 function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
   if (kind === 'dowager') {
+    if(!store.dowagerAlive)return store.showToast('慈宁宫已无主位，今日只开佛堂供奉。');
     store.sfx('click');
     store.openSheet('npc_detail', { npcId: 'dowager' });
     return;
   }
   if (!store.startTimedAction(kind === 'pray' ? 'cining-pray' : 'cining-sutra', 3)) return;
-  const dw = store.state.npcs.find((n) => n.id === 'dowager');
+  const dw = store.dowagerAlive ? store.state.npcs.find((n) => n.id === 'dowager') : undefined;
   if (kind === 'pray') {
     if (dw) dw.bond = Math.min(1000, dw.bond + 12);
     if (store.state.month >= 10 && dw && dw.bond >= 650) {
@@ -224,14 +225,14 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
     }
     store.applyPcFx({ mood: 5, maskCrack: -3, prestige: 1 });
     store.sfx('reward');
-    store.showToast('在慈宁佛堂焚香祈福，周太后颇感欣慰（太后好感提升 · 破绽-3）');
+    store.showToast(dw ? '在慈宁佛堂焚香祈福，太后颇感欣慰（太后好感提升 · 破绽-3）' : '佛堂无人召见。你静坐焚香，心绪稍宁（心境提升 · 破绽-3）。');
   } else {
     const it = store.state.items.find((x) => x.id === 'gift_sutra');
     if (it) it.qty++;
     if (dw) dw.bond = Math.min(1000, dw.bond + 8);
     store.applyPcFx({ talent: 3, mood: 5 });
     store.sfx('reward');
-    store.showToast('静心抄完一卷「手抄佛经」（已收入行囊，太后好感提升）');
+    store.showToast('静心抄完一卷「手抄佛经」（已收入行囊' + (dw ? '，太后好感提升' : '') + '）');
   }
 }
 </script>
@@ -257,12 +258,12 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
       <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="flex items-center gap-3">
           <div>
-            <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">温叙白 · 太医院院判</div>
+            <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">{{ store.worldText('温叙白 · 太医院院判') }}</div>
             <div class="text-[11px] opacity-80">把脉护胎、私授医理、高好感每月赠补药</div>
           </div>
         </div>
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="hospitalAction('wen')">
-          拜会温叙白
+          {{ store.worldText('拜会温叙白') }}
         </button>
       </div>
 
@@ -299,7 +300,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
 
     <!-- 慈宁佛堂 -->
     <div v-else-if="store.state.activeRoom === 'cining'" class="grid grid-cols-1 @sm:grid-cols-2 gap-2 text-xs">
-      <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
+      <div v-if="store.dowagerAlive" class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">向周太后请安</div>
         <div class="text-[11px] opacity-80">打开慈宁宫太后详情，敬献檀香佛经、拉拢懿旨或试探动向。</div>
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="ciningAction('dowager')">
@@ -308,14 +309,14 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
       </div>
       <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">焚香礼佛祈福</div>
-        <div class="text-[11px] opacity-80">心境+80、破绽-6、威望提升、太后好感提升，最适合修复人设破绽。</div>
+        <div class="text-[11px] opacity-80">静坐焚香，修养心绪，降低破绽。{{ store.dowagerAlive ? '太后在世时也会记下这份虔敬。' : '太后已故，佛堂由留守宫人照管，无人召见。' }}</div>
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="ciningAction('pray')">
           焚香祈福 (-1 AP)
         </button>
       </div>
       <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">静心手抄佛经</div>
-        <div class="text-[11px] opacity-80">免费制得「手抄佛经」×1，并提升才艺与太后好感。</div>
+        <div class="text-[11px] opacity-80">免费制得「手抄佛经」×1，并提升才艺。{{ store.dowagerAlive ? '太后略增好感。' : '' }}</div>
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="ciningAction('sutra')">
           抄经留卷 (-1 AP)
         </button>

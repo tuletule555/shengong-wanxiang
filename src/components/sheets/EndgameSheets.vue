@@ -54,6 +54,7 @@ function coupStep1(choice: 'lu' | 'force' | 'edict') {
       msg = '强攻折损部分人手，惊动了外围巡防（胜势-8%）';
     }
   } else {
+    if(!store.dowagerAlive)return store.showToast('本朝无在世太后，慈宁急诏无人会信。');
     if ((dw && dw.bond >= 600) || store.state.pc.cunning >= 800) {
       delta = 10;
       msg = '假传慈宁急诏调虎离山，不费一兵一卒夺下宫门（胜势+10%）';
@@ -196,12 +197,12 @@ const jsonText = ref('');
           子夜寒风呼啸，三军已潜伏宫墙外。如何撕开紫禁城第一道防线？
         </div>
         <button class="w-full py-2.5 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold" @click="coupStep1('lu')">
-          联络禁军统领陆沉舟 / 亮出禁军虎符开玄武门
+          {{ store.worldText('联络禁军统领陆沉舟 / 亮出禁军虎符开玄武门') }}
         </button>
         <button class="w-full py-2.5 rounded-2xl bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="coupStep1('force')">
           动用火器与暗卫死士雷霆强攻破门
         </button>
-        <button class="w-full py-2.5 rounded-2xl parchment-subcard font-bold" @click="coupStep1('edict')">
+        <button v-if="store.dowagerAlive" class="w-full py-2.5 rounded-2xl parchment-subcard font-bold" @click="coupStep1('edict')">
           借慈宁宫太后急诏调虎离山智取宫门
         </button>
       </div>

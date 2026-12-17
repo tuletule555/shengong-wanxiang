@@ -3,6 +3,7 @@ import type { Banquet, InnerPerson, LifeAgenda, PalaceDuty, PalaceLife, PalaceSt
 import { banquetAftermath, banquetThemes, banquetTurns, oldTieStories, palaceStyles, personalStats, petitions, requestGreetings, requestRefusals, type BanquetTheme, type PetitionTemplate } from '@/data/palaceLife';
 import { prospects } from '@/data/courtCareers';
 import { RECRUITABLE_SERVANTS } from '@/data/rosters';
+import { characterAccess } from './worldIdentity';
 
 const turn = (s: GameState) => ((s.year - 1) * 12 + s.month - 1) * 3 + s.xun;
 const cap = (v: number, max = 1000) => Math.max(0, Math.min(max, Math.round(v)));
@@ -44,6 +45,7 @@ export function canonicalPerson(s: GameState, id: string) {
 }
 export function personAvailable(s: GameState, id: string, known = true) {
   id = canonicalPerson(s, id);
+  if (!characterAccess(s,id)) return false;
   const n = personRoster(s).find(p => p.id === id);
   if (!n || known && !n.known) return false;
   const actor = s.court.actors[id];

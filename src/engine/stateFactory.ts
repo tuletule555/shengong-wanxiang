@@ -1,4 +1,5 @@
 import { recallExpiredOuting } from './outerAccess';
+import { syncDowager } from './worldIdentity';
 import { migrateScores } from './scores';
 import { emptyPalaceLife, ensurePalaceLife } from './palaceLife';
 import { createCrisisState } from './crisis';
@@ -189,6 +190,8 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
       empAge: 24,
       empPersId: 'emp_suspicious',
       dowagerAge: 46,
+      dowagerFate: 'random',
+      dowagerAlive: true,
       dowagerPersId: 'dowager_iron'
     },
     pc: {
@@ -220,7 +223,7 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
       suspicion: 240
     },
     emp: { health: 780, reserve: 50, taste: 50, name: '萧景琰', age: 24, orientation: 'both', persId: 'emp_suspicious', tyranny: 64 },
-    dowager: { name: '周太后', age: 46, sprite: 'dowager', persId: 'dowager_iron' },
+    dowager: { alive: true, name: '周太后', age: 46, sprite: 'dowager', persId: 'dowager_iron' },
     npcs: deepClone(NPCS_INIT),
     items: deepClone(ITEMS_60),
     outfits: deepClone(OUTFITS),
@@ -289,6 +292,7 @@ export function ensureWorldRosters(state: GameState): void {
   }
 
   if (!state.archiveTab) state.archiveTab = 'npcs';
+  syncDowager(state);
 }
 
 export function ensureImperialPolitics(state: GameState): void {
@@ -429,7 +433,7 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   }
 
   if (p.emp) state.emp = { ...state.emp, ...p.emp, health: p.emp.health ?? 780, reserve: p.emp.reserve ?? 50, taste: p.emp.taste ?? 50 };
-  if (p.dowager) state.dowager = { ...state.dowager, ...p.dowager };
+  if (p.dowager) state.dowager = { ...state.dowager, ...p.dowager, alive:p.dowager.alive !== false };
   if (p.queenState) state.queenState = { ...state.queenState, ...p.queenState };
   state.crisis = { ...createCrisisState(), ...p.crisis };
   if (state.crisis.active && typeof p.crisis?.lastStartedTurn !== 'number') {

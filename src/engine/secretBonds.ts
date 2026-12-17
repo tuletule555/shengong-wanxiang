@@ -1,4 +1,5 @@
 import type { GameState, NpcState, TheaterState } from '@/types/game';
+import { extraRelationshipBlock } from './worldIdentity';
 import { actionOnCooldown, canSocializeWithNpc, currentTurn } from './actionLimits';
 
 type Scene = [string, string, string, string];
@@ -25,6 +26,7 @@ export function secretInvitation(s: GameState, id: string) {
   const n = s.npcs.find(person => person.id === id);
   const p = s.relationships[id];
   const stage = p?.stage ?? 0;
+  if(extraRelationshipBlock(s,id,stage))return;
   if (!n || !eligible(s, n) || p?.committed || stage > 2 || actionOnCooldown(s, 'relationship:' + id) ||
     n.bond < [600, 760, 920][stage] || (p?.trust ?? 0) < stage ||
     (p && currentTurn(s) - p.lastChapterTurn < 9) || (stage === 2 && !n.allied)) return;

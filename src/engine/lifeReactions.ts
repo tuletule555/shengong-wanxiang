@@ -2,6 +2,8 @@ import type { GameState } from '@/types/game';
 import { temperamentById } from '@/data/livingCourt';
 
 export function disposition(s:GameState,id:string) {
+  const recreated=s.court.identities?.[id];
+  if(recreated)return recreated.temperament;
   if(id==='emperor') return ({
     emp_kind:'considerate',emp_filial:'considerate',emp_literary:'reflective',emp_ascetic:'reflective',emp_weak:'cautious',
     emp_suspicious:'cautious',emp_fierce:'dutiful',emp_miser:'pragmatic',emp_capricious:'proud',
@@ -33,7 +35,7 @@ export function reactionOptions(s:GameState,id:string,careful:string,bold:string
     principled:['先把事实与规矩摆清，再议你我的交情。','欠过的情我记得，可这件事仍须对得住公道。','依原件与本意办理，不为熟人改词。','若要通融，先让受影响的人能够说话。'],
     considerate:['先顾及每个经手人的处境。','若只图眼前安稳，会有人受委屈。','先听所有当事人，再办这件事。','先解眼前之急，之后补回照应。'],
     reflective:['先辨明这件事真正错在何处。','世上未必只有一种答法，你可以反问。','先讲清依据，保留可议之处。','先作一次尝试，结果留待检验。'],
-    cautious:['话可说得慢些，证据须留得明白。','朕不只问怎样办，也问谁来担保。','核清证据，另留可复核的副本。','先限范围处置，事后须有回执。'],
+    cautious:['话可说得慢些，证据须留得明白。',id==='emperor'?'朕不只问怎样办，也问谁来担保。':'我不只问怎样办，也问谁来担保。','核清证据，另留可复核的副本。','先限范围处置，事后须有回执。'],
     dutiful:['先看职责与规矩，别让当差的人无所适从。','令出了便须有人负责到底。','按职责落到具体经手人。','由你具名担责，先行处置。'],
     pragmatic:['若拖下去又会多耗多少人力银钱？','讲办法，也要讲代价从哪里来。','核算成本与后续，再作处置。','承担短期损耗，先把事情推进。'],
     proud:['这事若只靠别人替我决定，做成也未必痛快。','先问我愿不愿意，别替我安排感激。','当面商量，保留本人的决定。','先替本人挡住场面，之后再谈。'],

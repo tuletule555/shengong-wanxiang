@@ -2,6 +2,8 @@ import { rollHomeVisit } from './imperialHome';
 import { recallExpiredOuting } from './outerAccess';
 import { imperialVisit } from './imperialVisits';
 import { successionOptions } from './succession';
+import { dowagerAlive } from './worldIdentity';
+import { adaptFixedEvent } from './worldEvents';
 import { emptyPalaceLife } from './palaceLife';
 import { actionOnCooldown, canSocializeWithNpc, currentTurn, isActiveConsort, lockAction } from './actionLimits';
 import { canStartRivalCrisis, createCrisisState, startCrisis } from './crisis';
@@ -64,6 +66,7 @@ export function moveNpcsBySchedule(
   rng: () => number = Math.random
 ): void {
   state.npcs.forEach((n) => {
+    if(n.id === 'dowager' && !dowagerAlive(state))return;
     if (n.id === 'emperor' || state.court.actors[n.id]) return;
     const pool = NPC_SCHEDULES[n.id];
     if (!pool || !pool.length) return;
@@ -624,7 +627,7 @@ export function getNextFixedEvent(state: GameState): FixedAnnualEventRuntime | n
   const pending = FIXED_ANNUAL_EVENTS.filter(
     (ev) => !(state.triggeredFixedEvents || []).includes(ev.id) && ev.year * 12 + ev.month >= curScore
   );
-  return pending.length ? pending[0] : null;
+  return pending.length ? adaptFixedEvent(state,pending[0]) : null;
 }
 
 export function findPendingFixedEvent(state: GameState): FixedAnnualEventRuntime | null {
@@ -654,7 +657,7 @@ export function findPendingFixedEvent(state: GameState): FixedAnnualEventRuntime
       }
     }
   }
-  return ev || null;
+  return ev ? adaptFixedEvent(state,ev) : null;
 }
 
 export function advanceXun(
@@ -742,7 +745,7 @@ export function advanceXun(
       state.year++;
       state.pc.age++;
       state.emp.age++;
-      state.dowager.age++;
+      if(dowagerAlive(state))state.dowager.age++;
       for (const npc of state.npcs) {
         if (npc.id === 'emperor') npc.age = state.emp.age;
         else if (npc.id === 'dowager') npc.age = state.dowager.age;
@@ -821,7 +824,7 @@ export function evaluateQualifiedEndings(state: GameState): { id: string; note: 
     .map((entry) => entry.date.split('年')[0])).size;
   const settledMonths = new Set(state.estate.ledger.filter((entry) => entry.text.includes('净结算'))
     .map((entry) => entry.date)).size;
-  const dowager = state.npcs.find((n) => n.id === 'dowager');
+  const dowager = dowagerAlive(state) ? state.npcs.find((n) => n.id === 'dowager') : undefined;
   const hasZither = (state.items.find((x) => x.id === 'rare_zither_score')?.qty || 0) > 0;
   const hasFakeDeath = (state.items.find((x) => x.id === 'anti_fakedeath')?.qty || 0) > 0;
 
@@ -1131,6 +1134,7 @@ export function launchSecondGen(
     tyranny: getDefaultTyranny(newEmpPersId)
   };
   state.dowager = {
+    alive: true,
     name: `${oldPcName[0]}太后`,
     age: newDowAge,
     sprite: oldPcLook,

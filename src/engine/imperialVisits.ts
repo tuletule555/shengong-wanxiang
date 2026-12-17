@@ -1,4 +1,5 @@
 import type { GameState } from '@/types/game';
+import { dowagerAlive } from './worldIdentity';
 
 export const IMPERIAL_PLACES = ['loc_home', 'loc_emperor', 'loc_garden', 'loc_dowager', 'loc_queen', 'loc_observatory', 'loc_hospital', 'loc_teahouse', 'loc_villa'] as const;
 const routes: Record<string, string[]> = {
@@ -16,12 +17,12 @@ export function imperialVisit(s: GameState, rng = Math.random) {
   if (s.terminal || s.crisis.active || s.emp.health < 260) {
     emperor.loc = 'loc_emperor'; emperor.activity = '闭殿静养，暂不见客'; return;
   }
-  const away = routes[s.emp.persId] ?? ['loc_garden'];
+  const away = (routes[s.emp.persId] ?? ['loc_garden']).filter(loc=>loc!=='loc_dowager'||dowagerAlive(s));
   const weights = [{ location: 'loc_emperor', weight: s.emp.persId === 'emp_weak' ? 18 : 10 },
     ...away.map(location => ({ location, weight: [1, 12].includes(s.month) && location === 'loc_garden' ? 1 : 3 }))];
   const plan = s.court.aiEnabled && s.court.current?.source === 'remote' ? s.court.current.imperialVisits : undefined;
   for (const hint of plan ?? []) {
-    if (hint.location !== 'loc_home' && hint.month === s.month && IMPERIAL_PLACES.includes(hint.location as typeof IMPERIAL_PLACES[number]) &&
+    if ((hint.location !== 'loc_dowager' || dowagerAlive(s)) && hint.location !== 'loc_home' && hint.month === s.month && IMPERIAL_PLACES.includes(hint.location as typeof IMPERIAL_PLACES[number]) &&
       Number.isFinite(hint.weight) && hint.weight >= 1 && hint.weight <= 8) weights.push(hint);
   }
   let roll = rng() * weights.reduce((a, r) => a + r.weight, 0);

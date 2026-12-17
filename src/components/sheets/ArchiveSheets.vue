@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import OfficialBrief from '@/components/OfficialBrief.vue';
+import { officialRequestBlock } from '@/engine/worldIdentity';
 import { contactKey } from '@/engine/courtCareers';
 import { appearance } from '@/engine/appearances';
 import { computed } from 'vue';
@@ -20,7 +21,7 @@ const sheet = computed(() => store.activeSheet!);
 // --- NPC Detail ---
 const npc = computed(() => store.state.npcs.find((n) => n.id === sheet.value.props?.npcId));
 const business = computed(() => npc.value ? NPC_BUSINESSES[npc.value.id] : undefined);
-const goodwill = computed(() => npc.value ? goodwillAction(npc.value) : undefined);
+const goodwill = computed(() => npc.value ? goodwillAction(npc.value,store.state) : undefined);
 const disposition = computed(() => npc.value ? socialMood(npc.value) : 'formal');
 const giftReason = computed(() => npc.value ? giftBlock(store.state, npc.value) : '');
 const relationshipStories = computed(() => npc.value ? store.availableStories(npc.value.id, 'personal') : []);
@@ -73,7 +74,7 @@ function tryAppease(method: 'gift' | 'elder') {
   if (npc.value.hostility <= 0) return store.showToast('此人目前并无敌意。');
   const dw = store.state.npcs.find((n) => n.id === 'dowager');
   const q = store.state.npcs.find((n) => n.id === 'queen');
-  if (method === 'gift' && (npc.value.hostility >= 720 || ['wen', 'rom_minister', 'rom_master', 'concubine_shen'].includes(npc.value.id))) {
+  if (method === 'gift' && (npc.value.hostility >= 720 || !!giftBlock(store.state,npc.value))) {
     return store.showToast('对方不收重礼。若有长辈愿意，可请人传话。');
   }
   if (method === 'gift' && store.state.pc.silver < 80) return store.showToast('重礼赔罪需银 80 两。');
@@ -128,6 +129,10 @@ function officialAction(act: 'clan' | 'befriend' | 'perk' | 'impeach' | 'investi
   const rival = act === 'impeach' ? store.state.npcs.filter((npc) => isActiveConsort(store.state, npc))
     .sort((a, b) => b.hostility - a.hostility)[0] : undefined;
   if (act === 'impeach' && !rival) return store.showToast('当前无合适的参劾对象。');
+  if(act==='perk'||act==='impeach'){
+    const principle=officialRequestBlock(store.state,o.id,act,rival?.id);
+    if(principle)return store.showToast(principle);
+  }
   const key = act === 'perk' || act === 'impeach' ? 'court-petition' : contactKey(o.id);
   if (!store.startTimedAction(key, act === 'perk' ? 6 : 3)) return;
   if (act === 'befriend' && Math.random() * 100 >= Math.min(90, 58 + o.bond * 0.038)) {
@@ -275,6 +280,7 @@ function palaceSvAction(act: 'bribe' | 'perk' | 'li_mood' | 'li_whisper') {
     if (pushesTablet && (store.state.consort.bribed || !matchesEmperor(store.state) || store.state.pc.rankIdx >= 8)) {
       return store.showToast('此时无须再递绿头牌。');
     }
+    if(['dowager_praise','dowager_favor'].includes(pk) && !store.dowagerAlive)return store.showToast('慈宁宫已无在世太后，此门路无法启用。');
     if (!store.startTimedAction(`servant-perk:${s.id}`, 6)) return;
     if (pushesTablet) store.state.consort.bribed = true;
     else if (pk === 'dowager_praise' || pk === 'dowager_favor') {
@@ -453,7 +459,7 @@ function adoptOtherHeir() {
   store.state.children.unshift(newHeir);
   store.state.hasChildren = true;
   store.state.selectedChildId = newHeir.id;
-  store.addChronicle(`奏请天子与慈宁宫恩准，正式将「${h.name}」过继至翠微宫名下抚养！`, '过继皇嗣');
+  store.addChronicle(`奏请天子${store.dowagerAlive ? '与慈宁宫' : ''}恩准，正式将「${h.name}」过继至翠微宫名下抚养！`, '过继皇嗣');
   store.sfx('reward');
   store.closeSheet();
   store.showToast(`过继大喜！「${h.name}」已正式记入你膝下皇嗣！`);
@@ -490,7 +496,7 @@ function adoptOtherHeir() {
 
       <div v-if="ordinaryNpc" class="space-y-2">
         <button v-if="business" class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
-          @click="store.useNpcBusiness(npc.id)">{{ business.label }}</button>
+          @click="store.useNpcBusiness(npc.id)">{{ store.worldText(business.label) }}</button>
         <p v-if="business" class="text-center sheet-muted">{{ business.detail }}</p>
         <button class="w-full py-2 rounded-full parchment-subcard font-bold"
           @click="store.npcConversation(npc.id)">{{ disposition === 'trusted' ? '屏退左右叙旧' : disposition === 'feud' ? '隔帘当面对质' : disposition === 'guarded' ? '隔廊递话' : '坐下叙话' }}（1 AP）</button>
@@ -560,6 +566,7 @@ function adoptOtherHeir() {
         <img :src="getHeadUrl(official.sprite)" class="w-13 h-13 rounded-2xl object-cover border border-[#DFC793]" />
         <div class="space-y-0.5">
           <div class="font-bold">{{ official.faction }} · 朝堂权重 {{ official.power }} · 交情 {{ official.bond }}</div>
+          <div v-if="official.personality" class="sheet-muted">{{ official.age }}岁 · {{ official.personality }}</div>
           <div class="text-[10.5px] sheet-muted">{{ official.bio }}</div>
         </div>
       </div>

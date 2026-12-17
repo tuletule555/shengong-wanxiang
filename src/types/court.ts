@@ -125,6 +125,8 @@ export interface CourtMarket {
 }
 
 export interface CourtWorld {
+  identities?: Record<string, import('@/engine/worldIdentity').WorldIdentity>;
+  identitiesFinalized?: boolean;
   aiEnabled: boolean;
   id: string;
   actors: Record<string, CourtActor>;

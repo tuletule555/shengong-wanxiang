@@ -32,7 +32,7 @@ const scenes = computed(() => {
     emp_playboy: '他慵懒倚在紫檀龙椅上，桃花眼微微一挑，笑称满殿胭脂之中总算来了位绝色佳人。',
     emp_obsessive: '他的目光在你脸上停留得格外漫长，低沉嗓音落入殿中：“既进了紫禁城，往后便只许看着朕一人。”',
     emp_kind: '这位宽厚守成的帝王眉目温和，温声问了你几句家常书画，令紧张凝重的选秀大殿霎时松快不少。',
-    emp_weak: '龙椅上的年轻天子偶有轻咳，眉宇间却藏着一丝不易察觉的隐忍，而帘后慈宁宫的目光正牢牢审视全场。',
+    emp_weak: store.dowagerAlive ? '龙椅上的天子偶有轻咳，眉宇间却藏着一丝不易察觉的隐忍，帘后慈宁宫的目光正审视全场。' : '龙椅上的天子偶有轻咳，眉宇间却藏着隐忍。慈宁宫主位已逝，今日的殿选由天子独断。',
     emp_disguised: '他笑得如春风般无害，似对朝争毫无兴致，唯有指腹间淡淡的剑茧泄露了几分深藏不露的锋芒。',
     emp_miser: '这位精于算计国帑的君王扫过你的素雅妆容，竟微不可察地点了点头，似极欣赏不事奢靡的节俭之风。'
   };
@@ -54,13 +54,14 @@ const scenes = computed(() => {
       tag: '序章 · 一 · 紫禁殿选',
       text: `${store.state.era}元年仲春，香雾漫过太和殿九重丹陛。你以「${originLabel}」之身应选入宫，高坐龙椅的「${store.state.emp.name}」（${empPers.name}）目光掠过丹墀。${empHookMap[store.state.emp.persId] || ''}朱笔一落，亲定留牌。`
     },
-    {
+    store.dowagerAlive ? {
       bg: 'cining',
       sprite: 'dowager',
       speaker: '慈宁宫 · 周太后',
       tag: '序章 · 二 · 慈宁训诫',
       text: `${originHookMap[store.state.pc.originId] || '“紫禁城深似海，容貌才情皆可为刃，亦能成祸。”'}今日赐你位分「${rankName}」，居翠微宫，往后好自为之。`
-    },
+    } : { bg:'cining', sprite:'maid_qingdai', speaker:'慈宁宫 · 留守宫人', tag:'序章 · 二 · 慈宁旧影',
+      text:`慈宁宫帘后无人。太后已经故去，佛堂仍按旧例供着长明灯。掌事宫人奉上赐居名册，今日你受封「${rankName}」，居翠微宫。六宫往来须依帝后宫规，往后也不会再有慈宁宫懿旨替谁作保。` },
     {
       bg: 'chamber',
       sprite: store.state.pc.lookId,
@@ -195,7 +196,7 @@ onUnmounted(() => {
         {{ currentScene.tag }}
       </span>
       <button class="px-3 py-1.5 rounded-full ink-card text-xs" @click="skipPrologue">
-        跳过序章 →
+        {{ store.genesisStatus === 'pending' ? '沿用默认 · 入宫 →' : '跳过序章 →' }}
       </button>
     </div>
 
@@ -214,6 +215,9 @@ onUnmounted(() => {
       class="relative z-20 mt-auto min-h-0 overflow-y-auto thin-scroll space-y-2.5"
       :class="store.isPcMode ? 'max-w-3xl mx-auto w-full pb-6 px-4' : 'p-3 pb-5'"
     >
+      <p v-if="store.state.court.aiEnabled" class="ink-card rounded-xl px-3 py-2 text-[11px] text-[#F5DC9F]" role="status">
+        {{ store.genesisStatus === 'pending' ? '人物与格局正在拟定，可先读序章。此时直接入宫会沿用默认人物。' : store.genesisStatus === 'ready' ? '本局人物已拟定，往后的姓名与性情随存档保留。' : '本局沿用默认人物，年度推演仍按开局选择运行。' }}
+      </p>
       <div class="ink-card-strong rounded-2xl p-4 space-y-2 cursor-pointer" @click="finishTypingOrNext">
         <div class="flex items-center justify-between">
           <span class="inline-block px-3 py-0.5 rounded-full cream-card text-xs font-bold font-serif-cn">

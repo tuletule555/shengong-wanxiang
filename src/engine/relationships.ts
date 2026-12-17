@@ -6,6 +6,7 @@ import { hasEndingItem, trustedOfficials } from './endings';
 import { royalVowEligible } from './royalRelationships';
 import { secretEnding } from './secretBonds';
 import { matchesEmperor } from './imperialAudience';
+import { relationshipNeeds } from './worldIdentity';
 
 export const NPC_BUSINESSES: Record<string, { label: string; detail: string; bond?: number }> = {
   wen: { label: '请温太医诊脉', detail: '太医院平安脉与护胎' },
@@ -33,8 +34,9 @@ export function nextRelationshipChapter(state: GameState, npc: NpcState) {
   if (emperor ? !matchesEmperor(state) || state.pc.rankIdx >= 8 : !canSocializeWithNpc(state, npc) || npc.hostility >= 350) return undefined;
   const progress = state.relationships[npc.id];
   const stage = progress?.stage ?? 0;
-  if (stage >= chapters.length || (emperor ? state.pc.favor : npc.bond) < stageBond[stage] ||
-    (progress?.trust ?? 0) < stageTrust[stage] || (progress && currentTurn(state) - progress.lastChapterTurn < 6) ||
+  const needs = relationshipNeeds(state,npc.id,stage);
+  if (stage >= chapters.length || needs.block || npc.age < 18 || (emperor ? state.pc.favor : npc.bond) < needs.bond ||
+    (progress?.trust ?? 0) < needs.trust || (progress && currentTurn(state) - progress.lastChapterTurn < needs.interval) ||
     (!emperor && actionOnCooldown(state, `relationship:${npc.id}`))) return undefined;
   if (emperor && stage >= 2 && state.consort.lastEmpMonth !== state.year * 12 + state.month) return undefined;
   return chapters[stage];

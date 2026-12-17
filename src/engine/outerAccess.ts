@@ -1,5 +1,6 @@
 import type { GameState } from '@/types/game';
 import { MAP_LOCATIONS } from '@/data/map';
+import { dowagerAlive } from './worldIdentity';
 
 export type ExitMethod = 'badge' | 'rank' | 'edict' | 'guard' | 'marshal' | 'bribe' | 'sneak' | 'tunnel';
 export interface ExitRoute {
@@ -25,7 +26,7 @@ export function hasSafeOuterPass(s:GameState):{ok:boolean;reason:string} {
 export function exitRoutes(s:GameState):ExitRoute[] {
   const block=exitBlock(s);
   const lu=s.npcs.find(n=>n.id==='lu');
-  const dowager=s.npcs.find(n=>n.id==='dowager');
+  const dowager=dowagerAlive(s)?s.npcs.find(n=>n.id==='dowager'):undefined;
   const huo=s.courtOfficials.find(n=>n.id==='off_huo');
   const attempted=s.outerPass?.attemptedXunKey===outerKey(s);
   const chance=Math.min(88, Math.max(8,30+s.pc.cunning*0.045-s.pc.suspicion*0.022+

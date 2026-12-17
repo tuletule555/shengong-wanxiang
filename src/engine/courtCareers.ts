@@ -34,7 +34,8 @@ export function courtOptions(s: GameState, o: CourtOfficial) {
   const friend = backer(s, o.id);
   const contact = cooling(wait(s, contactKey(o.id)));
   const feud = o.clanRel === 'feud';
-  const need = o.bond >= 400 ? 540 : 420;
+  const character=s.court.identities?.[o.id]?s.life.people[o.id]?.stats:undefined;
+  const need = (o.bond >= 400 ? 540 : 420)+(character?Math.max(-40,Math.min(60,Math.round((character.insight-500)/5))):0);
   const power = s.pc[office.skill];
   const letterBlock = contact || cooling(wait(s, 'court-letter')) || (feud ? '先化解宿仇' :
     o.bond >= 550 ? '已熟识，须共事深交' : power < need ? skillName[office.skill] + '须达 ' + need : '') || limited(s, 1);
@@ -44,7 +45,7 @@ export function courtOptions(s: GameState, o: CourtOfficial) {
     active ? '先办完' + active.owner.name + '的差事' : cooling(wait(s, briefKey))) || limited(s, 1);
   return { office, brief, contact, mine, active, friend, letterBlock, referralBlock, caseBlock,
     letterGain: Math.min(550 - o.bond, power >= need + 100 ? 22 : 16),
-    gain: o.bond >= 720 ? 24 : o.bond >= 550 ? 42 : 64 };
+    gain: Math.round((o.bond >= 720 ? 24 : o.bond >= 550 ? 42 : 64)*(character ? .8+character.empathy/2500 : 1)) };
 }
 
 export type CourtChoice = 'letter' | 'introduce' | 'start' | 'private' | 'public';

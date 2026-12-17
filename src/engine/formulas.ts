@@ -1,5 +1,6 @@
 export { hasSafeOuterPass } from './outerAccess';
 import { afterEffect } from './scores';
+import { dowagerAlive } from './worldIdentity';
 import { MASK_EFFECTS, RANKS } from '@/data/items';
 import { MAP_LOCATIONS } from '@/data/map';
 import type {
@@ -156,7 +157,7 @@ export function calcEmpressRace(state: GameState): {
 } {
   ensureWorldRosters(state);
   ensureImperialPolitics(state);
-  const dw = state.npcs.find((n) => n.id === 'dowager');
+  const dw = dowagerAlive(state) ? state.npcs.find((n) => n.id === 'dowager') : undefined;
   const offSu = state.courtOfficials.find((o) => o.id === 'off_su');
   const offXie = state.courtOfficials.find((o) => o.id === 'off_xie');
   const offPei = state.courtOfficials.find((o) => o.id === 'off_pei');
@@ -167,7 +168,7 @@ export function calcEmpressRace(state: GameState): {
       (state.pc.favor ?? 400) * 0.045 +
       (state.pc.prestige ?? 300) * 0.045 +
       mySons * 16 +
-      (dw?.bond ?? 300) * 0.025 +
+      (dw?.bond ?? 0) * 0.025 +
       courtSupport * 0.035 -
       (state.pc.suspicion ?? 200) * 0.04
   );
@@ -244,7 +245,7 @@ export function calcCoupOdds(state: GameState): {
   const hasTalisman = (state.items.find((x) => x.id === 'rare_talisman')?.qty || 0) > 0;
   const lu = state.npcs.find((n) => n.id === 'lu');
   const prince = state.npcs.find((n) => n.id === 'rom_prince');
-  const dowager = state.npcs.find((n) => n.id === 'dowager');
+  const dowager = dowagerAlive(state) ? state.npcs.find((n) => n.id === 'dowager') : undefined;
   const notes: string[] = [];
 
   let odds =
@@ -302,9 +303,9 @@ export function applyCreationBonuses(
   if (originFx) applyFx(state, originFx, true);
   const ogId = state.pc.originId;
   if (ogId === 'origin_scholar') {
-    const dw = state.npcs.find((n) => n.id === 'dowager');
+    const dw = dowagerAlive(state) ? state.npcs.find((n) => n.id === 'dowager') : undefined;
     if (dw) dw.bond = Math.min(1000, dw.bond + 100);
-    notes.push('书香清流：太后初始好感提升');
+    if(dw)notes.push('书香清流：太后初始好感提升');
   } else if (ogId === 'origin_prime') {
     ['queen', 'hua'].forEach((id) => {
       const n = state.npcs.find((x) => x.id === id);
@@ -320,10 +321,10 @@ export function applyCreationBonuses(
   if (traits.includes('trait_weak')) applyFx(state, { health: -12 }, true);
   if (traits.includes('trait_occult')) {
     const m = state.npcs.find((n) => n.id === 'rom_master');
-    const dw = state.npcs.find((n) => n.id === 'dowager');
+    const dw = dowagerAlive(state) ? state.npcs.find((n) => n.id === 'dowager') : undefined;
     if (m) m.bond = Math.min(1000, m.bond + 100);
     if (dw) dw.bond = Math.min(1000, dw.bond + 100);
-    notes.push('通晓星象：太后与国师初始好感提升');
+    notes.push(dw ? '通晓星象：太后与国师初始好感提升' : '通晓星象：国师初始好感提升');
   }
   if (traits.includes('trait_rebirth')) {
     applyFx(state, { cunning: 20 }, true);

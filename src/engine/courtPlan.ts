@@ -10,6 +10,7 @@ import { generateRandomPcName } from './names';
 import { acceptLifeAgenda, emptyPalaceLife, ensurePalaceLife, lifeDigest, makeLifeAgenda } from './palaceLife';
 import { initializePalaceFamily, rollPalaceOrientation } from './palaceBirths';
 import { banquetThemes, petitions } from '@/data/palaceLife';
+import { applyIdentityHints, dowagerAlive, identityCandidates, syncDowager, validIdentityHints } from './worldIdentity';
 
 export const bounded = (n: number, min = 0, max = 100) => Math.max(min, Math.min(max, n));
 export const courtTurn = (state: GameState) => ((state.year - 1) * 12 + state.month - 1) * 3 + state.xun;
@@ -169,6 +170,7 @@ export function admitDraft(state: GameState) {
 export function initCourt(state: GameState, aiEnabled = false, id?: string, newFamily = false) {
   const runId = id || globalThis.crypto?.randomUUID?.() || String(Date.now());
   state.court = emptyCourt(runId, aiEnabled);
+  syncDowager(state);
   if (newFamily) initializePalaceFamily(state, rngFor(runId + ':family'));
   if (newFamily) state.life = emptyPalaceLife();
   const births = creationPool(state);
@@ -263,7 +265,8 @@ export function generationDigest(state: GameState, year: number, genesis: boolea
       health: state.pc.health, silver: state.pc.silver, favor: state.pc.favor, suspicion: state.pc.suspicion },
     emperor: { personality: EMP_PERSONALITIES.find((item) => item.id === state.emp.persId)?.id,
       age: state.emp.age, health: state.emp.health, tyranny: state.emp.tyranny },
-    dowager: DOWAGER_PERSONALITIES.find((item) => item.id === state.dowager.persId)?.id,
+    dowager: dowagerAlive(state) ? { alive:true, age:state.dowager.age, personality:state.dowager.persId } : { alive:false },
+    ...(genesis ? { characters: identityCandidates(state) } : {}),
     court: activeActors(state).map(([id, actor]) => [id, actor.profile.rankIdx, actor.profile.favor, actor.profile.silver,
       actor.debt, actor.profile.family, Object.keys(actor.shops), actor.profile.persId]),
     fixedMonths: fixedCourtMonths(year),
@@ -326,7 +329,8 @@ export function acceptCourtPlan(state: GameState, base: CourtPackage, output: un
       typeof row.weight === 'number' && Number.isFinite(row.weight) && row.weight >= 1 && row.weight <= 8
       ? [{ month: row.month, location: row.location as string, weight: row.weight }] : [];
   });
-  if (!usable && !imperialVisits.length) return null;
+  const identities = genesis && state.court.aiEnabled ? validIdentityHints(state,root.characters) : [];
+  if (!usable && !imperialVisits.length && !identities.length) return null;
   const events = base.events.map((event, i) => {
     const hint = record(proposedEvents[i]);
     const template = inCatalog(COURT_EVENTS, hint.template) && (i < 2) === (Object.keys(COURT_EVENTS).indexOf(hint.template) < 4)
@@ -358,6 +362,10 @@ export function acceptCourtPlan(state: GameState, base: CourtPackage, output: un
         secret: typeof suggestion.secret === 'string' && suggestion.secret.trim() ? suggestion.secret.trim().slice(0, 70) : birth.secret };
     });
     addActors(state, births);
+  }
+  if (genesis && state.court.aiEnabled && !state.court.identitiesFinalized) {
+    applyIdentityHints(state,root.characters);
+    state.court.identitiesFinalized = true;
   }
   return { ...base, source: 'remote' as const, plots: revised, weights, events, macro, imperialVisits,
     affairs: acceptLifeAgenda(state, base.affairs ?? makeLifeAgenda(state, base.year), root.affairs) };

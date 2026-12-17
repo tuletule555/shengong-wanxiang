@@ -10,7 +10,8 @@ let timer: ReturnType<typeof setInterval> | null = null;
 const vn = computed(() => store.state.vn);
 const beat = computed(() => {
   if (!vn.value) return null;
-  return vn.value.beats[Math.min(vn.value.beatIdx, vn.value.beats.length - 1)];
+  const b=vn.value.beats[Math.min(vn.value.beatIdx, vn.value.beats.length - 1)];
+  return {...b,speaker:store.worldText(b.speaker),text:store.worldText(b.text)};
 });
 const isLast = computed(() => (vn.value ? vn.value.beatIdx >= vn.value.beats.length - 1 : false));
 
@@ -80,7 +81,7 @@ onUnmounted(() => {
 
     <div class="relative z-10 p-3.5 flex items-center justify-between gap-2 shrink-0">
       <span class="px-3.5 py-1.5 rounded-full ink-card text-xs font-serif-cn tracking-wide">
-        {{ vn.location }}
+        {{ store.worldText(vn.location) }}
       </span>
       <button v-if="vn.event && !isLast" class="px-3 py-1.5 rounded-full ink-card text-xs shrink-0"
         @click="vn.beatIdx = vn.beats.length - 1">跳到尾声</button>
@@ -140,7 +141,7 @@ onUnmounted(() => {
             class="px-3.5 py-2.5 rounded-xl cream-card text-xs font-semibold text-left hover:brightness-95 transition"
             @click="store.chooseTheaterOption(i)"
           >
-            {{ c.label }}
+            {{ store.worldText(c.label) }}
           </button>
         </div>
       </template>

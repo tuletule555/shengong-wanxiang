@@ -13,7 +13,7 @@ const needsIntroductions = new Set(['queen', 'dowager', 'rom_prince', 'lu']);
 
 export function giftBlock(state: GameState, npc: NpcState) {
   if (!canSocializeWithNpc(state, npc)) return '此人眼下无法往来。';
-  if (refusesValuables.has(npc.id)) return '此人有拒收厚礼的规矩。';
+  if (!state.court.identities?.[npc.id] && refusesValuables.has(npc.id)) return '此人有拒收厚礼的规矩。';
   const inner = state.life?.people[npc.id];
   if (inner && inner.stats.integrity >= 800 && inner.stats.greed < 400) return '对方看重清白，不愿收下私礼。';
   if (inner && inner.resentment >= 500) return '旧怨未了，对方不愿以礼物揭过。';
@@ -36,7 +36,7 @@ export function canOfferNpcFavor(state: GameState, npc: NpcState) {
 }
 
 export function officialGiftBlock(official: CourtOfficial, state?: GameState) {
-  if (['off_xie', 'off_shen', 'off_lin', 'off_jiang'].includes(official.id)) return '此人自有门规，私下厚礼会退回。';
+  if (!state?.court.identities?.[official.id] && ['off_xie', 'off_shen', 'off_lin', 'off_jiang'].includes(official.id)) return '此人自有门规，私下厚礼会退回。';
   if (official.clanRel === 'feud') return '两族仍有宿仇，须先由母族斡旋。';
   const p = state?.life?.people[official.id];
   if (p && p.stats.integrity >= 800 && p.stats.greed < 400) return '此人珍惜羽毛，只肯通过公事往来。';
@@ -53,8 +53,15 @@ export function servantBribeBlock(state: GameState, servant: PalaceServant) {
   return '';
 }
 
-export function goodwillAction(npc: NpcState) {
+export function goodwillAction(npc: NpcState, state?: GameState) {
   if (npc.hostility >= 420 || npc.bond >= 680) return undefined;
+  const remade=state?.court.identities?.[npc.id];
+  if(remade){
+    if(remade.approach==='learning')return {label:'带一卷书，当面请益',skill:'talent',min:480} as const;
+    if(remade.approach==='service')return {label:'替对方核一份公事抄件',skill:'cunning',min:460} as const;
+    if(remade.approach==='candor')return {label:'当面说清旧事与自己的来意',skill:'cunning',min:430} as const;
+    return {label:'按约送回旧物，不急着再许诺',skill:'talent',min:420} as const;
+  }
   if (npc.id === 'wen') return { label: '借抄医案送药房', skill: 'talent', min: 450 } as const;
   if (npc.id === 'rom_minister') return { label: '当面议一卷策论', skill: 'cunning', min: 480 } as const;
   if (npc.id === 'rom_master') return { label: '协助重抄旧历', skill: 'talent', min: 480 } as const;

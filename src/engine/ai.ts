@@ -5,6 +5,7 @@ import { MASKS } from '@/data/items';
 import type { ApiProfile, GameState } from '@/types/game';
 import { generationDigest } from './courtPlan';
 import { banquetThemes, petitions } from '@/data/palaceLife';
+import { temperaments } from './worldIdentity';
 
 export function resolveProtocol(profile: ApiProfile): 'openai' | 'anthropic' | 'gemini' {
   if (profile.protocol && profile.protocol !== 'auto') return profile.protocol;
@@ -33,6 +34,7 @@ export async function requestCourtPlan(state: GameState, year: number, genesis: 
     ...(genesis ? {
       origins: valid(ORIGINS), personalities: valid(PC_PERSONALITIES), traits: valid(TRAITS),
       masks: valid(MASKS), officials: valid(state.courtOfficials)
+      , characterTemperaments: temperaments
     } : {})
   });
   const sysPrompt = [
@@ -42,6 +44,7 @@ export async function requestCourtPlan(state: GameState, year: number, genesis: 
     '另输出 affairs 数组，逐项对应 socialTemplates.slots，保持 kind、month 和槽位数。kind 为 petition（主动求助）或 banquet（宴会邀约）。每项含 template、actor、target、causedBy、narrative。根据 socialLife 的人物内在属性、欠情、旧怨和约定选择事件与发起人。只能选已给出的人物和模板，天子只用 emperor 求助模板。causedBy 必须来自事实ID，narrative 限160字且仅可提已公开的因由，不能泄露隐藏属性或私密底牌。提供具体场景与人物说话方式，避免每人同一句开场。每年最多三件求助、一场邀宴，不制造额外致死危机，实际时机由本地条件校验。不得指定奖励、判定结果或额外调用。',
     '可另填 imperialVisits，最多12项，每项 month为1至12整数、location来自imperialPlaces、weight为1至8。按帝王性格、季节与健康安排外出倾向，可留空；不强迫外出。',
     genesis ? '创世另填 births 数组，每项含 actor、origin、personality、traits（两个不同ID）、mask、official、tilt（-8至8）、secret（70字以内）。依玩家、帝王和太后格局设底牌。' : '年度事件应承接记忆与本年战报。'
+    , genesis ? '创世另填 characters 数组，对输入 characters 的朝臣和可结交人物逐一重拟。每项含 id、name（2至6个汉字，不重复）、age（在输入 minAge/maxAge 内）、personality（16字内）、temperament（characterTemperaments之一）、approach（learning论学/service共事/candor坦诚/patience久处）、attributes（insight/tact/resolve/integrity/ambition/greed/loyalty/empathy/discretion，120至880）。用少量有强弱差异的属性，清正操守高逐利低，谨慎者谨慎高，性格与属性对应。保持职务、身份、性别、血缘、物品、派系和业务，禁止修改玩家与天子，不能把未成年人加入情缘。太后生死已在开局决定，不可更改，已故不得生成请安、召见或懿旨。姓名可重新起，但官员子女仍属其本族。可另附 bond（朝臣120至420，其余180至550）、朝臣 power（45至95），不得修改亲疏关系或派系，资质不可全部取上限。每人只需这些短字段，不写新履历。' : '人物姓名、性格与开局属性已固定，本次年度推演禁止重新生成人物身份。'
   ].join('\n');
   const proto = resolveProtocol(active);
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -61,7 +64,7 @@ export async function requestCourtPlan(state: GameState, year: number, genesis: 
         },
         body: JSON.stringify({
           model: active.model || 'claude-3-5-sonnet-latest',
-          max_tokens: 4700,
+          max_tokens: genesis ? 10000 : 4700,
           system: sysPrompt,
           messages: [{ role: 'user', content: userText }]
         }),
@@ -78,7 +81,7 @@ export async function requestCourtPlan(state: GameState, year: number, genesis: 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: sysPrompt }] },
-          generationConfig: { maxOutputTokens: 4700, responseMimeType: 'application/json' },
+          generationConfig: { maxOutputTokens: genesis ? 10000 : 4700, responseMimeType: 'application/json' },
           contents: [{ role: 'user', parts: [{ text: userText }] }]
         }),
         signal: controller?.signal
@@ -96,7 +99,7 @@ export async function requestCourtPlan(state: GameState, year: number, genesis: 
         body: JSON.stringify({
           model: active.model || 'deepseek-chat',
           temperature: 0.5,
-          max_tokens: 4700,
+          max_tokens: genesis ? 10000 : 4700,
           messages: [
             { role: 'system', content: sysPrompt },
             { role: 'user', content: userText }
