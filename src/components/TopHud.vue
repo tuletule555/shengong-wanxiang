@@ -64,6 +64,28 @@ function openSettings() {
             >
               危机第{{ store.state.crisis.day }}/{{ store.state.crisis.maxDays }}日 <span class="hud-crisis-detail">· 压迫{{ store.state.crisis.pressure ?? 65 }}%</span>
             </button>
+            <button
+              v-if="store.state.imperialTour?.active && store.state.imperialTour.role !== 'pending'"
+              class="px-2 py-0.5 rounded-full bg-[#DFC793] text-[#172824] text-[10px] font-bold whitespace-nowrap shadow hover:brightness-105 transition"
+              @click="store.openTourActivity()"
+            >
+              {{ store.state.imperialTour.kind === 'hunt' ? '秋狝' : '避暑' }}·{{ store.state.imperialTour.role === 'accompany' ? (store.state.imperialTour.miniGameDone ? '行宫暗局' : '去射猎') : (store.state.imperialTour.miniGameDone ? '留守暗局' : '夜探偷家') }}
+            </button>
+            <button
+              class="px-2 py-0.5 rounded-full text-[10px] whitespace-nowrap transition border"
+              :class="store.isMaskTrendMatch ? 'bg-amber-400/20 text-[#F5DC9F] border-[#DFC793]/60 font-semibold' : 'bg-white/10 text-[#FAF7F0]/85 border-white/15 hover:bg-white/15'"
+              :title="store.currentTrend.shortDesc"
+              @click="store.state.schemesTab = 'letters'; store.setTab('schemes')"
+            >
+              风向·{{ store.currentTrend.name }}<span v-if="store.isMaskTrendMatch">✦</span>
+            </button>
+            <span
+              v-if="store.clanOverheated"
+              class="px-1.5 py-0.5 rounded-full bg-amber-600/80 text-white text-[9.5px] font-bold whitespace-nowrap"
+              title="母族势力过高（≥650），随时可能触发帝王外戚试探"
+            >
+              外戚过盛
+            </span>
           </div>
         </div>
       </div>

@@ -1,9 +1,49 @@
 import type {
+  EmperorLookItem,
   LookItem,
   OriginConfig,
   PersonalityConfig,
   TraitConfig
 } from '@/types/game';
+
+export const EMPEROR_LOOKS: EmperorLookItem[] = [
+  {
+    id: 'emperor',
+    name: '玄金真龙',
+    tag: '玄黑龙袍 · 沉稳威严',
+    desc: '玄黑盘金龙袍配玉带紫冠，眉目深邃如渊，自带九五威仪。'
+  },
+  {
+    id: 'hero_m14',
+    name: '明黄御袍',
+    tag: '明黄织金 · 温润清贵',
+    desc: '明黄云纹常服垂翡翠玉佩，笑意温和却藏帝王衡度。'
+  },
+  {
+    id: 'hero_m19',
+    name: '白金征袍',
+    tag: '龙纹战甲 · 铁血英武',
+    desc: '白金龙鳞肩甲配赤红大氅，按剑而立，一派开疆拓土之气。'
+  },
+  {
+    id: 'hero_m15',
+    name: '墨枫银冠',
+    tag: '玄衣枫红 · 冷冽禁欲',
+    desc: '银冠束发、玄袍绣绯枫，眉眼清寒孤峭，深不可测。'
+  },
+  {
+    id: 'hero_m18',
+    name: '玄绯折扇',
+    tag: '赤墨金鹤 · 风流难测',
+    desc: '黑红仙鹤华服执金面折扇，桃花眼含笑，亦正亦邪。'
+  },
+  {
+    id: 'hero_m2',
+    name: '藏青云鹤',
+    tag: '藏青织金 · 俊雅克己',
+    desc: '藏青流云仙鹤常服配金丝玉扣，清朗沉静，风度俨然。'
+  }
+];
 
 export const LOOKS: LookItem[] = [
   {

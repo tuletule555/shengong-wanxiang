@@ -1,4 +1,15 @@
 import { ensureEmperorBond, tickEmperorBond } from './emperorBond';
+import {
+  buildClanCrisisTheater,
+  checkTourReturn,
+  createDefaultClanBacklash,
+  createDefaultTourState,
+  createDefaultTrendState,
+  rollMonthlyTrend,
+  shouldStartTour,
+  shouldTriggerClanCrisis,
+  startTourAndBuildDepartTheater
+} from './palaceIntriguePlus';
 import { progressLife, considerSeparation, lifeCycle } from './mortality';
 import { ageWorldOneYear, setVitalHealth, vitalId, isLiving } from './vitals';
 import { startingAbilities } from './startingBalance';
@@ -19,11 +30,12 @@ import { admitDraft, rngFor } from './courtPlan';
 import { monthlyAllowance, accrueLoanInterest } from './economy';
 import { progressPlayerPoison } from './playerPoison';
 import { createConsortState, rollGreenTablet } from './imperialAudience';
-import { DOWAGER_PERSONALITIES, EMP_PERSONALITIES, LOOKS } from '@/data/creation';
+import { DOWAGER_PERSONALITIES, EMP_PERSONALITIES, EMPEROR_LOOKS, LOOKS } from '@/data/creation';
 import { FIXED_ANNUAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
 import { RANKS } from '@/data/items';
-import { NPC_ACTIVITIES, NPC_SCHEDULES, NPCS_INIT, XUN_RUMORS_POOL } from '@/data/rosters';
-import type { GameState, HeirState, PregnancyPoison } from '@/types/game';
+import { NPC_ACTIVITIES, NPC_SCHEDULES, NPCS_INIT } from '@/data/rosters';
+import { pickContextualXunRumor } from '@/data/rumorBank';
+import type { GameState, HeirState, PregnancyPoison, TheaterState } from '@/types/game';
 import {
   applyFx,
   calcDeposeQueenChance,
@@ -60,6 +72,8 @@ export interface AdvanceXunResult {
   autoSaveLabel?: string;
   tabletToast?: string;
   fixedEvent?: FixedAnnualEventRuntime;
+  tourTheater?: TheaterState;
+  clanCrisisTheater?: TheaterState;
   shouldTrySpecialEvent?: boolean;
   fatalEndingId?: string;
   fatalEndingNote?: string;
@@ -81,7 +95,7 @@ export function moveNpcsBySchedule(
     n.activity = NPC_ACTIVITIES[Math.floor(rng() * NPC_ACTIVITIES.length)];
   });
   imperialVisit(state, rng);
-  state.xunRumor = XUN_RUMORS_POOL[Math.floor(rng() * XUN_RUMORS_POOL.length)];
+  state.xunRumor = pickContextualXunRumor(state, rng);
 }
 
 export function driftNpcsSlightly(
@@ -783,6 +797,18 @@ export function advanceXun(
       return result;
     }
 
+    const trendMsg = rollMonthlyTrend(state, rng);
+    result.floats.push(trendMsg.split('：')[0]);
+    const tourRet = checkTourReturn(state, rng);
+    if (tourRet.theater) result.tourTheater = tourRet.theater;
+    else if (tourRet.toast) result.toasts.push(tourRet.toast);
+    if (!result.tourTheater) {
+      const tourKind = shouldStartTour(state);
+      if (tourKind) result.tourTheater = startTourAndBuildDepartTheater(state, tourKind, rng);
+    }
+    if (!result.tourTheater && shouldTriggerClanCrisis(state, rng)) {
+      result.clanCrisisTheater = buildClanCrisisTheater(state);
+    }
     if (state.settings.autoSave) {
       result.autoSaveLabel = `第${state.year}年${state.month}月自动存档`;
     }
@@ -1130,6 +1156,9 @@ export function launchSecondGen(
   state.homeVisit = undefined;
   state.lifeCycle = undefined;
   state.poetryContest = undefined;
+  state.capitalTrend = createDefaultTrendState('1_3');
+  state.imperialTour = createDefaultTourState();
+  state.clanBacklash = createDefaultClanBacklash();
   state.actionReadyTurns = {};
   state.storyHistory = {};
   state.apprentices = {};
@@ -1145,11 +1174,13 @@ export function launchSecondGen(
   state.children = [];
   state.hasChildren = false;
 
+  const newEmpLookId = EMPEROR_LOOKS[Math.floor(rng() * EMPEROR_LOOKS.length)]?.id || 'emperor';
   state.emp = {
     name: empName,
     age: newEmpAge,
     orientation: newEmpOri,
     persId: newEmpPersId,
+    lookId: newEmpLookId,
     health: 800, reserve: 50, taste: 50,
     tyranny: getDefaultTyranny(newEmpPersId)
   };
@@ -1167,6 +1198,7 @@ export function launchSecondGen(
     empNpc.name = empName;
     empNpc.age = newEmpAge;
     empNpc.personality = newEmpPersObj.name;
+    empNpc.sprite = newEmpLookId;
   }
   const dowNpc = state.npcs.find((n) => n.id === 'dowager');
   if (dowNpc) {

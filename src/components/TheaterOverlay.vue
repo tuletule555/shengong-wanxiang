@@ -94,12 +94,12 @@ onUnmounted(() => {
     <!-- 严格按照 PRD 11.1 立绘贴底绝对定位 -->
     <div class="absolute inset-x-0 bottom-0 top-12 z-10 flex items-end justify-center pointer-events-none overflow-hidden">
       <img v-if="vn.cast && vn.cast.length > 1"
-        :src="getSpriteUrl((vn.cast.find((person) => person.sprite !== beat?.sprite) ?? vn.cast[1]).sprite)"
+        :src="getSpriteUrl(store.resolveSprite((vn.cast.find((person) => person.sprite !== beat?.sprite) ?? vn.cast[1]).sprite))"
         alt="" class="absolute left-[2%] @sm:left-[16%] bottom-0 max-w-[48%] object-contain object-bottom h-[80%] opacity-75"
       />
       <img
-        :key="beat.sprite"
-        :src="getSpriteUrl(beat.sprite)"
+        :key="store.resolveSprite(beat.sprite)"
+        :src="getSpriteUrl(store.resolveSprite(beat.sprite))"
         alt=""
         class="object-contain object-bottom drop-shadow-[0_14px_30px_rgba(0,0,0,0.55)] anim-sprite-in"
         :class="vn.cast && vn.cast.length > 1 ? 'absolute right-[2%] @sm:right-[16%] bottom-0 h-[90%] max-w-[58%]' :

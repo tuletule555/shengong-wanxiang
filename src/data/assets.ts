@@ -85,6 +85,15 @@ export const SPRITE_KEYS = [
 
 const BG_SET = new Set<string>(BG_KEYS);
 const SPRITE_SET = new Set<string>(SPRITE_KEYS);
+const PNG_SPRITE_SET = new Set<string>([
+  'emperor',
+  'hero_f19',
+  'hero_f20',
+  'hero_f24',
+  'hero_m2',
+  'hero_m14',
+  'hero_m15'
+]);
 
 export function getBgUrl(key: string): string {
   const safeKey = BG_SET.has(key) ? key : 'chamber';
@@ -93,10 +102,12 @@ export function getBgUrl(key: string): string {
 
 export function getSpriteUrl(key: string): string {
   const safeKey = SPRITE_SET.has(key) ? key : 'hero_f19';
-  return `${BASE}assets/sprites/${safeKey}.webp`;
+  const ext = PNG_SPRITE_SET.has(safeKey) ? 'png' : 'webp';
+  return `${BASE}assets/sprites/${safeKey}.${ext}`;
 }
 
 export function getHeadUrl(key: string): string {
   const safeKey = SPRITE_SET.has(key) ? key : 'hero_f19';
-  return `${BASE}assets/heads/${safeKey}_head.webp`;
+  const ext = PNG_SPRITE_SET.has(safeKey) ? 'png' : 'webp';
+  return `${BASE}assets/heads/${safeKey}_head.${ext}`;
 }

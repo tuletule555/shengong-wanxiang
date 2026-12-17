@@ -2,6 +2,7 @@ import {
   DOWAGER_PERSONALITIES,
   EMP_GIVEN,
   EMP_PERSONALITIES,
+  EMPEROR_LOOKS,
   EMP_SURNAMES,
   ORIGINS,
   PC_F_GIVEN,
@@ -65,6 +66,7 @@ export function rollDestinyDraft(
   let t2 = pick(TRAITS, rng).id;
   while (t2 === t1) t2 = pick(TRAITS, rng).id;
   draft.traitIds = [t1, t2];
+  draft.empLookId = pick(EMPEROR_LOOKS, rng).id;
   draft.empPersId = pick(EMP_PERSONALITIES, rng).id;
   draft.dowagerPersId = pick(DOWAGER_PERSONALITIES, rng).id;
   return draft;

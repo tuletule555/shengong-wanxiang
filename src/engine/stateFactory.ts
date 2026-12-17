@@ -1,4 +1,5 @@
 import { ensureEmperorBond } from './emperorBond';
+import { ensureIntriguePlus } from './palaceIntriguePlus';
 import { recallExpiredOuting } from './outerAccess';
 import { syncDowager, worldText } from './worldIdentity';
 import { ensureOfficialCareer } from './courtPersonnel';
@@ -188,6 +189,7 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
       traitIds: ['trait_sharp', 'trait_herbal'],
       empName: '萧景琰',
       era: '乾元',
+      empLookId: 'emperor',
       empOrientation: 'both',
       empAge: 24,
       empPersId: 'emp_suspicious',
@@ -224,7 +226,7 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
       favor: 130,
       suspicion: 240
     },
-    emp: { health: 780, reserve: 50, taste: 50, name: '萧景琰', age: 24, orientation: 'both', persId: 'emp_suspicious', tyranny: 64 },
+    emp: { lookId: 'emperor', health: 780, reserve: 50, taste: 50, name: '萧景琰', age: 24, orientation: 'both', persId: 'emp_suspicious', tyranny: 64 },
     dowager: { alive: true, name: '周太后', age: 46, sprite: 'dowager', persId: 'dowager_iron' },
     npcs: deepClone(NPCS_INIT),
     items: deepClone(ITEMS_60),
@@ -248,6 +250,7 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
   ensureImperialPolitics(state);
   ensurePalaceLife(state);
   ensureEmperorBond(state);
+  ensureIntriguePlus(state);
   return state;
 }
 
@@ -315,8 +318,15 @@ export function ensureImperialPolitics(state: GameState): void {
     state.queenState.holderName = '中宫空悬';
     state.queenState.status = 'vacant';
   }
-  if (state.emp && typeof state.emp.tyranny !== 'number') {
-    state.emp.tyranny = getDefaultTyranny(state.emp.persId);
+  if (state.emp) {
+    if (typeof state.emp.tyranny !== 'number') {
+      state.emp.tyranny = getDefaultTyranny(state.emp.persId);
+    }
+    if (!state.emp.lookId) {
+      state.emp.lookId = 'emperor';
+    }
+    const empNpc = (state.npcs || []).find((n) => n.id === 'emperor');
+    if (empNpc) empNpc.sprite = state.emp.lookId;
   }
 }
 
@@ -363,6 +373,9 @@ export function createSnapshot(state: GameState, label: string, now: Date = new 
       lifeCycle: state.lifeCycle,
       actionReadyTurns: state.actionReadyTurns,
       poetryContest: state.poetryContest,
+      capitalTrend: state.capitalTrend,
+      imperialTour: state.imperialTour,
+      clanBacklash: state.clanBacklash,
       storyHistory: state.storyHistory,
       dialogueHistory: state.dialogueHistory,
       playerPoison: state.playerPoison,
@@ -452,6 +465,9 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   state.lifeCycle = p.lifeCycle;
   state.actionReadyTurns = { ...p.actionReadyTurns };
   state.poetryContest = p.poetryContest;
+  state.capitalTrend = p.capitalTrend;
+  state.imperialTour = p.imperialTour;
+  state.clanBacklash = p.clanBacklash;
   state.storyHistory = { ...p.storyHistory };
   state.dialogueHistory = { ...p.dialogueHistory };
   state.playerPoison = p.playerPoison || null;
@@ -504,5 +520,6 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   ensureWorldRosters(state);
   ensureImperialPolitics(state);
   ensurePalaceLife(state);
+  ensureIntriguePlus(state);
   return true;
 }

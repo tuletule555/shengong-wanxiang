@@ -1,4 +1,22 @@
 import { eventNarrative, settleSpecialChoice } from '@/engine/eventEffects';
+import {
+  buildImpeachTheater,
+  buildTourDramaTheater,
+  getPraiseCost,
+  getSmearCost,
+  getTrendConfig,
+  isMaskMatchingTrend,
+  resolveClanCrisisChoice,
+  resolveImpeachTheater,
+  resolveTourDepartChoice,
+  resolveTourDramaChoice,
+  resolveTourReturnChoice,
+  runPraiseCampaign,
+  runSmearCampaign,
+  settleAlchemyMiniGame,
+  settleArcheryMiniGame,
+  settleStealthMiniGame
+} from '@/engine/palaceIntriguePlus';
 import { ensureEmperorBond, emperorBondHint, getAudienceReplyOptions, imperialContext, resolveImperialReply, openImperialScene, decideImperialScene, imperialSceneOptions, imperialContact } from '@/engine/emperorBond';
 import type { ImperialReply } from '@/engine/emperorBond';
 import { regencyScene } from '@/engine/succession';
@@ -25,7 +43,7 @@ import {
 import { endingPresentation } from '@/data/endingScenes';
 import { hiddenEndingAt } from '@/engine/endings';
 import { FIXED_ANNUAL_EVENTS, SCENES, SPECIAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
-import { CHARACTER_LINES, LOCATION_DIALOGUE } from '@/data/characterDialogue';
+import { CHARACTER_LINES, DOWAGER_PERSONALITY_LINES, EMPEROR_PERSONALITY_LINES, LOCATION_DIALOGUE } from '@/data/characterDialogue';
 import { RELATIONSHIP_DIALOGUE, supportingDialogue } from '@/data/relationshipDialogue';
 import { medicalPatients, treatIllness, beginMortalPlan, answerMortalPlot, mortalPlanBlock, successionScene, succeedEmperor } from '@/engine/mortality';
 import { makeIntimateScene, openPrivateScene, intimacyBlock, resolveIntimateChoice } from '@/engine/intimacy';
@@ -63,7 +81,8 @@ import {
   adaptTheaterTemplate,
   getTheaterChoiceCost,
   isSceneEligible,
-  isSpecialEventEligible
+  isSpecialEventEligible,
+  pickWeightedSpecialEvent
 } from '@/engine/eventRules';
 import { treatPlayerPoison } from '@/engine/playerPoison';
 import { deepenTrust, nextRelationshipChapter, NPC_BUSINESSES, relationshipEndings } from '@/engine/relationships';
@@ -199,7 +218,10 @@ export type SheetName =
   | 'court_intel'
   | 'manual'
   | 'presets'
-  | 'import_json';
+  | 'import_json'
+  | 'mini_archery'
+  | 'mini_stealth'
+  | 'mini_alchemy';
 
 export interface ActiveSheet {
   name: SheetName;
@@ -336,6 +358,10 @@ export const useGameStore = defineStore('game', () => {
 
   const currentRank = computed(() => state.pc.courtesyTitle ? {...RANKS[state.pc.rankIdx],name:state.pc.courtesyTitle} : RANKS[state.pc.rankIdx] || RANKS[0]);
   const currentMask = computed(() => MASKS.find((m) => m.id === state.pc.maskId) || MASKS[0]);
+  const emperorSprite = computed(() => state.emp.lookId || 'emperor');
+  function resolveSprite(sprite: string) {
+    return sprite === 'emperor' ? emperorSprite.value : sprite;
+  }
   const estimatedMonthlyIncome = computed(() => estimateMonthlyShopIncome(state.estate.shops));
 
   function sfx(kind: SfxKind = 'click') {
@@ -933,6 +959,7 @@ export const useGameStore = defineStore('game', () => {
     state.emp = {
       name: d.empName || '萧景琰',
       age: d.empAge,
+      lookId: d.empLookId || 'emperor',
       orientation: d.empOrientation,
       persId: d.empPersId,
       health: (d.empPersId === 'emp_weak' ? 460 : 810) + Math.floor(Math.random() * 110),
@@ -951,6 +978,7 @@ export const useGameStore = defineStore('game', () => {
     if (empNpc) {
       empNpc.name = state.emp.name;
       empNpc.age = state.emp.age;
+      empNpc.sprite = state.emp.lookId || 'emperor';
       empNpc.personality = empPers.name;
     }
     const bonusNotes = applyCreationBonuses(state, og.fx);
@@ -1224,11 +1252,10 @@ export const useGameStore = defineStore('game', () => {
     const recent = state.recentSpecialIds || [];
     const eligible = SPECIAL_EVENTS.filter((e) => isSpecialEventEligible(state, e));
     if (!eligible.length) return;
-    let candidates = eligible.filter((e) => !recent.includes(e.id));
-    if (!candidates.length) candidates = eligible;
-    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    const picked = pickWeightedSpecialEvent(state, eligible, recent);
+    if (!picked) return;
     const ev = adaptSpecialEvent(state, picked);
-    state.recentSpecialIds = [ev.id, ...recent].slice(0, 8);
+    state.recentSpecialIds = [ev.id, ...recent].slice(0, 16);
     activeSpecialEvent.value = ev;
     sfx('drama');
     openSheet('special_event');
@@ -1440,6 +1467,14 @@ export const useGameStore = defineStore('game', () => {
       openSheet('crisis_battle');
     } else if (res.fixedEvent) {
       triggerFixedEvent(res.fixedEvent);
+    } else if (res.tourTheater) {
+      state.vn = res.tourTheater;
+      state.theaterOpen = true;
+      sfx('drama');
+    } else if (res.clanCrisisTheater) {
+      state.vn = res.clanCrisisTheater;
+      state.theaterOpen = true;
+      sfx('drama');
     } else if (res.triggerTyrantEvent) {
       triggerTyrantEvent();
     } else if (!wasCrisis && !welcomeSuccession() && !welcomeHomeVisit() && !offerCourtEvent() && res.shouldTrySpecialEvent) {
@@ -1503,6 +1538,41 @@ export const useGameStore = defineStore('game', () => {
     if (!vn || vn.beatIdx < vn.beats.length - 1) return;
     const c: TheaterChoice | undefined = vn.choices[idx];
     if (!c) return;
+    if (vn.event === 'tour_depart') {
+      const res = resolveTourDepartChoice(state, idx);
+      closeTheater();
+      sfx('reward');
+      showToast(res.message);
+      return;
+    }
+    if (vn.event === 'tour_drama') {
+      const msg = resolveTourDramaChoice(state, idx);
+      closeTheater();
+      sfx('reward');
+      showToast(msg);
+      return;
+    }
+    if (vn.event === 'tour_return' && vn.eventId) {
+      const msg = resolveTourReturnChoice(state, vn.eventId, idx);
+      closeTheater();
+      sfx('reward');
+      showToast(msg);
+      return;
+    }
+    if (vn.event === 'impeach_rival' && vn.eventId) {
+      const msg = resolveImpeachTheater(state, vn.eventId, idx);
+      closeTheater();
+      sfx('drama');
+      showToast(msg);
+      return;
+    }
+    if (vn.event === 'clan_crisis') {
+      const msg = resolveClanCrisisChoice(state, idx);
+      closeTheater();
+      sfx('drama');
+      showToast(msg);
+      return;
+    }
     if (vn.event === 'emperor_bond') {
       const result = decideImperialScene(state, idx);
       if (result.message) return showToast(result.message);
@@ -1770,16 +1840,22 @@ export const useGameStore = defineStore('game', () => {
     const disposition = npc.id === 'emperor' ? socialMood({ bond: state.pc.favor, hostility: state.pc.suspicion }) :
       socialMood(npc);
     const contextual = RELATIONSHIP_DIALOGUE[npc.id] ?? supportingDialogue(npc.id);
+    const persLines = npc.id === 'emperor'
+      ? (EMPEROR_PERSONALITY_LINES[state.emp.persId] ?? [])
+      : npc.id === 'dowager'
+        ? (DOWAGER_PERSONALITY_LINES[state.dowager.persId] ?? [])
+        : [];
     const lines = CHARACTER_LINES[npc.id] ?? contextual;
     const fitting = disposition === 'feud' || disposition === 'guarded'
       ? [...contextual.slice(disposition === 'feud' ? 5 : 3, 7), ...(mood?.cold ?? [])]
       : disposition === 'trusted' ? [...contextual.slice(0, 3), ...(mood?.warm ?? [])]
       : contextual.slice(7);
-    const neutral = [...lines, ...(sub && disposition === 'formal' ? NPC_DYNAMIC_LINES[npc.id] ?? [] : [])];
-    const pool = [...new Set([...lifeLines(state, npc.id), ...fitting, ...neutral])];
+    const neutral = [...persLines, ...lines, ...(sub && disposition === 'formal' ? NPC_DYNAMIC_LINES[npc.id] ?? [] : [])];
+    const pool = [...new Set([...persLines, ...lifeLines(state, npc.id), ...fitting, ...neutral])];
     const gossip=state.storyHistory['gossip:'+npc.id];
     if(gossip&&currentTurn(state)-gossip.turn<18)pool.unshift('上回「'+gossip.result.split('|')[0]+'」的事，宫里还在议论。你我说过的话，我并没有忘。');
-    const key = npc.id + ':' + disposition;
+    const persKey = npc.id === 'emperor' ? state.emp.persId : npc.id === 'dowager' ? state.dowager.persId : '';
+    const key = `${npc.id}:${persKey}:${disposition}`;
     const seen = state.dialogueHistory[key]?.length ?? 0;
     const line = drawDialogue(state, key, pool) ?? '“你来得正好，请进来说话。”';
     const stage = LOCATION_DIALOGUE[location.replace('loc_', '')];
@@ -2650,6 +2726,8 @@ export const useGameStore = defineStore('game', () => {
     isInGameChrome,
     currentRank,
     currentMask,
+    emperorSprite,
+    resolveSprite,
     estimatedMonthlyIncome,
     sfx,
     showToast,
@@ -2818,6 +2896,77 @@ export const useGameStore = defineStore('game', () => {
     addChronicle: (detail: string, title = '宫廷纪事') => addChronicle(state, detail, title),
     ensureWorldRosters: () => ensureWorldRosters(state),
     ensureImperialPolitics: () => ensureImperialPolitics(state),
-    craftRecipes: CRAFT_RECIPES
+    craftRecipes: CRAFT_RECIPES,
+    currentTrend: computed(() => getTrendConfig(state.capitalTrend?.id)),
+    isMaskTrendMatch: computed(() => isMaskMatchingTrend(state)),
+    clanOverheated: computed(() => (state.pc.family || 0) >= 650),
+    getSmearCost: () => getSmearCost(state),
+    getPraiseCost: () => getPraiseCost(state),
+    openTourActivity: () => {
+      const tour = state.imperialTour;
+      if (!tour?.active || tour.role === 'pending') return showToast('当前未处于行宫或秋狝期间。');
+      if (!tour.miniGameDone) {
+        sfx('click');
+        openSheet(tour.role === 'accompany' ? 'mini_archery' : 'mini_stealth');
+        return;
+      }
+      if (!tour.plotDone) {
+        const vn = buildTourDramaTheater(state);
+        if (vn) {
+          state.vn = vn;
+          state.theaterOpen = true;
+          sfx('drama');
+          return;
+        }
+      }
+      showToast('本次行宫要事皆已办妥，静待下月圣驾回宫清算即可。');
+    },
+    finishArcheryMiniGame: (score: number, bullseyes: number) => {
+      const msg = settleArcheryMiniGame(state, score, bullseyes);
+      closeSheet();
+      sfx('reward');
+      showToast(msg);
+    },
+    finishStealthMiniGame: (mode: 'dirt' | 'plant', targetId: string, success: boolean) => {
+      const msg = settleStealthMiniGame(state, mode, targetId, success);
+      closeSheet();
+      sfx(success ? 'reward' : 'warn');
+      showToast(msg);
+    },
+    openAlchemyMiniGame: (recipeId: string) => {
+      if (!ensureLife() || state.crisis.active) return;
+      const recipe = CRAFT_RECIPES.find((r) => r.id === recipeId);
+      if (!recipe) return;
+      if (actionOnCooldown(state, 'craft-medicine')) return showToast('本旬已开炉，须待下旬药材备齐。');
+      if (state.ap < 1) return showToast('开炉控火需要 1 行动点。');
+      if (state.pc.silver < recipe.cost) {
+        sfx('warn');
+        return showToast(`药材银两不足（需 ${recipe.cost} 两）`);
+      }
+      sfx('click');
+      openSheet('mini_alchemy', { recipeId: recipe.id, cost: recipe.cost });
+    },
+    finishAlchemyMiniGame: (recipeId: string, cost: number, grade: 'perfect' | 'normal' | 'boom') => {
+      if (state.ap > 0) state.ap--;
+      lockAction(state, 'craft-medicine', 1);
+      const msg = settleAlchemyMiniGame(state, recipeId, cost, grade);
+      closeSheet();
+      sfx(grade === 'boom' ? 'warn' : 'reward');
+      showToast(msg);
+    },
+    runSmear: (targetId: string) => {
+      const res = runSmearCampaign(state, targetId);
+      sfx(res.sfx);
+      showToast(res.message);
+      if (res.triggerImpeachNpcId) {
+        state.vn = buildImpeachTheater(state, res.triggerImpeachNpcId);
+        state.theaterOpen = true;
+      }
+    },
+    runPraise: (mode: 'heir' | 'wash') => {
+      const res = runPraiseCampaign(state, mode);
+      sfx(res.sfx);
+      showToast(res.message);
+    }
   };
 });

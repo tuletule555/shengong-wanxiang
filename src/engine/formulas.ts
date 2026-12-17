@@ -1,5 +1,6 @@
 export { hasSafeOuterPass } from './outerAccess';
 import { afterEffect } from './scores';
+import { isMaskMatchingTrend } from './palaceIntriguePlus';
 import { healthCeiling, isLiving } from './vitals';
 import { dowagerAlive } from './worldIdentity';
 import { canBackCourt, officialWeight } from './officialStatus';
@@ -92,18 +93,27 @@ export function getMaskMods(state: GameState): MaskEffectMods {
       poisonShield: false
     };
   }
-  const base = MASK_EFFECTS[state.pc.maskId] || MASK_EFFECTS.mask_innocent;
+  let mods = MASK_EFFECTS[state.pc.maskId] || MASK_EFFECTS.mask_innocent;
   if (state.pc.maskId === 'mask_innocent' && (state.pc.traitIds || []).includes('trait_weak')) {
-    return {
-      ...base,
+    mods = {
+      ...mods,
       label: '【体弱词条翻倍】做局暴露-24% · 滑胎定罪+24% · 翻牌+8% · 防暗毒',
-      tablet: base.tablet * 2,
-      lure: base.lure * 2,
-      scExp: base.scExp * 2,
-      frame: base.frame * 2
+      tablet: mods.tablet * 2,
+      lure: mods.lure * 2,
+      scExp: mods.scExp * 2,
+      frame: mods.frame * 2
     };
   }
-  return base;
+  if (isMaskMatchingTrend(state)) {
+    return {
+      ...mods,
+      label: `${mods.label} · 【顺应京城风向】翻牌+4% · 做局+6%`,
+      tablet: mods.tablet + 4,
+      scSucc: mods.scSucc + 6,
+      frame: mods.frame + 5
+    };
+  }
+  return mods;
 }
 
 export interface MaskCrackResult {
@@ -266,6 +276,7 @@ export function calcCoupOdds(state: GameState): {
   if (prince && prince.bond >= 750) { odds += 12; notes.push('靖安王宗室呼应(+12%)'); }
   if (dowager && dowager.bond >= 750) { odds += 10; notes.push('太后慈宁密诏(+10%)'); }
   if (state.coup?.empWeakened) { odds += 18; notes.push('龙涎暗药削弱龙体(+18%)'); }
+  if (state.clanBacklash?.armed) { odds += 10; notes.push('外戚暗蓄兵权(+10%)'); }
 
   const offXiao = state.courtOfficials.find(o=>o.perkKey==='military'&&canBackCourt(o));
   const offHuo = state.courtOfficials.find(o=>o.perkKey==='gate_pass'&&canBackCourt(o));

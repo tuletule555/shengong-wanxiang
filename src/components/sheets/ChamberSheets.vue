@@ -833,12 +833,20 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
           </div>
           <div class="text-[10.5px] sheet-muted mt-0.5">{{ r.desc }}</div>
         </div>
-        <button
-          class="px-3 py-1.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold shrink-0"
-          @click="store.craftRecipe(r.id, r.cost)"
-        >
-          {{ r.cost }}两炼制
-        </button>
+        <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
+          <button
+            class="px-3 py-1.5 rounded-full bg-[#B68938] text-[#1D3832] font-bold whitespace-nowrap"
+            @click="store.openAlchemyMiniGame(r.id)"
+          >
+            控火开炉 (双倍)
+          </button>
+          <button
+            class="px-3 py-1.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold whitespace-nowrap"
+            @click="store.craftRecipe(r.id, r.cost)"
+          >
+            {{ r.cost }}两速炼
+          </button>
+        </div>
       </div>
     </div>
   </template>

@@ -100,6 +100,10 @@ const letterTargetId = ref('rom_concubine');
 const letterBody = ref('');
 const rumorTarget = ref('华贵妃 · 林疏影');
 const rumorContent = ref('');
+const prTargetId = ref('hua');
+const prUsedThisMonth = computed(
+  () => store.state.capitalTrend?.usedMonthKey === `${store.state.year}_${store.state.month}`
+);
 
 function sendLetter() {
   const npc = store.state.npcs.find((n) => n.id === letterTargetId.value);
@@ -347,7 +351,71 @@ const blockedCoup = computed(() => coupBlock(store.state));
         </div>
       </div>
 
-      <div class="ink-card-strong rounded-2xl p-4 space-y-2.5">
+      <div class="ink-card-strong rounded-2xl p-4 space-y-3">
+        <!-- 京华秘闻录 · 舆情操盘 -->
+        <div class="p-3 rounded-2xl bg-black/35 border border-[#DFC793]/35 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">
+              京华秘闻录 · 当月风向「{{ store.currentTrend.name }}」
+            </div>
+            <span
+              v-if="store.isMaskTrendMatch"
+              class="px-2 py-0.5 rounded-full bg-amber-400/20 text-[#F5DC9F] text-[10px] font-bold shrink-0"
+            >
+              假面契合✦
+            </span>
+          </div>
+          <div class="text-[11px] opacity-85">
+            {{ store.currentTrend.shortDesc }}（契合假面：{{ store.currentTrend.matchMaskLabels }} · {{ store.currentTrend.bonusLabel }}）
+          </div>
+          <div v-if="store.state.capitalTrend?.lastGossip" class="p-2 rounded-xl bg-white/5 border border-white/10 text-[11px] space-y-0.5">
+            <div class="font-semibold text-[#F5DC9F]">{{ store.state.capitalTrend.lastGossip.headline }}</div>
+            <div class="opacity-75 text-[10.5px]">{{ store.state.capitalTrend.lastGossip.sub }}</div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="t in rivalTargets"
+              :key="t.id"
+              type="button"
+              class="px-2.5 py-1 rounded-full text-[10.5px] border transition"
+              :class="prTargetId === t.id ? 'cream-card font-bold' : 'bg-black/30 border-white/15 hover:bg-white/10'"
+              @click="prTargetId = t.id"
+            >
+              {{ t.name }}
+              <span v-if="store.state.capitalTrend?.rivalHeat?.[t.id]" class="text-rose-400 ml-0.5">
+                🔥{{ store.state.capitalTrend.rivalHeat[t.id] }}%
+              </span>
+            </button>
+          </div>
+          <div class="grid grid-cols-1 @sm:grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              class="py-2 px-2.5 rounded-xl cream-card font-bold text-[11px] disabled:opacity-45"
+              :disabled="prUsedThisMonth"
+              @click="store.runSmear(prTargetId)"
+            >
+              茶楼买热搜泼脏水 ({{ store.getSmearCost() }}两)
+            </button>
+            <button
+              type="button"
+              class="py-2 px-2.5 rounded-xl bg-white/15 hover:bg-white/20 font-semibold text-[11px] disabled:opacity-45"
+              :disabled="prUsedThisMonth"
+              @click="store.runPraise('heir')"
+            >
+              画舫童谣造瑞兆 ({{ store.getPraiseCost() }}两)
+            </button>
+            <button
+              type="button"
+              class="py-2 px-2.5 rounded-xl bg-white/15 hover:bg-white/20 font-semibold text-[11px] disabled:opacity-45"
+              :disabled="prUsedThisMonth"
+              @click="store.runPraise('wash')"
+            >
+              反串黑离谱洗白 ({{ store.getPraiseCost() }}两)
+            </button>
+          </div>
+          <div v-if="prUsedThisMonth" class="text-[10px] opacity-70">本月已运作过京城舆情，下月换风向后可再出手。</div>
+        </div>
+
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">六宫流言操控</div>
         <div class="grid grid-cols-2 gap-2">
           <input

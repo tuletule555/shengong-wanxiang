@@ -87,9 +87,163 @@ export function isSpecialEventEligible(state: GameState, ev: SpecialEventConfig)
     case 'ev_portrait_painter':
       return empActive;
 
+    // 12 种帝王性格专属条件奇遇
+    case 'ev_emp_suspicious_ledger':
+      return empActive && state.emp.persId === 'emp_suspicious';
+    case 'ev_emp_playboy_lantern':
+      return empActive && state.emp.persId === 'emp_playboy';
+    case 'ev_emp_obsessive_jade':
+      return empActive && state.emp.persId === 'emp_obsessive' && state.pc.favor >= 140;
+    case 'ev_emp_kind_relief':
+      return empActive && state.emp.persId === 'emp_kind';
+    case 'ev_emp_fierce_hunt':
+      return empActive && state.emp.persId === 'emp_fierce';
+    case 'ev_emp_weak_medicine':
+      return !state.emp.deceased && state.emp.persId === 'emp_weak';
+    case 'ev_emp_ascetic_sutra':
+      return empActive && state.emp.persId === 'emp_ascetic';
+    case 'ev_emp_miser_audit':
+      return empActive && state.emp.persId === 'emp_miser';
+    case 'ev_emp_literary_poem':
+      return empActive && state.emp.persId === 'emp_literary';
+    case 'ev_emp_capricious_feast':
+      return empActive && state.emp.persId === 'emp_capricious';
+    case 'ev_emp_filial_longevity':
+      return empActive && state.emp.persId === 'emp_filial' && dowagerAlive(state);
+    case 'ev_emp_disguised_chess':
+      return empActive && state.emp.persId === 'emp_disguised';
+
+    // 太后 / 嫔妃 / 前朝 / 攻略对象 / 宫人侍卫 / 舆论条件事件
+    case 'ev_dowager_iron_test':
+      return (
+        dowagerAlive(state) &&
+        ['dowager_iron', 'dowager_schemer', 'dowager_stepmother'].includes(state.dowager.persId)
+      );
+    case 'ev_queen_chess_invite':
+      return queenActive && (state.pc.rankIdx >= 1 || state.pc.prestige >= 260);
+    case 'ev_hua_silk_clash':
+      return (
+        isLiving(state, 'hua') &&
+        (state.pc.favor >= 180 || (state.npcs.find((n) => n.id === 'hua')?.hostility ?? 0) >= 350)
+      );
+    case 'ev_su_wanqing_secret':
+      return (
+        isLiving(state, 'rom_concubine') &&
+        (state.npcs.find((n) => n.id === 'rom_concubine')?.bond ?? 0) >= 350
+      );
+    case 'ev_shen_liu_poetry':
+      return isLiving(state, 'concubine_shen') && isLiving(state, 'concubine_liu');
+    case 'ev_official_court_letter':
+      return (
+        state.pc.rankIdx >= 2 ||
+        state.pc.family >= 280 ||
+        (state.courtOfficials || []).some((o) => o.bond >= 420)
+      );
+    case 'ev_wen_herb_night':
+      return (
+        isLiving(state, 'wen') &&
+        (state.pc.health < 780 || (state.npcs.find((n) => n.id === 'wen')?.bond ?? 0) >= 350)
+      );
+    case 'ev_lu_night_patrol':
+      return (
+        isLiving(state, 'lu') &&
+        (state.pc.suspicion >= 200 ||
+          (state.npcs.find((n) => n.id === 'lu')?.bond ?? 0) >= 320 ||
+          state.year >= 2)
+      );
+    case 'ev_prince_tea_whisper':
+      return (
+        isLiving(state, 'rom_prince') &&
+        (hasShop ||
+          state.pc.silver >= 260 ||
+          Boolean(state.npcs.find((n) => n.id === 'rom_prince')?.unlocked))
+      );
+    case 'ev_minister_hostage_echo':
+      return (
+        isLiving(state, 'rom_minister') &&
+        isLiving(state, 'rom_hostage') &&
+        (state.year >= 2 || state.pc.popularity >= 250)
+      );
+    case 'ev_master_actor_omen':
+      return (
+        isLiving(state, 'rom_master') &&
+        isLiving(state, 'rom_actor') &&
+        (state.year >= 2 || state.pc.cunning >= 360)
+      );
+    case 'ev_servant_qingdai_tip':
+      return isLiving(state, 'maid_qingdai');
+    case 'ev_eunuch_guard_favor':
+      return state.pc.silver >= 60 || state.pc.rankIdx >= 1;
+    case 'ev_rumor_storm_counter':
+      return state.pc.suspicion >= 180 || state.pc.prestige >= 320 || state.year >= 2;
+
     default:
       return true;
   }
+}
+
+const EMPEROR_PERSONALITY_EVENT_IDS = new Set([
+  'ev_emp_suspicious_ledger',
+  'ev_emp_playboy_lantern',
+  'ev_emp_obsessive_jade',
+  'ev_emp_kind_relief',
+  'ev_emp_fierce_hunt',
+  'ev_emp_weak_medicine',
+  'ev_emp_ascetic_sutra',
+  'ev_emp_miser_audit',
+  'ev_emp_literary_poem',
+  'ev_emp_capricious_feast',
+  'ev_emp_filial_longevity',
+  'ev_emp_disguised_chess'
+]);
+
+const CONTEXTUAL_BOOST_EVENT_IDS = new Set([
+  'ev_dowager_iron_test',
+  'ev_queen_chess_invite',
+  'ev_hua_silk_clash',
+  'ev_su_wanqing_secret',
+  'ev_shen_liu_poetry',
+  'ev_official_court_letter',
+  'ev_wen_herb_night',
+  'ev_lu_night_patrol',
+  'ev_prince_tea_whisper',
+  'ev_minister_hostage_echo',
+  'ev_master_actor_omen',
+  'ev_servant_qingdai_tip',
+  'ev_eunuch_guard_favor',
+  'ev_rumor_storm_counter',
+  'ev_charcoal',
+  'ev_snow_zither',
+  'ev_snow_hotpot',
+  'ev_emp_cold',
+  'ev_dragon_boat',
+  'ev_qixi_needle',
+  'ev_imperial_exam'
+]);
+
+/** 按帝王性格与当前局势加权抽取随机事件，优先避开近期已触发事件 */
+export function pickWeightedSpecialEvent(
+  _state: GameState,
+  eligible: SpecialEventConfig[],
+  recentIds: string[] = [],
+  rng: () => number = Math.random
+): SpecialEventConfig | null {
+  if (!eligible.length) return null;
+  const recentSet = new Set(recentIds);
+  const fresh = eligible.filter((ev) => !recentSet.has(ev.id));
+  const pool = fresh.length ? fresh : eligible;
+  const weights = pool.map((ev) => {
+    if (EMPEROR_PERSONALITY_EVENT_IDS.has(ev.id)) return 2.6;
+    if (CONTEXTUAL_BOOST_EVENT_IDS.has(ev.id)) return 1.8;
+    return 1.0;
+  });
+  const total = weights.reduce((acc, w) => acc + w, 0);
+  let cursor = rng() * total;
+  for (let i = 0; i < pool.length; i++) {
+    cursor -= weights[i];
+    if (cursor <= 0) return pool[i];
+  }
+  return pool[pool.length - 1];
 }
 
 /** 判断地点剧场在当前时节、角色状态与中宫格局下是否合理触发 */

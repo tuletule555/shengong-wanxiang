@@ -203,8 +203,8 @@ onUnmounted(() => {
     <!-- 立绘严格贴底定位 -->
     <div class="absolute inset-x-0 bottom-0 top-12 z-10 flex items-end justify-center pointer-events-none overflow-hidden">
       <img
-        :key="currentScene.sprite"
-        :src="getSpriteUrl(currentScene.sprite)"
+        :key="store.resolveSprite(currentScene.sprite)"
+        :src="getSpriteUrl(store.resolveSprite(currentScene.sprite))"
         alt=""
         class="object-contain object-bottom drop-shadow-[0_14px_30px_rgba(0,0,0,0.58)] anim-sprite-in"
         :class="store.isPcMode ? 'h-[94%] max-h-[760px]' : 'h-[88%] max-h-[680px]'"

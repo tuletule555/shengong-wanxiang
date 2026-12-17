@@ -1,5 +1,6 @@
 import type { GameState, TheaterState } from '@/types/game';
 import { EMPEROR_CHAPTER_MOMENTS } from '@/data/emperorChapters';
+import { EMPEROR_AUDIENCE_LABELS } from '@/data/emperorPersonalityEvents';
 import { EMPEROR_TEMPERS, IMPERIAL_TOPICS } from '@/data/emperorRelations';
 import { afterEffect } from './scores';
 import { setVitalHealth } from './vitals';
@@ -153,7 +154,12 @@ export function getAudienceReplyOptions(s: GameState): AudienceReplyOption[] {
     picked.push(id);
   }
 
-  return picked.map((id) => ({ id, ...AUDIENCE_REPLY_META[id] }));
+  const overrides = EMPEROR_AUDIENCE_LABELS[s.emp.persId];
+  return picked.map((id) => ({
+    id,
+    label: overrides?.[id]?.label || AUDIENCE_REPLY_META[id].label,
+    tag: overrides?.[id]?.tag || AUDIENCE_REPLY_META[id].tag
+  }));
 }
 export function resolveImperialReply(s: GameState, action: ImperialReply, rng=Math.random) {
   if (!['tea','counsel','family','poetry','care','remonstrate','review'].includes(action)) return;
@@ -255,8 +261,8 @@ export function emperorChapter(s: GameState) {
   return {stage:stage+1,title:t.chapter[stage]};
 }
 function scene(s: GameState,id:string,title:string,text:string,labels:string[]): TheaterState {
-  return {bgKey:'palace_hall',location:title,npcId:'emperor',event:'emperor_bond',eventId:id,
-    beats:[{speaker:s.emp.name,sprite:'emperor',text}],beatIdx:0,done:false,
+  return {bgKey:emperorTemper(s).bgKey || 'palace_hall',location:title,npcId:'emperor',event:'emperor_bond',eventId:id,
+    beats:[{speaker:s.emp.name,sprite:s.emp.lookId || 'emperor',text}],beatIdx:0,done:false,
     choices:labels.map(label=>({label,msg:''}))};
 }
 export function emperorBondHint(s: GameState) {

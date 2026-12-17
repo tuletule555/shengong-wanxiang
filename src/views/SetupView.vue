@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { ChevronLeft, Dices } from 'lucide-vue-next';
 import { getHeadUrl, getSpriteUrl } from '@/data/assets';
-import { DOWAGER_PERSONALITIES, EMP_PERSONALITIES, LOOKS, ORIGINS, PC_PERSONALITIES, TRAITS } from '@/data/creation';
+import { DOWAGER_PERSONALITIES, EMP_PERSONALITIES, EMPEROR_LOOKS, LOOKS, ORIGINS, PC_PERSONALITIES, TRAITS } from '@/data/creation';
 import { RANKS } from '@/data/items';
 import { rollDowagerDestiny } from '@/engine/names';
 import { useGameStore } from '@/stores/gameStore';
@@ -15,6 +15,7 @@ const pc = computed(() => store.isPcMode);
 const initialLooks = LOOKS.filter((look) => look.initial !== false);
 const looks = computed(() => initialLooks.filter((look) => look.gender === draft.value.gender));
 const currentLook = computed(() => looks.value.find((look) => look.id === draft.value.pcLookId) || looks.value[0]);
+const currentEmpLook = computed(() => EMPEROR_LOOKS.find((look) => look.id === draft.value.empLookId) || EMPEROR_LOOKS[0]);
 const genderOptions: { id: Gender; label: string }[] = [
   { id: 'female', label: '女子入宫' },
   { id: 'male', label: '男妃·不可生子' }
@@ -93,12 +94,16 @@ function goNext() {
     <div v-if="step !== 3" class="setup-stage">
       <div class="setup-portrait">
         <img
-          :src="getSpriteUrl(step === 1 ? currentLook.id : 'emperor')"
-          :alt="step === 1 ? currentLook.name : '皇帝立绘'"
+          :src="getSpriteUrl(step === 1 ? currentLook.id : currentEmpLook.id)"
+          :alt="step === 1 ? currentLook.name : currentEmpLook.name"
         />
         <div v-if="pc && step === 1" class="absolute bottom-3 left-3 ink-card rounded-2xl px-3.5 py-2 text-xs">
           <div class="font-serif-cn font-bold text-[#F5DC9F]">{{ currentLook.name }} · {{ currentLook.tag }}</div>
           <div class="text-[10.5px] opacity-80">入宫妙龄形象 · 局内「妆造」可解锁更多形象</div>
+        </div>
+        <div v-else-if="pc && step === 2" class="absolute bottom-3 left-3 ink-card rounded-2xl px-3.5 py-2 text-xs max-w-[260px]">
+          <div class="font-serif-cn font-bold text-[#F5DC9F]">{{ currentEmpLook.name }} · {{ currentEmpLook.tag }}</div>
+          <div class="text-[10.5px] opacity-80">{{ currentEmpLook.desc }}</div>
         </div>
       </div>
 
@@ -145,6 +150,26 @@ function goNext() {
           <input v-model="draft.era" type="text" aria-label="年号" placeholder="年号" class="setup-input" />
           <button class="setup-dice justify-center" @click="store.randomizeEmpAndEra()"><Dices class="w-3.5 h-3.5" />随机</button>
         </div>
+        <div class="space-y-1.5 min-h-0 flex flex-col">
+          <div class="flex items-center justify-between gap-1 text-[11px] text-[#F5DC9F] shrink-0">
+            <span>选择圣上御容（{{ EMPEROR_LOOKS.length }} 套）</span>
+            <span class="font-semibold">{{ currentEmpLook.name }} · {{ currentEmpLook.tag }}</span>
+          </div>
+          <div class="grid grid-cols-3 @sm:grid-cols-6 gap-1.5">
+            <button
+              v-for="look in EMPEROR_LOOKS"
+              :key="look.id"
+              class="p-1.5 rounded-xl min-w-0 flex flex-col items-center gap-0.5 border transition"
+              :class="currentEmpLook.id === look.id ? 'border-[#F5DC9F] bg-[#FBF4E4]/25 ring-1 ring-[#F5DC9F]' : 'border-white/15 bg-black/25 hover:bg-white/10'"
+              :aria-pressed="currentEmpLook.id === look.id"
+              @click="store.sfx('click'); draft.empLookId = look.id"
+            >
+              <img :src="getHeadUrl(look.id)" alt="" class="setup-look-head rounded-full object-cover bg-[#FBF4E4]/95" />
+              <span class="text-[10px] truncate w-full text-center">{{ look.name }}</span>
+            </button>
+          </div>
+          <p v-if="!pc" class="text-[10.5px] opacity-80">{{ currentEmpLook.desc }}</p>
+        </div>
         <div class="space-y-1.5">
           <div class="text-[11px] text-[#F5DC9F]">皇帝性向设定</div>
           <div class="grid grid-cols-3 gap-1.5">
@@ -177,7 +202,7 @@ function goNext() {
           </div>
           <span class="font-serif-cn text-lg sheet-gold">×</span>
           <div class="setup-person">
-            <img :src="getHeadUrl('emperor')" alt="" />
+            <img :src="getHeadUrl(currentEmpLook.id)" alt="" />
             <div class="min-w-0">
               <div class="font-serif-cn font-bold text-base truncate">{{ draft.empName || '萧景琰' }}</div>
               <div class="text-[11px] sheet-muted">{{ draft.era }}帝 · {{ draft.empAge }}岁</div>

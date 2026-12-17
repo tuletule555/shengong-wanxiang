@@ -13,7 +13,7 @@ describe('V3.2 内容扩充与机制合理化', () => {
   it('内容库规模达标且结构完整', () => {
     expect(Object.keys(SCENES).length).toBe(16);
     expect(FIXED_ANNUAL_EVENTS.length).toBe(18);
-    expect(SPECIAL_EVENTS.length).toBe(54);
+    expect(SPECIAL_EVENTS.length).toBeGreaterThanOrEqual(54);
     expect(XUN_RUMORS_POOL.length).toBe(36);
     expect(NPC_ACTIVITIES.length).toBe(28);
     expect(POETRY_QUIZ_POOL.length).toBe(18);

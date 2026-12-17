@@ -57,6 +57,13 @@ export interface LookItem {
   initial: boolean;
 }
 
+export interface EmperorLookItem {
+  id: string;
+  name: string;
+  tag: string;
+  desc: string;
+}
+
 export interface OriginConfig {
   id: string;
   name: string;
@@ -399,6 +406,7 @@ export interface SetupDraft {
   traitIds: string[];
   empName: string;
   era: string;
+  empLookId?: string;
   empOrientation: Orientation;
   empAge: number;
   empPersId: string;
@@ -442,6 +450,7 @@ export interface PcState {
 export interface EmperorState {
   bond?: import('@/engine/emperorBond').EmperorBond;
   deceased?: boolean;
+  lookId?: string;
   health: number;
   reserve: number;
   taste: number;
@@ -617,7 +626,7 @@ export interface TheaterState {
   intimacy?: {id:string;imperial:boolean;step:number;turn:number};
   lifeStep?: number;
   gathering?: { kind: 'consorts' | 'attendants' | 'daily'; index: number; cast: string[]; location: string; step: number };
-  event?: 'emperor_bond' | 'palace_petition' | 'palace_banquet' | 'intimacy' | 'official_bond' | 'succession' | 'home_visit' | 'gathering' | 'life' | 'regency' | 'private' | 'legacy' | 'birthday' | 'annual_review' | 'court_mini' | 'branch' | 'ending';
+  event?: 'emperor_bond' | 'palace_petition' | 'palace_banquet' | 'intimacy' | 'official_bond' | 'succession' | 'home_visit' | 'gathering' | 'life' | 'regency' | 'private' | 'legacy' | 'birthday' | 'annual_review' | 'court_mini' | 'branch' | 'ending' | 'tour_depart' | 'tour_drama' | 'tour_return' | 'impeach_rival' | 'clan_crisis';
   ending?: { endId: string; epilogue: string };
   royalVow?: { id: string; stage: number };
   branch?: { id: string; node: string; audience?: boolean };
@@ -673,6 +682,9 @@ export interface GameState {
   lifeCycle?: import('@/engine/mortality').LifeCycle;
   homeVisit?: import('@/engine/imperialHome').HomeVisit;
   poetryContest?: import('@/engine/poetryContest').PoetryContest;
+  capitalTrend?: import('@/engine/palaceIntriguePlus').CapitalTrendState;
+  imperialTour?: import('@/engine/palaceIntriguePlus').ImperialTourState;
+  clanBacklash?: import('@/engine/palaceIntriguePlus').ClanBacklashState;
   schemaVersion: number;
   life: PalaceLife;
   court: CourtWorld;

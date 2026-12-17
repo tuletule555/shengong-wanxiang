@@ -6,6 +6,7 @@ import ArchiveSheets from './sheets/ArchiveSheets.vue';
 import ChamberSheets from './sheets/ChamberSheets.vue';
 import EndgameSheets from './sheets/EndgameSheets.vue';
 import MapEventSheets from './sheets/MapEventSheets.vue';
+import MiniGameSheets from './sheets/MiniGameSheets.vue';
 import PalaceAffairs from './PalaceAffairs.vue';
 import GameplayTutorial from './GameplayTutorial.vue';
 
@@ -63,12 +64,14 @@ const endgameSet = new Set([
   'import_json'
 ]);
 
+const miniGameSet = new Set(['mini_archery', 'mini_stealth', 'mini_alchemy']);
+
 function onBackdropClick(e: MouseEvent) {
   if (e.target === e.currentTarget) {
     // 重大必选事件与宫变决战不允许点遮罩跳过
     if (
       sheet.value &&
-      ['fixed_event', 'special_event', 'tyrant_event', 'coup_battle', 'court_event'].includes(sheet.value.name)
+      ['fixed_event', 'special_event', 'tyrant_event', 'coup_battle', 'court_event', 'mini_stealth'].includes(sheet.value.name)
     ) {
       return;
     }
@@ -99,6 +102,7 @@ function onBackdropClick(e: MouseEvent) {
       <MapEventSheets v-else-if="mapEventSet.has(sheet.name)" />
       <CourtSheets v-else-if="courtSet.has(sheet.name)" />
       <EndgameSheets v-else-if="endgameSet.has(sheet.name)" />
+      <MiniGameSheets v-else-if="miniGameSet.has(sheet.name)" />
       <p v-if="store.state.ap === 0 && !store.state.crisis.active && !store.state.terminal" class="shrink-0 px-4 py-2 border-t border-[var(--sheet-border)] text-center text-[11px] sheet-muted">
         {{ store.state.xun < 2 ? '本旬行动已尽，完成当前事务后自动换旬。' : '本月行动已尽，收起窗口后可点击右上角「下月」。' }}
       </p>
