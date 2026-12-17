@@ -313,12 +313,20 @@ export const useGameStore = defineStore('game', () => {
     void requestCourtPlan(state, year, genesis, genesis ? 55000 : 25000).then((output) => {
       if (!output || pendingGeneration !== task || state.court.id !== task.id || state.terminal) return;
       const alreadyEntered = !genesis && state.year === year && state.month === 1;
+      const genesisStillEligible = genesis && (
+        prologueOpen.value ||
+        (!state.court.identitiesFinalized && state.year === 1 && state.month === 3 && state.xun === 0)
+      );
       const base = genesis || alreadyEntered ? state.court.current : state.court.next;
-      if (!base || base.year !== year || (genesis && !prologueOpen.value) || (!genesis && state.year >= year && !alreadyEntered)) return;
+      if (!base || base.year !== year || (genesis && !genesisStillEligible) || (!genesis && state.year >= year && !alreadyEntered)) return;
       const packet = acceptCourtPlan(state, base, output, genesis);
       if (!packet) return;
-      if (genesis) { state.court.current = packet; genesisStatus.value=Object.keys(state.court.identities??{}).length?'ready':'default'; }
-      else if (alreadyEntered) {
+      if (genesis) {
+        state.court.current = packet;
+        const ready = Object.keys(state.court.identities ?? {}).length > 0;
+        genesisStatus.value = ready ? 'ready' : 'default';
+        if (ready && !prologueOpen.value) showToast('AI 创世人物与六宫格局已拟定生效！');
+      } else if (alreadyEntered) {
         const underway = new Set(state.court.pending.map((intent) => intent.plotId));
         packet.plots = packet.plots.map((plot, index) =>
           plot.status !== 'active' || plot.stage > 0 || underway.has(plot.id) ? base.plots[index] : plot);
@@ -340,7 +348,6 @@ export const useGameStore = defineStore('game', () => {
 
   watch(prologueOpen, (open) => {
     if (!open && state.tab === 'chamber') {
-      if(genesisStatus.value==='pending')genesisStatus.value='default';
       runCourtTurn(state);
       ensureLife();
     }

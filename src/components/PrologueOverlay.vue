@@ -196,7 +196,7 @@ onUnmounted(() => {
         {{ currentScene.tag }}
       </span>
       <button class="px-3 py-1.5 rounded-full ink-card text-xs" @click="skipPrologue">
-        {{ store.genesisStatus === 'pending' ? '沿用默认 · 入宫 →' : '跳过序章 →' }}
+        {{ store.genesisStatus === 'pending' ? '后台拟定 · 先入宫 →' : '跳过序章 →' }}
       </button>
     </div>
 
@@ -216,7 +216,7 @@ onUnmounted(() => {
       :class="store.isPcMode ? 'max-w-3xl mx-auto w-full pb-6 px-4' : 'p-3 pb-5'"
     >
       <p v-if="store.state.court.aiEnabled" class="ink-card rounded-xl px-3 py-2 text-[11px] text-[#F5DC9F]" role="status">
-        {{ store.genesisStatus === 'pending' ? '人物与格局正在拟定，可先读序章。此时直接入宫会沿用默认人物。' : store.genesisStatus === 'ready' ? '本局人物已拟定，往后的姓名与性情随存档保留。' : '本局沿用默认人物，年度推演仍按开局选择运行。' }}
+        {{ store.genesisStatus === 'pending' ? 'AI 正在后台拟定人物与格局，可先读序章或直接入宫（首旬内拟定完成将自动生效）。' : store.genesisStatus === 'ready' ? '本局人物已由 AI 拟定，往后的姓名与性情随存档保留。' : '本局沿用随机/默认人物，年度推演仍按开局选择运行。' }}
       </p>
       <div class="ink-card-strong rounded-2xl p-4 space-y-2 cursor-pointer" @click="finishTypingOrNext">
         <div class="flex items-center justify-between">

@@ -8,10 +8,23 @@ import { isLiving } from './vitals';
 const RANK = { noble: 2, palaceHead: 3, consort: 4, imperialConsort: 6, empress: 7 };
 
 export function vacateThrone(state: GameState) {
-  if (state.queenState.holderNpcId === 'pc' && state.pc.rankIdx === RANK.empress) {
+  const holderId = state.queenState.holderNpcId;
+  if (holderId === 'pc' && state.pc.rankIdx === RANK.empress) {
     state.pc.rankIdx = RANK.imperialConsort;
     state.pc.monthsInRank = 0;
     state.pc.merit = false;
+  } else if (holderId && holderId !== 'pc') {
+    const npc = state.npcs.find((n) => n.id === holderId);
+    const actor = state.court.actors?.[holderId];
+    if (actor && actor.profile.rankIdx >= RANK.empress) {
+      actor.profile.rankIdx = RANK.imperialConsort;
+    }
+    if (npc) {
+      if (npc.deceased || actor?.status === 'dead') npc.title = '故后（已故）';
+      else if (actor?.status === 'exiled') npc.title = '废后（幽禁冷宫）';
+      else if (actor?.status === 'retired') npc.title = npc.title.includes('太后') ? npc.title : '先朝太妃';
+      else npc.title = '废后（贬位）';
+    }
   }
   state.queenState = { status: 'vacant', holderNpcId: '', holderName: '中宫空悬', vacantMonths: 0 };
 }

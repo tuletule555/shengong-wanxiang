@@ -69,7 +69,10 @@ export function progressLife(s:GameState){
    const staff=[...s.palaceServants,...s.servants].find(n=>n.id===p.id);if(staff)staff.deceased=true;
    const official=s.courtOfficials.find(n=>n.id===p.id);if(official)official.deceased=true;
    const heir=[...s.children,...s.otherHeirs].find(n=>n.id===p.id);if(heir)heir.deceased=true;
-   if(s.queenState.holderNpcId===p.id)s.queenState={status:'vacant',holderNpcId:'',holderName:'中宫空悬',vacantMonths:0};
+   if(s.queenState.holderNpcId===p.id){
+    if(npc)npc.title='故后（已故）';
+    s.queenState={status:'vacant',holderNpcId:'',holderName:'中宫空悬',vacantMonths:0};
+   }
    lifeLog(s,p.id==='emperor'?'大行皇帝':'讣闻',personName(s,p.id)+'病势终未挽回，宫中已记入丧簿。故人留下的约定仍在，往后却不能再赴旧约。');
   }
  }

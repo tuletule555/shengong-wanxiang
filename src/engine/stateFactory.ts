@@ -314,10 +314,34 @@ export function ensureImperialPolitics(state: GameState): void {
       vacantMonths: 0
     };
   }
+  if (state.queenState.status === 'active' && state.queenState.holderNpcId && state.queenState.holderNpcId !== 'pc') {
+    const holderId = state.queenState.holderNpcId;
+    const qNpc = (state.npcs || []).find((n) => n.id === holderId);
+    const qActor = state.court?.actors?.[holderId];
+    if (!qNpc || qNpc.deceased || (qActor && qActor.status !== 'active')) {
+      if (qNpc && /中宫|皇后/.test(qNpc.title)) {
+        qNpc.title = qNpc.deceased || qActor?.status === 'dead'
+          ? '故后（已故）'
+          : qActor?.status === 'exiled'
+            ? '废后（幽禁冷宫）'
+            : '先朝太妃';
+      }
+      state.queenState = { status: 'vacant', holderNpcId: '', holderName: '中宫空悬', vacantMonths: 0 };
+    } else if (!state.queenState.holderName || state.queenState.holderName === '中宫空悬') {
+      state.queenState.holderName = `${qNpc.name}（中宫皇后）`;
+    }
+  }
   if (state.queenState.status === 'vacant' || (state.queenState.holderNpcId === 'pc' && state.pc.rankIdx < 7)) {
     state.queenState.holderNpcId = '';
     state.queenState.holderName = '中宫空悬';
     state.queenState.status = 'vacant';
+    for (const n of state.npcs || []) {
+      if (!/中宫|皇后/.test(n.title)) continue;
+      const actor = state.court?.actors?.[n.id];
+      if (n.deceased || actor?.status === 'dead') n.title = '故后（已故）';
+      else if (actor?.status === 'exiled') n.title = '废后（幽禁冷宫）';
+      else if (actor?.status === 'retired') n.title = '先朝太妃';
+    }
   }
   if (state.emp) {
     if (typeof state.emp.tyranny !== 'number') {

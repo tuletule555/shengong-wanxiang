@@ -588,6 +588,8 @@ export function settleEmpressSelection(
   };
   const queen = state.court.actors[winner.id];
   if (queen) queen.profile.rankIdx = 7;
+  const winnerNpc = state.npcs.find((n) => n.id === winner.id);
+  if (winnerNpc) winnerNpc.title = '凤仪宫中宫';
   addChronicle(state, `立后廷议落定，由「${wName}」力压群芳荣登新任中宫皇后，六宫格局重塑。`, '立后廷议');
   return {
     winnerId: winner.id,

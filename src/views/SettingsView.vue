@@ -10,6 +10,7 @@ import { endingCount } from '@/engine/collections';
 import { computeRunAchievements } from '@/engine/progression';
 import { AudioEngine } from '@/services/audio';
 import { gameDisplay, installGame, toggleFullscreen } from '@/services/displayMode';
+import PalaceSelect from '@/components/PalaceSelect.vue';
 import { useGameStore } from '@/stores/gameStore';
 import type { ApiProfile, BgmTrackId, FontSizeMode, LayoutMode, SavesMap, ThemeMode } from '@/types/game';
 
@@ -49,6 +50,7 @@ const bgmTrackOptions: { id: BgmTrackId; label: string }[] = [
   { id: 'moonlight', label: '梅林月色' },
   { id: 'palace', label: '紫禁晨钟' }
 ];
+const protocolOptions = PROTOCOLS.map((pr) => ({ value: pr.id, label: pr.label }));
 
 const groups = computed(() => [
   {
@@ -812,9 +814,12 @@ const slotDefs: { key: keyof SavesMap; title: string; auto?: boolean }[] = [
                 </div>
                 <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
                   <input v-model="editingProfile.name" placeholder="配置名称" class="px-3 py-2 rounded-xl bg-[var(--set-input-bg)] border border-[var(--set-border)]" />
-                  <select v-model="editingProfile.protocol" class="px-3 py-2 rounded-xl bg-[var(--set-input-bg)] border border-[var(--set-border)]">
-                    <option v-for="pr in PROTOCOLS" :key="pr.id" :value="pr.id">{{ pr.label }}</option>
-                  </select>
+                  <PalaceSelect
+                    variant="settings"
+                    :model-value="editingProfile.protocol"
+                    :options="protocolOptions"
+                    @update:model-value="editingProfile.protocol = $event as ApiProfile['protocol']"
+                  />
                   <input
                     v-model="editingProfile.baseUrl"
                     placeholder="Base URL（如 https://api.example.com/v1）"

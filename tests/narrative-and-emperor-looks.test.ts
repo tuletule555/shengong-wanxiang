@@ -21,7 +21,10 @@ import { supportingDialogue } from '@/data/relationshipDialogue';
 import { pickContextualXunRumor } from '@/data/rumorBank';
 import { getAudienceReplyOptions } from '@/engine/emperorBond';
 import { isSpecialEventEligible, pickWeightedSpecialEvent } from '@/engine/eventRules';
+import { initCourt, rngFor } from '@/engine/courtPlan';
 import { rollDestinyDraft } from '@/engine/names';
+import { vacateThrone } from '@/engine/palaceAccess';
+import { initializePalaceFamily } from '@/engine/palaceBirths';
 import { createInitialGameState, ensureImperialPolitics } from '@/engine/stateFactory';
 
 describe('皇帝多形象与全宫性格化文案/条件事件系统', () => {
@@ -115,5 +118,42 @@ describe('皇帝多形象与全宫性格化文案/条件事件系统', () => {
     const picked = pickWeightedSpecialEvent(state, eligible, ['ev_emp_suspicious_ledger'], () => 0.25);
     expect(picked).toBeTruthy();
     expect(picked!.id).not.toBe('ev_emp_suspicious_ledger');
+  });
+
+  it('废后或皇后离场时中宫状态与皇后头衔保持一致，不再出现中宫空悬却仍挂凤仪宫中宫', () => {
+    const state = createInitialGameState();
+    initCourt(state, false, 'queen-sync-test', true);
+    state.court.actors.queen.status = 'exiled';
+    vacateThrone(state);
+
+    const qNpc = state.npcs.find((n) => n.id === 'queen')!;
+    expect(state.queenState.status).toBe('vacant');
+    expect(qNpc.title).toContain('废后');
+    expect(qNpc.title).not.toContain('中宫');
+
+    // 模拟旧存档残缺状态：queenState 仍 active，但 queen 已流放或病故
+    state.queenState = { status: 'active', holderNpcId: 'queen', holderName: '谢皇后（中宫皇后）', vacantMonths: 0 };
+    qNpc.title = '凤仪宫中宫';
+    ensureImperialPolitics(state);
+    expect(state.queenState.status).toBe('vacant');
+    expect(qNpc.title).toContain('废后');
+  });
+
+  it('开局会稳定生成 2~4 位姓名、立绘、宫殿、履历与秘密各异的随机妃嫔，且不同开局不重复', () => {
+    const s1 = createInitialGameState();
+    initializePalaceFamily(s1, rngFor('seed-alpha'));
+    const c1 = s1.npcs.filter((n) => n.id.startsWith('court_consort_'));
+
+    expect(c1.length).toBeGreaterThanOrEqual(2);
+    expect(c1.length).toBeLessThanOrEqual(4);
+    expect(c1.filter((n) => n.unlocked).length).toBeGreaterThanOrEqual(2);
+    expect(new Set(c1.map((n) => n.name)).size).toBe(c1.length);
+    expect(new Set(c1.map((n) => n.sprite)).size).toBe(c1.length);
+    expect(new Set(c1.map((n) => n.secret)).size).toBe(c1.length);
+
+    const s2 = createInitialGameState();
+    initializePalaceFamily(s2, rngFor('seed-beta'));
+    const c2 = s2.npcs.filter((n) => n.id.startsWith('court_consort_'));
+    expect(c1.map((n) => n.name).join(',')).not.toBe(c2.map((n) => n.name).join(','));
   });
 });

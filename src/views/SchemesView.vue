@@ -8,6 +8,7 @@ import { FIXED_ANNUAL_EVENTS } from '@/data/events';
 import { canSocializeWithNpc, isActiveConsort } from '@/engine/actionLimits';
 import { isLiving } from '@/engine/vitals';
 import { coupBlock } from '@/engine/palaceAccess';
+import PalaceSelect from '@/components/PalaceSelect.vue';
 import { useGameStore } from '@/stores/gameStore';
 import type { SchemesSubTab } from '@/types/game';
 
@@ -47,6 +48,19 @@ const marketRumorAsset = ref(MARKET_ASSETS[0]?.id || 'silk');
 const livingServants = computed(() =>
   store.state.servants.filter((s) => isLiving(store.state, s.id))
 );
+const marketAssetOptions = computed(() =>
+  MARKET_ASSETS.map((a) => ({
+    value: a.id,
+    label: `${a.name}（现价 ${store.state.court.market.prices[a.id]}两）`
+  }))
+);
+const managerOptions = computed(() => [
+  { value: '', label: '掌柜：无（自行打理）' },
+  ...livingServants.value.map((sv) => ({
+    value: sv.id,
+    label: `掌柜：${sv.name}（机敏${sv.clever} · 忠${sv.loyalty}）`
+  }))
+]);
 
 const schemeRates = computed(() => {
   const mm = store.getMaskMods();
@@ -332,9 +346,7 @@ const blockedCoup = computed(() => coupBlock(store.state));
         <div class="ink-card-strong rounded-3xl p-4 space-y-2.5">
           <h2 class="font-serif-cn font-bold text-sm text-[#F5DC9F]">商市风声 · 操纵京城行市</h2>
           <p class="text-[11px] opacity-80">耗银 60 两 + 1 AP，向指定行市标的注入未来 2 旬的 ±15%~25% 涨跌风声，可配合行市拉高出货或做空获利。</p>
-          <select v-model="marketRumorAsset" class="scheme-select text-xs">
-            <option v-for="a in MARKET_ASSETS" :key="a.id" :value="a.id">{{ a.name }}（现价 {{ store.state.court.market.prices[a.id] }}两）</option>
-          </select>
+          <PalaceSelect v-model="marketRumorAsset" :options="marketAssetOptions" />
           <div class="grid grid-cols-2 gap-2">
             <button class="py-2 rounded-full bg-emerald-700/80 text-[#FBF4E4] font-bold" @click="store.handleInjectMarketRumor(marketRumorAsset, 'bull')">散布利好拉盘 (60两)</button>
             <button class="py-2 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="store.handleInjectMarketRumor(marketRumorAsset, 'bear')">散布利空砸盘 (60两)</button>
@@ -576,16 +588,12 @@ const blockedCoup = computed(() => coupBlock(store.state));
                 >
                   升阶至 Lv.{{ (sh.level || 1) + 1 }}（{{ store.shopUpgradeCost(sh) }}两）
                 </button>
-                <select
-                  class="scheme-select text-[10.5px]"
-                  :value="sh.managerId || ''"
-                  @change="store.handleAssignShopManager(sh.id, ($event.target as HTMLSelectElement).value)"
-                >
-                  <option value="">掌柜：无（自行打理）</option>
-                  <option v-for="sv in livingServants" :key="sv.id" :value="sv.id">
-                    掌柜：{{ sv.name }}（机敏{{ sv.clever }} · 忠{{ sv.loyalty }}）
-                  </option>
-                </select>
+                <PalaceSelect
+                  size="sm"
+                  :model-value="sh.managerId || ''"
+                  :options="managerOptions"
+                  @update:model-value="store.handleAssignShopManager(sh.id, $event)"
+                />
               </template>
             </div>
           </div>
@@ -738,15 +746,4 @@ const blockedCoup = computed(() => coupBlock(store.state));
   </div>
 </template>
 
-<style scoped>
-.scheme-select {
-  width: 100%;
-  min-width: 0;
-  padding: 8px 10px;
-  border-radius: 12px;
-  border: 1px solid rgb(255 255 255 / 20%);
-  background: rgb(0 0 0 / 55%);
-  color: var(--ivory-text);
-  color-scheme: dark;
-}
-</style>
+
