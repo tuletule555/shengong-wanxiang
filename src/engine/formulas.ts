@@ -1,3 +1,4 @@
+export { hasSafeOuterPass } from './outerAccess';
 import { afterEffect } from './scores';
 import { MASK_EFFECTS, RANKS } from '@/data/items';
 import { MAP_LOCATIONS } from '@/data/map';
@@ -290,24 +291,6 @@ export function calcCoupOdds(state: GameState): {
 
 export function getCurXunKey(state: GameState): string {
   return `${state.year}_${state.month}_${state.xun}`;
-}
-
-export function hasSafeOuterPass(state: GameState): { ok: boolean; reason: string } {
-  const hasPass = (state.items.find((x) => x.id === 'intel_disguise_pass')?.qty || 0) > 0;
-  const hasMakeup = (state.items.find((x) => x.id === 'intel_makeup_kit')?.qty || 0) > 0;
-  const hasMap = (state.items.find((x) => x.id === 'rare_map_escape')?.qty || 0) > 0;
-  const lu = state.npcs.find((n) => n.id === 'lu');
-  const offHuo = (state.courtOfficials || []).find((o) => o.id === 'off_huo');
-  if (hasPass) return { ok: true, reason: '持「出宫腰牌与男装凭证」安然出宫' };
-  if (hasMakeup) return { ok: true, reason: '借「梨园易容匣」巧装混出宫门' };
-  if (lu && lu.bond >= 600) return { ok: true, reason: '禁军统领陆沉舟暗中放行' };
-  if (offHuo && (offHuo.bond >= 650 || offHuo.dirtFound)) return { ok: true, reason: '九门提督霍无忌密令九门免盘查放行' };
-  if (hasMap) return { ok: true, reason: '循「皇城密道图」悄然出城' };
-  if (state.pc.rankIdx >= 6) return { ok: true, reason: '高位妃嫔仪仗合规出宫省亲' };
-  if (state.outerPass?.grantedXunKey === getCurXunKey(state)) {
-    return { ok: true, reason: state.outerPass.method || '本旬临时放行出宫' };
-  }
-  return { ok: false, reason: '宫禁森严，尚无出宫资格' };
 }
 
 /** 新开局精准结算六大出身与十二天赋词条的真实初始加成 */

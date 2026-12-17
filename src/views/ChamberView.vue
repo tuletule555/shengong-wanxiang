@@ -31,7 +31,7 @@ const dailyActions: { id: string; name: string; sub: string; fx: FxRecord }[] = 
 
 const consortLabel = computed(() => {
   if (store.state.pregnancy.active && store.state.pregnancy.discovered) return '护胎';
-  if (store.state.consort.summoned) return store.state.consort.source === '御前留宿' ? '留宿' : '翻牌';
+  if (store.state.consort.summoned) return store.state.consort.source.endsWith('留宿') ? '留宿' : '翻牌';
   if (store.state.consort.tabletId && store.state.consort.tabletId !== 'pc' && !store.state.consort.tabletReply) return '截宠';
   return '承恩';
 });
@@ -98,6 +98,10 @@ function quickGotoRoom(roomKey: string) {
         </button>
       </div>
 
+      <button v-if="store.state.homeVisit?.turn === store.currentTurn() && ['pending','offered'].includes(store.state.homeVisit.status)"
+        class="absolute left-3 right-3 top-20 z-20 rounded-2xl cream-card p-3 text-xs font-bold" @click="store.welcomeHomeVisit()">
+        青黛传话 · 圣上正候在偏殿，前去迎驾
+      </button>
       <div class="chamber-portrait">
         <img :src="getSpriteUrl(store.state.pc.lookId)" alt="主角全身立绘" />
       </div>

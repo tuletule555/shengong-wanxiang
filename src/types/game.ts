@@ -582,7 +582,7 @@ export interface TheaterState {
   cast?: { name: string; sprite: string }[];
   lifeStep?: number;
   gathering?: { kind: 'consorts' | 'attendants' | 'daily'; index: number; cast: string[]; location: string; step: number };
-  event?: 'gathering' | 'life' | 'regency' | 'private' | 'legacy' | 'birthday' | 'annual_review' | 'court_mini' | 'branch' | 'ending';
+  event?: 'home_visit' | 'gathering' | 'life' | 'regency' | 'private' | 'legacy' | 'birthday' | 'annual_review' | 'court_mini' | 'branch' | 'ending';
   ending?: { endId: string; epilogue: string };
   royalVow?: { id: string; stage: number };
   branch?: { id: string; node: string; audience?: boolean };
@@ -635,6 +635,7 @@ export interface FixedAnnualEventConfig {
 }
 
 export interface GameState {
+  homeVisit?: import('@/engine/imperialHome').HomeVisit;
   poetryContest?: import('@/engine/poetryContest').PoetryContest;
   schemaVersion: number;
   court: CourtWorld;
@@ -688,7 +689,7 @@ export interface GameState {
   lettersLog: LetterEntry[];
   scheme: SchemeDraft;
   coup: { empWeakened: boolean; attempts: number };
-  outerPass: { grantedXunKey: string; method: string };
+  outerPass: { grantedXunKey: string; method: string; route?: import('@/engine/outerAccess').ExitMethod; attemptedXunKey?: string; outside?: boolean };
   triggeredFixedEvents: string[];
   recentEncounterKeys: string[];
   recentSpecialIds?: string[];

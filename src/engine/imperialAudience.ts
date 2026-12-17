@@ -206,9 +206,24 @@ export function offerAudienceStay(state: GameState, reply: AudienceReply, rng: (
   return true;
 }
 
+export function offerHomeStay(state: GameState, rng = Math.random) {
+  const visit=state.homeVisit;
+  if(!visit||visit.turn!==currentTurn(state)||visit.status!=='settled'||visit.stayChecked)return false;
+  visit.stayChecked=true;
+  if(visit.kind==='care'||visit.kind==='inspection'||state.pc.health<400||
+    state.consort.tabletId||!canAttend(state,currentTurn(state)))return false;
+  const rate=imperialInterest(state,currentTurn(state))*
+    clamp(0.12+state.pc.favor*0.0003-state.pc.suspicion*0.0004,0,0.44);
+  if(rng()*100>=rate)return false;
+  state.consort.summoned=true;state.consort.source='御驾留宿';state.consort.tabletId='pc';
+  recordTablet(state,'御驾临幸翠微宫，留宿之旨已下');
+  quietAfterSummoning(state,currentTurn(state),rng);
+  return true;
+}
+
 export function resolveConsortStay(state: GameState, rng: () => number = Math.random) {
   if (consortBlock(state)) return null;
-  const source = state.consort.source === '御前留宿' ? '御前留宿' : '奉召侍寝';
+  const source = ['御前留宿','御驾留宿'].includes(state.consort.source) ? state.consort.source : '奉召侍寝';
   const month = state.year * 12 + state.month;
   const repeatedThisMonth = month === state.consort.lastEmpMonth;
   state.consort.attendedTurn = currentTurn(state);

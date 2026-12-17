@@ -47,11 +47,7 @@ function backToPrimary() {
 
 function switchZone(zone: 'inner' | 'outer') {
   store.sfx('click');
-  store.state.mapZone = zone;
-  store.state.mapLevel = 1;
-  store.state.selectedSubIdx = null;
-  const first = MAP_LOCATIONS.find((l) => l.zone === zone);
-  if (first) store.state.selectedLocId = first.id;
+  store.selectMapZone(zone);
 }
 
 function selectPrimaryLoc(loc: MapLocation) {

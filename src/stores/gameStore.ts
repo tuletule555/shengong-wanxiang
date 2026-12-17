@@ -18,6 +18,8 @@ import { hiddenEndingAt } from '@/engine/endings';
 import { FIXED_ANNUAL_EVENTS, SCENES, SPECIAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
 import { CHARACTER_LINES, LOCATION_DIALOGUE } from '@/data/characterDialogue';
 import { RELATIONSHIP_DIALOGUE, supportingDialogue } from '@/data/relationshipDialogue';
+import { offerHomeVisit, decideHomeVisit } from '@/engine/imperialHome';
+import { requestExit, exitRoutes, type ExitMethod } from '@/engine/outerAccess';
 import { startGathering, decideGathering, courtAmbient } from '@/engine/courtGatherings';
 import { lifeLines, drawLifeLine, startLifeEpisode, nextLifeEpisode, decideLifeEpisode } from '@/engine/courtLife';
 import { startContest, answerContest, contestHint } from '@/engine/poetryContest';
@@ -376,6 +378,7 @@ export const useGameStore = defineStore('game', () => {
     }
     state.tab = tab;
     syncBgForTab(tab);
+    if(tab==='chamber'){state.outerPass.outside=false;welcomeHomeVisit();}
   }
 
   function startSetup() {
@@ -446,11 +449,12 @@ export const useGameStore = defineStore('game', () => {
       showToast(block);
       return;
     }
-    if (name === 'casino' || name === 'brothel') {
+    if (['casino', 'brothel', 'outer_quarter', 'court_market'].includes(name)) {
       if (!hasSafeOuterPass(state).ok) {
-        openSheet('palace_exit', { targetLocId: 'loc_blackmarket' });
+        openSheet('palace_exit', { targetLocId: props.locId || 'loc_blackmarket', resumeSheet: name, resumeProps: props });
         return;
       }
+      state.outerPass.outside=true;
     }
     activeSheet.value = { name, props, modern };
   }
@@ -614,7 +618,7 @@ export const useGameStore = defineStore('game', () => {
   function attendEmperor() {
     const block = consortBlock(state);
     if (block) return showToast(block);
-    const fromAudience = state.consort.source === '御前留宿';
+    const fromAudience = ['御前留宿','御驾留宿'].includes(state.consort.source);
     if (fromAudience ? !ensureLife() : !consumeAp(1)) return;
     const outcome = resolveConsortStay(state);
     if (!outcome) return;
@@ -660,6 +664,7 @@ export const useGameStore = defineStore('game', () => {
     rememberRun();
     if (!state.court.current) initCourt(state);
     state.tab = 'chamber';
+    state.outerPass.outside=false;
     syncBgForTab('chamber');
     ensureLife();
     sfx('advance');
@@ -1217,6 +1222,13 @@ export const useGameStore = defineStore('game', () => {
     showToast(tradeCourtMarket(state, asset, order));
   }
 
+  function welcomeHomeVisit() {
+    if(activeSheet.value||activeEdict.value||prologueOpen.value||state.theaterOpen)return false;
+    const vn=offerHomeVisit(state);
+    if(!vn)return false;
+    state.vn=vn;state.theaterOpen=true;return true;
+  }
+
   function advanceXun() {
     if (!ensureLife() || prologueOpen.value || activeEdict.value || activeSheet.value || state.theaterOpen) return;
     if (!state.court.current) initCourt(state);
@@ -1225,7 +1237,9 @@ export const useGameStore = defineStore('game', () => {
       closeCourtYear();
       return;
     }
+    const beforeTab = state.tab;
     const res = runAdvanceXun(state);
+    if (beforeTab !== state.tab) syncBgForTab(state.tab);
     if (res.fatalEndingId) {
       openEndingSettlement(res.fatalEndingId, res.fatalEndingNote || '', true);
       return;
@@ -1254,7 +1268,7 @@ export const useGameStore = defineStore('game', () => {
       triggerFixedEvent(res.fixedEvent);
     } else if (res.triggerTyrantEvent) {
       triggerTyrantEvent();
-    } else if (!wasCrisis && !offerCourtEvent() && res.shouldTrySpecialEvent) {
+    } else if (!wasCrisis && !welcomeHomeVisit() && !offerCourtEvent() && res.shouldTrySpecialEvent) {
       triggerRandomSpecialEvent(false);
     }
   }
@@ -1290,6 +1304,11 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function visitLegacy(key: string) {
+    const step=legacySteps(state).find(entry=>entry.key===key);
+    if(step?.place.zone==='outer'&&!hasSafeOuterPass(state).ok) {
+      openSheet('palace_exit',{targetLocId:step.place.id,returnToMap:true,resumeLegacy:key});
+      return;
+    }
     const encounter = legacyEncounter(state, key);
     if (!encounter) return showToast('此时无法赴约，请核对时节与出宫凭证。');
     if (!encounter.vn) return showToast(encounter.block);
@@ -1303,6 +1322,17 @@ export const useGameStore = defineStore('game', () => {
     if (!vn || vn.beatIdx < vn.beats.length - 1) return;
     const c: TheaterChoice | undefined = vn.choices[idx];
     if (!c) return;
+    if (vn.event === 'home_visit') {
+      if(vn.eventId){
+        closeTheater();
+        if(vn.eventId==='stay')openSheet('consort');
+        return;
+      }
+      const result=decideHomeVisit(state,idx);
+      if(result.message)return showToast(result.message);
+      if(result.vn)state.vn=result.vn;else closeTheater();
+      return;
+    }
     if (vn.event === 'gathering') {
       const result=decideGathering(state,idx);
       if(result.message)return showToast(result.message);
@@ -1545,6 +1575,10 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function triggerDynamicLocEncounter(loc: MapLocation, sub?: MapSubLocation | null, preferredId?: string, visited = false) {
+    if(loc.zone==='outer'&&!hasSafeOuterPass(state).ok) {
+      openSheet('palace_exit',{targetLocId:loc.id,returnToMap:true,subIndex:sub?loc.subs.indexOf(sub):undefined});
+      return;
+    }
     const subName = sub ? sub.name : loc.name;
     const subIndex = sub ? loc.subs.indexOf(sub) : undefined;
     if (!visited && (discoverHiddenEnding(loc.id) || tryGroupEncounter(loc.id, subIndex, true) || exploreCourt(loc.id, subIndex))) return;
@@ -1641,10 +1675,43 @@ export const useGameStore = defineStore('game', () => {
     closeSheet();
   }
 
+  function selectMapZone(zone: 'inner' | 'outer') {
+    if (zone === 'outer' && !hasSafeOuterPass(state).ok) {
+      openSheet('palace_exit', { targetLocId: 'loc_blackmarket', returnToMap: true, mapOverview: true });
+      return false;
+    }
+    state.outerPass.outside=zone==='outer';
+    state.mapZone = zone; state.mapLevel = 1; state.selectedSubIdx = null;
+    state.selectedLocId = MAP_LOCATIONS.find(l => l.zone === zone)?.id || 'loc_home';
+    return true;
+  }
+
+  function completeOuterPass(id: ExitMethod) {
+    if (activeSheet.value?.name !== 'palace_exit') return;
+    const props = { ...activeSheet.value.props };
+    const result = requestExit(state, id);
+    showToast(result.message);
+    if (!result.ok) return;
+    state.outerPass.outside=true;
+    const location = MAP_LOCATIONS.find(l => l.id === props.targetLocId && l.zone === 'outer') ||
+      MAP_LOCATIONS.find(l => l.id === 'loc_blackmarket')!;
+    closeSheet();
+    if (props.returnToMap) {
+      state.tab = 'map'; state.mapZone = 'outer'; state.selectedLocId = location.id;
+      state.mapLevel = props.mapOverview ? 1 : 2; state.selectedSubIdx = props.subIndex ?? null;
+      syncBgForTab('map');
+      if(props.resumeLegacy) visitLegacy(props.resumeLegacy);
+    } else {
+      const allowed = ['casino','brothel','court_market','outer_quarter'] as const;
+      const resume = allowed.find(name => name === props.resumeSheet) || 'outer_quarter';
+      openSheet(resume, { ...props.resumeProps, locId: location.id, passReason: result.message });
+    }
+  }
+
   function openOuterGateOrQuarter(locId: string, subName?: string, action?: MapSubLocation['action']) {
     const pass = hasSafeOuterPass(state);
     if (!pass.ok) {
-      openSheet('palace_exit', { targetLocId: locId });
+      openSheet('palace_exit', { targetLocId: locId, resumeSheet: 'outer_quarter', resumeProps: { locId, subName, action } });
       return;
     }
     openSheet('outer_quarter', { locId, subName, action, passReason: pass.reason });
@@ -1805,6 +1872,11 @@ export const useGameStore = defineStore('game', () => {
     const business = NPC_BUSINESSES[npcId];
     if (!npc || !business || !canSocializeWithNpc(state, npc) || state.crisis.active) return;
     if (npc.bond < (business.bond ?? 0) || npc.hostility >= 450) return showToast('交情尚浅，对方暂不便相助。');
+    if(npcId==='lu'){
+      if(hasSafeOuterPass(state).ok)return showToast('本旬通行已办妥，无须重复托付。');
+      const block=exitRoutes(state).find(route=>route.id==='guard')!.block;
+      if(block)return showToast(block);
+    }
     const cost = npcId === 'rom_minister' ? 60 : npcId === 'rom_actor' ? 20 : 0;
     if (state.pc.silver < cost) return showToast(`须备银 ${cost} 两。`);
     const unknown = state.npcs.find((other) => other.id !== npcId && isActiveConsort(state, other) && !other.dirtHeld);
@@ -1824,7 +1896,7 @@ export const useGameStore = defineStore('game', () => {
       }
       applyPcFx({ health: 5 });
     } else if (npcId === 'lu') {
-      state.outerPass = { grantedXunKey: getCurXunKey(state), method: '陆统领安排本旬护送' };
+      state.outerPass = { ...state.outerPass, grantedXunKey: getCurXunKey(state), method: '陆统领安排本旬护送，换旬回宫', route:'guard', outside:false };
     } else if (npcId === 'rom_concubine' && unknown) {
       unknown.dirtHeld = true;
       message = `苏婉清悄悄递来「${unknown.name}」的一份把柄。`;
@@ -2080,7 +2152,9 @@ export const useGameStore = defineStore('game', () => {
     const it = state.items.find((x) => x.id === itemId);
     if (!it) return;
     if (!ensureLife()) return;
+    const passageTool=['intel_disguise_pass','intel_makeup_kit','rare_map_escape'].includes(it.id);
     if (buyMode) {
+      if(passageTool&&it.qty>0)return showToast('此物可重复使用，无须重复采买。');
       if (state.pc.silver < it.price) {
         sfx('warn');
         return showToast(`银两不足（需 ${it.price} 两）`);
@@ -2094,6 +2168,11 @@ export const useGameStore = defineStore('game', () => {
     if (it.qty <= 0) {
       sfx('warn');
       return showToast('行囊中暂无此物，请前往内务府或鬼市采办');
+    }
+    if(passageTool){
+      openSheet('palace_exit',{targetLocId:'loc_blackmarket',returnToMap:true,mapOverview:true});
+      showToast('此物在宫门办理出宫时使用，验放不消耗道具。');
+      return;
     }
     if (it.id === 'incense_allure') {
       if (state.consort.incenseBoost || !matchesEmperor(state) || state.pc.rankIdx >= 8) {
@@ -2356,6 +2435,10 @@ export const useGameStore = defineStore('game', () => {
     tryGroupEncounter,
     resolveEncounterChoice,
     openOuterGateOrQuarter,
+    selectMapZone,
+    welcomeHomeVisit,
+    completeOuterPass,
+    outerRoutes: () => exitRoutes(state),
     romanceDate,
     triggerRomanceEnding,
     openEndingSettlement,

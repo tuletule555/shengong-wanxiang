@@ -239,7 +239,7 @@ export const OUTFITS: OutfitItem[] = [
     "id": "outfit_scholar_male",
     "name": "书生男装",
     "cat": "宫外伪装",
-    "bonus": "微服出宫·书院茶楼通行",
+    "bonus": "微服妆造·出宫仍须宫门验放",
     "lookHint": "hero_m3",
     "owned": true
   },
@@ -847,11 +847,11 @@ export const ITEMS_60: GameItem[] = [
   },
   {
     "id": "intel_disguise_pass",
-    "name": "出宫腰牌与男装凭证",
+    "name": "内务府出宫腰牌",
     "cat": "情报出宫",
     "price": 160,
     "qty": 0,
-    "desc": "解锁京城外城四坊（鬼市/茶楼/书院/别院）探索",
+    "desc": "可重复使用的正规腰牌。每旬首次出宫前，在宫门验牌登记后通行。",
     "fx": {
       "prestige": 2
     }
@@ -862,7 +862,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "情报出宫",
     "price": 145,
     "qty": 0,
-    "desc": "名伶秘传，微服出宫与脱身伪装必备",
+    "desc": "提高乔装潜出的成功率，也可用于脱身。易容匣本身不是通行许可。",
     "fx": {
       "cunning": 3
     }

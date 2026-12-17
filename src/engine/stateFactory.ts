@@ -1,3 +1,4 @@
+import { recallExpiredOuting } from './outerAccess';
 import { migrateScores } from './scores';
 import { createCrisisState } from './crisis';
 import { createConsortState } from './imperialAudience';
@@ -346,6 +347,7 @@ export function createSnapshot(state: GameState, label: string, now: Date = new 
       estate: state.estate,
       pregnancy: state.pregnancy,
       consort: state.consort,
+      homeVisit: state.homeVisit,
       actionReadyTurns: state.actionReadyTurns,
       poetryContest: state.poetryContest,
       storyHistory: state.storyHistory,
@@ -432,6 +434,7 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   if (p.estate) state.estate = { ...state.estate, ...p.estate };
   if (p.pregnancy) state.pregnancy = { ...state.pregnancy, ...p.pregnancy };
   state.consort = { ...createConsortState(), ...p.consort };
+  state.homeVisit = p.homeVisit;
   state.actionReadyTurns = { ...p.actionReadyTurns };
   state.poetryContest = p.poetryContest;
   state.storyHistory = { ...p.storyHistory };
@@ -458,9 +461,9 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   if (Array.isArray(p.servants)) state.servants = p.servants;
   if (Array.isArray(p.items)) {
     state.items = p.items.map((item: GameState['items'][number]) => {
-      if (item.id !== 'incense_allure' && item.id !== 'med_fertility_tea') return item;
+      if (!['incense_allure','med_fertility_tea','intel_disguise_pass','intel_makeup_kit'].includes(item.id)) return item;
       const original = ITEMS_60.find((entry) => entry.id === item.id);
-      return original ? { ...item, desc: original.desc, fx: { ...original.fx } } : item;
+      return original ? { ...item, name: original.name, desc: original.desc, fx: { ...original.fx } } : item;
     });
   }
   if (Array.isArray(p.outfits)) state.outfits = p.outfits;
@@ -479,6 +482,7 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
 
   state.court = p.court?.id && typeof p.court.actors === 'object' && p.court.market ? p.court : emptyCourt();
   state.terminal = p.terminal && typeof p.terminal.epilogue === 'string' ? p.terminal : null;
+  recallExpiredOuting(state);
   state.schemaVersion = CURRENT_SCHEMA_VERSION;
   ensureWorldRosters(state);
   ensureImperialPolitics(state);

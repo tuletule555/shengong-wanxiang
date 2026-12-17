@@ -46,7 +46,7 @@ const pcTraits = computed(() => TRAITS.filter((t) => store.state.pc.traitIds.inc
 
 const greenTabletRate = computed(() => calcGreenTabletRate(store.state, 1));
 const stayBlock = computed(() => consortBlock(store.state));
-const stayOffered = computed(() => store.state.consort.source === '御前留宿');
+const stayOffered = computed(() => store.state.consort.source.endsWith('留宿'));
 const poetryCooling = computed(() => actionOnCooldown(store.state, 'poetry'));
 const availableLooks = computed(() =>
   LOOKS.filter((l) => l.gender === store.state.pc.gender)
@@ -379,7 +379,7 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
             class="px-3.5 py-1.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold shrink-0"
             @click="store.useOrBuyItem(it.id, false)"
           >
-            使用
+            {{ ['intel_disguise_pass','intel_makeup_kit','rare_map_escape'].includes(it.id) ? '赴宫门使用' : '使用' }}
           </button>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import type { GameState } from '@/types/game';
 
-export const IMPERIAL_PLACES = ['loc_emperor', 'loc_garden', 'loc_dowager', 'loc_queen', 'loc_observatory', 'loc_hospital', 'loc_teahouse', 'loc_villa'] as const;
+export const IMPERIAL_PLACES = ['loc_home', 'loc_emperor', 'loc_garden', 'loc_dowager', 'loc_queen', 'loc_observatory', 'loc_hospital', 'loc_teahouse', 'loc_villa'] as const;
 const routes: Record<string, string[]> = {
   emp_ascetic: ['loc_observatory', 'loc_dowager'], emp_weak: ['loc_hospital'],
   emp_suspicious: ['loc_queen', 'loc_garden'], emp_playboy: ['loc_garden', 'loc_teahouse', 'loc_villa'],
@@ -21,7 +21,7 @@ export function imperialVisit(s: GameState, rng = Math.random) {
     ...away.map(location => ({ location, weight: [1, 12].includes(s.month) && location === 'loc_garden' ? 1 : 3 }))];
   const plan = s.court.aiEnabled && s.court.current?.source === 'remote' ? s.court.current.imperialVisits : undefined;
   for (const hint of plan ?? []) {
-    if (hint.month === s.month && IMPERIAL_PLACES.includes(hint.location as typeof IMPERIAL_PLACES[number]) &&
+    if (hint.location !== 'loc_home' && hint.month === s.month && IMPERIAL_PLACES.includes(hint.location as typeof IMPERIAL_PLACES[number]) &&
       Number.isFinite(hint.weight) && hint.weight >= 1 && hint.weight <= 8) weights.push(hint);
   }
   let roll = rng() * weights.reduce((a, r) => a + r.weight, 0);

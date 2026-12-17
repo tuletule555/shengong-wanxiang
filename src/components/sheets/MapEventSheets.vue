@@ -36,51 +36,10 @@ const accusationCooling = computed(() => actionOnCooldown(store.state, 'imperial
 const audienceBribeBlock = computed(() => imperialBribeBlock(store.state, 'audience'));
 
 // --- 出宫门禁 ---
-const dowagerNpc = computed(() => store.state.npcs.find((n) => n.id === 'dowager'));
-const canAskEdict = computed(() => store.state.pc.rankIdx >= 4 || (dowagerNpc.value?.bond ?? 0) >= 650);
-const sneakRate = computed(() => Math.min(88, 34 + Math.round(store.state.pc.cunning * 0.045)));
-
-function requestOuterPass(method: 'edict' | 'bribe' | 'sneak') {
-  const targetLocId = sheet.value.props?.targetLocId || 'loc_blackmarket';
-  function enterOuterMap() {
-    if (!sheet.value.props.returnToMap || store.state.tab !== 'map') {
-      return store.openSheet('outer_quarter', { locId: targetLocId, passReason: store.state.outerPass.method });
-    }
-    store.state.mapZone = 'outer';
-    store.state.mapLevel = 2;
-    store.state.selectedLocId = targetLocId;
-    store.state.selectedSubIdx = sheet.value.props.subIndex ?? null;
-    store.closeSheet();
-  }
-  if (method === 'edict') {
-    if (!canAskEdict.value) return store.showToast('须位分≥妃 或 太后好感≥650 方可请领省亲牌');
-    store.state.outerPass = { grantedXunKey: store.getCurXunKey(), method: '奉慈宁/中宫省亲牌本旬合规出宫' };
-    store.sfx('reward');
-    store.showToast('已请得本旬省亲腰牌！');
-    enterOuterMap();
-  } else if (method === 'bribe') {
-    if (store.state.pc.silver < 50) return store.showToast('贿赂守门侍卫需银 50 两');
-    store.state.pc.silver -= 50;
-    store.state.outerPass = { grantedXunKey: store.getCurXunKey(), method: '贿赂西华门管事本旬私放' };
-    store.sfx('click');
-    store.showToast('花银 50 两买通西华门守卫，本旬可暗出外城！');
-    enterOuterMap();
-  } else {
-    if (!store.consumeAp(1)) return;
-    if (Math.random() * 100 < sneakRate.value) {
-      store.state.outerPass = { grantedXunKey: store.getCurXunKey(), method: '乔装偷溜出宫（切勿久留）' };
-      store.sfx('reward');
-      store.showToast('乔装混过宫门盘查，悄然溜出外城！');
-      enterOuterMap();
-    } else {
-      store.applyPcFx({ suspicion: 10 });
-      store.addMaskCrack(10, '夜潜出宫险被巡防撞破');
-      store.sfx('warn');
-      store.showToast('潜出险遭侍卫撞破，匆忙折返（忌惮+100 · 破绽+10）');
-    }
-  }
-}
-
+const routes = computed(() => store.outerRoutes());
+const officialRoutes = computed(() => routes.value.filter(route => !route.covert && (!route.block || route.id === 'edict')));
+const unavailableRoutes = computed(() => routes.value.filter(route => !route.covert && !!route.block && route.id !== 'edict'));
+const covertRoutes = computed(() => routes.value.filter(route => route.covert));
 // --- 京城外城四坊枢纽 ---
 const outerLoc = computed(() => MAP_LOCATIONS.find((l) => l.id === sheet.value.props?.locId) || MAP_LOCATIONS[10]);
 
@@ -320,19 +279,38 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
       <span class="font-serif-cn font-bold text-base">西华门宫禁 · 申请出宫通行</span>
       <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
     </div>
-    <div class="p-4 space-y-2.5 text-xs">
+    <div class="p-4 space-y-2.5 text-xs min-h-0 overflow-y-auto thin-scroll">
       <div class="parchment-subcard rounded-2xl p-3 sheet-muted">
-        紫禁宫禁森严，未持「出宫腰牌 / 梨园易容匣 / 皇城密道图」、非皇贵妃以上且未得陆沉舟放行时，须通过以下途径获准本旬出宫：
+        出宫办法与通行许可分开办理。先在宫门验放，再进入外城；本旬各处通用，不重复收费。推进至下一旬会先回内廷，须重新验放。腰牌不消耗，易容匣与密道图不等于通行许可。
       </div>
-      <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="requestOuterPass('edict')">
-        请领省亲腰牌（需位分≥妃 或 太后好感≥650）
-      </button>
-      <button class="w-full py-2.5 rounded-full bg-amber-700 text-white font-bold" @click="requestOuterPass('bribe')">
-        重银 50 两贿赂西华门管事私放
-      </button>
-      <button class="w-full py-2.5 rounded-full parchment-subcard font-bold" @click="requestOuterPass('sneak')">
-        乔装宫人潜出西华门（心计检定 {{ sneakRate }}% · -1 AP）
-      </button>
+      <div v-if="store.hasSafeOuterPass().ok" class="parchment-subcard rounded-xl p-3 space-y-2">
+        <p class="sheet-jade">{{ store.hasSafeOuterPass().reason }}</p>
+        <button class="w-full py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
+          @click="store.completeOuterPass(store.state.outerPass.route || 'badge')">沿本旬许可出宫（不重复消耗）</button>
+      </div>
+      <p v-if="!store.hasSafeOuterPass().ok" class="font-bold sheet-jade">循规验放</p>
+      <div v-for="route in store.hasSafeOuterPass().ok ? [] : officialRoutes" :key="route.id" class="parchment-subcard rounded-xl p-3 space-y-1.5">
+        <button class="w-full py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold disabled:opacity-45"
+          :disabled="!!route.block || store.state.ap < route.ap" @click="store.completeOuterPass(route.id)">
+          {{ route.label }} · {{ route.ap }} AP
+        </button>
+        <p class="sheet-muted">{{ route.block || route.detail }}</p>
+      </div>
+      <details v-if="!store.hasSafeOuterPass().ok && unavailableRoutes.length" class="space-y-1 sheet-muted">
+        <summary class="cursor-pointer">其他验放资格</summary>
+        <p v-for="route in unavailableRoutes" :key="route.id">{{ route.label }} · {{ route.block }}</p>
+      </details>
+      <details v-if="!store.hasSafeOuterPass().ok" class="space-y-2">
+        <summary class="cursor-pointer font-bold text-[#8E2A2A]">冒险潜出</summary>
+        <div v-for="route in covertRoutes" :key="route.id" class="parchment-subcard rounded-xl p-3 mt-2 space-y-1.5">
+          <button class="w-full py-2 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold disabled:opacity-45"
+            :disabled="!!route.block || store.state.ap < route.ap || store.state.pc.silver < route.silver"
+            @click="store.completeOuterPass(route.id)">
+            {{ route.label }} · {{ route.ap }} AP{{ route.silver ? ' · ' + route.silver + '两' : '' }} · 胜算 {{ route.chance.toFixed(0) }}%
+          </button>
+          <p class="sheet-muted">{{ route.block || route.detail }}</p>
+        </div>
+      </details>
     </div>
   </template>
 
