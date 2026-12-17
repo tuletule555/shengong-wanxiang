@@ -333,29 +333,26 @@ export const EXPANDED_FIXED_ANNUAL_EVENTS: FixedAnnualEventRuntime[] = [
     desc: '镇北定远大将军秦昭烈大破漠北凯旋回朝！太和殿设千人庆功宴，武将勋贵气势如虹，朝野上下皆知此番军功封赏之后，王朝继承格局将一锤定音。',
     choices: [
       {
-        label: '亲斟御酒敬劳凯旋将士，高调拉拢军功勋贵集团',
+        label: '随中宫向凯旋将士敬酒致谢，并与军功世家女眷攀谈',
         fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => {
           const qin = state.courtOfficials.find((o) => o.id === 'off_qin');
           if (qin) qin.bond = Math.min(1000, qin.bond + 72);
-          applyFx({ military: 18, prestige: 10 });
-          return '秦昭烈等军功宿将对你刮目相看（秦昭烈交情提升 · 兵权提升 · 威望提升）';
+          applyFx({ military: 3, prestige: 6 });
+          return '秦昭烈等军功之家对你的恭谨颇为满意（秦昭烈交情提升 · 威望提升）';
         }
       },
       {
         label: '当殿建言抚恤阵亡将士遗孤，赢得满朝与天下民心',
         fn: (_state: GameState, applyFx: (fx: FxRecord) => void): string => {
-          applyFx({ popularity: 18, prestige: 14, favor: 10, suspicion: -8 });
-          return '一言仁心感动三军与百姓，贤名播于四海（民望提升 · 威望提升 · 圣宠提升）';
+          applyFx({ popularity: 8, prestige: 6, favor: 5, suspicion: -3 });
+          return '这番话传出宫外，不少人称你仁厚（民望提升 · 威望提升 · 圣宠提升）';
         }
       },
       {
-        label: '趁满朝欢庆，私下以 200 两从边军商队购入火器死士渠道',
+        label: '私下拿出 100 两银子，托人抚恤阵亡将士的家小',
         fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => {
-          if (state.pc.silver >= 200) state.pc.silver -= 200;
-          const it = state.items.find((x) => x.id === 'rare_black_powder');
-          if (it) it.qty += 1;
-          applyFx({ military: 14, cunning: 8 });
-          return '神不知鬼不觉入手绝版终局物「火器·暗卫死士令」×1！（兵权提升）';
+          applyFx({ silver: -100, popularity: 6, family: 3 });
+          return '银两经由可靠的人送到遗孤手中，军中旧部记下这份情（民望提升 · 银两-100）';
         }
       }
     ]

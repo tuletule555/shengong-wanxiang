@@ -544,25 +544,25 @@ export const FIXED_ANNUAL_EVENTS: FixedAnnualEventRuntime[] = [
         id: 'fy_y2_m9', year: 2, month: 9, tag: '史册大事件 · 第2年九月', title: '木兰秋狝 · 御林夜袭遇刺',
         desc: '秋狝行宫夜半忽起杀声！数名黑衣刺客冲破外围直扑御帐，禁军统领陆沉舟率部浴血格杀，混乱中生死一线。',
         choices: [
-          { label: '挺身替圣上挡下流矢（损耗体质 · 大幅增宠）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ health: -15, favor: 22, prestige: 12, suspicion: -12 }); return '舍身护驾震撼六宫！圣上彻夜守榻恩宠无双（圣宠提升，忌惮-120）'; } },
-          { label: '与陆沉舟并肩稳住侧营护卫', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const lu = state.npcs.find(n => n.id === 'lu'); if (lu) lu.bond = Math.min(1000, lu.bond + 60); applyFx({ military: 12, cunning: 6 }); return '与陆沉舟生死与共，暗得禁军将士敬服（陆沉舟羁绊提升，兵权提升）'; } },
-          { label: '趁乱截获刺客腰牌，查出背后主使把柄', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ cunning: 12, silver: 150, family: 8 }); return '握住刺客暗记，成为日后拿捏前朝与政敌的王牌（心计提升，势力提升）'; } }
+          { label: '护着御帐旁的女眷退入内帐，并传话稳住人心（略损体质）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ health: -6, favor: 10, prestige: 6, suspicion: -4 }); return '你在混乱中镇定调度，护住了身边的人，事后圣上温言抚慰（圣宠提升，威望提升）'; } },
+          { label: '协助陆沉舟安置侧营伤员与家眷', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const lu = state.npcs.find(n => n.id === 'lu'); if (lu) lu.bond = Math.min(1000, lu.bond + 60); applyFx({ military: 4, cunning: 5 }); return '你协助内侍安置伤员，陆沉舟记下这份镇定（陆沉舟羁绊提升）'; } },
+          { label: '事后向陆沉舟如实禀报所见可疑之处，协助查案', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ cunning: 8, prestige: 4, family: 3 }); return '你所述细节被记入卷宗，陆沉舟对你另眼相看（心计提升，威望提升）'; } }
         ]
       },
       {
         id: 'fy_y3_m3', year: 3, month: 3, tag: '史册大事件 · 第3年三月', title: '三年一度 · 六宫大选秀',
         desc: '紫禁城迎来三年一度大选秀，数十名妙龄世家与寒门秀女入宫待选，后宫格局即将迎来新一轮洗牌！',
         choices: [
-          { label: '暗中扶植一名寒门秀女成为自己宫中羽翼', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ family: 10, prestige: 8, cunning: 6 }); return '新晋秀女对你唯命是从，翠微宫势力大涨（势力提升，威望提升）'; } },
+          { label: '对一名出身寒微的秀女多加照拂', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ family: 4, prestige: 4, cunning: 3 }); return '秀女感念你的照拂，此后在宫中多有走动（势力提升，威望提升）'; } },
           { label: '借端庄大度之态主动让贤迎新（假面光环拉满）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ favor: 8, suspicion: -8, maskCrack: -10, prestige: 6 }); return '圣上赞你贤德不妒，反更常来翠微宫歇息（圣宠提升，忌惮-80）'; } },
-          { label: '在殿选茶点略做手脚，淘汰容貌最盛的强劲对手', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ ruthless: 10, cunning: 8, favor: 5 }); return '最耀眼的世家秀女临场失仪被撂牌子（心计提升，狠辣提升）'; } }
+          { label: '在殿选前向掌事嬷嬷进言，建议依规矩细审各家出身', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ cunning: 6, prestige: 3, favor: 2 }); return '最耀眼的世家秀女临场失仪被撂牌子（心计提升，狠辣提升）'; } }
         ]
       },
       {
         id: 'fy_y3_m8', year: 3, month: 8, tag: '史册大事件 · 第3年八月', title: '北狄使团来朝 · 鸿胪寺夜宴',
         desc: '北狄王庭派使团携骏马珍宝入京觐见，实则暗探大军虚实。席间北狄质子赫连烬冷眼旁观，酒酣耳热之际暗流涌动。',
         choices: [
-          { label: '与赫连烬暗中交换边疆情报', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const h = state.npcs.find(n => n.id === 'rom_hostage'); if (h) { h.unlocked = true; h.bond = Math.min(1000, h.bond + 60); } applyFx({ military: 10, cunning: 8 }); return '与北狄质子赫连烬缔结隐秘默契（羁绊提升，兵权提升）'; } },
+          { label: '席间与赫连烬谈论边地风物', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const h = state.npcs.find(n => n.id === 'rom_hostage'); if (h) { h.unlocked = true; h.bond = Math.min(1000, h.bond + 60); } applyFx({ cunning: 6 }); return '席间闲谈中探得些边地风物与人情，赫连烬对你多了几分留意（羁绊提升，心计提升）'; } },
           { label: '以诗画才情折服北狄使臣，扬大朝国威', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ prestige: 14, favor: 10, popularity: 8 }); return '满座藩使拜服，天子龙颜大悦（威望提升，圣宠提升，民望提升）'; } },
           { label: '借外使贡品之机暗置一批宫外暗庄奇货', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ silver: 240, family: 6 }); return '借使团商队转手倒卖珍货，大赚一笔（银两+240，势力提升）'; } }
         ]
@@ -589,9 +589,9 @@ export const FIXED_ANNUAL_EVENTS: FixedAnnualEventRuntime[] = [
         id: 'fy_y5_m6', year: 5, month: 6, tag: '史册大事件 · 第5年六月', title: '宗室藩王入京朝觐 · 兵权暗涌',
         desc: '盛夏六月，各路宗室藩王奉旨入京述职，靖安王萧承曜手握京畿宗室旧部，暗中派人向你递来密信邀约。',
         choices: [
-          { label: '与靖安王缔结深盟，共掌京畿兵权暗棋', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const p = state.npcs.find(n => n.id === 'rom_prince'); if (p) { p.unlocked = true; p.bond = Math.min(1000, p.bond + 60); } applyFx({ military: 18, family: 10 }); return '宗室与禁军暗线合流，逼宫大计指日可待（靖安王羁绊提升，兵权提升）'; } },
+          { label: '回信婉谢，只以问候宗室长辈的名义往来', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const p = state.npcs.find(n => n.id === 'rom_prince'); if (p) { p.unlocked = true; p.bond = Math.min(1000, p.bond + 60); } applyFx({ family: 4, suspicion: 5 }); return '靖安王收到回信颇为客气，但此事难免传入圣上耳中（靖安王羁绊提升，忌惮上升）'; } },
           { label: '将藩王动向择要密报御前，换取中宫恩典', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ favor: 14, prestige: 12, suspicion: -10 }); return '天子视你为心腹肱股，圣宠与位分根基稳如泰山（圣宠提升，威望提升）'; } },
-          { label: '趁群王云集在鬼市重金购入空白圣旨线索', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const it = state.items.find(x => x.id === 'rare_edict_blank'); if (it) it.qty += 1; applyFx({ cunning: 8, silver: -180 }); return '千载难逢！竟从旧宗室手中秘密换得「空白圣旨·太后密诏」1份！'; } }
+          { label: '趁群王云集，花银子结交宗室府中的管事', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ cunning: 6, silver: -120, family: 3 }); return '几份厚礼换来宗室府中几句口风，对朝局多了些了解（心计提升）'; } }
         ]
       },
       {
@@ -603,17 +603,17 @@ export const FIXED_ANNUAL_EVENTS: FixedAnnualEventRuntime[] = [
             applyFx({ prestige: 10, favor: 4 });
             return state.pc.rankIdx < 6 ? '礼部朱笔记功，待月考时一并核算，不重复抵扣。' : '礼部宣读功簿，六宫称贺。';
           } },
-          { label: '全力为己出皇嗣造势争储（全部皇嗣势力提升）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { state.children.forEach(c => { c.support = Math.min(1000, (c.support ?? 300) + 60); }); applyFx({ prestige: 10, family: 10 }); return '前朝重臣纷纷倒向你膝下皇嗣，储位呼声高涨！'; } },
-          { label: '韬光养晦暗积兵权与民望，静待紫禁宫变', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ military: 14, popularity: 14, suspicion: -8 }); return '不争虚名只握实权，兵权提升、民望提升、忌惮-80！'; } }
+          { label: '全力为己出皇嗣造势争储（全部皇嗣势力提升）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { state.children.forEach(c => { c.support = Math.min(1000, (c.support ?? 300) + 25); }); applyFx({ prestige: 5, family: 5, suspicion: 4 }); return '外戚与老臣对你膝下皇嗣多有称许，却也引来非议。'; } },
+          { label: '安心抚育皇嗣、善待宫人，静观朝局', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ popularity: 6, suspicion: -6 }); return '不争虚名只握实权，兵权提升、民望提升、忌惮-80！'; } }
         ]
       },
       {
         id: 'fy_y6_m9', year: 6, month: 9, tag: '史册大事件 · 第6年九月', title: '先帝旧案重提 · 帝后太后三方摊牌',
         desc: '尘封多年的先帝暴毙密卷突现朝堂！帝王与慈宁宫太后彻底撕破脸，紫禁城剑拔弩张，你的抉择将改写王朝命运。',
         choices: [
-          { label: '联手周太后稳控慈宁宫与禁军虎符', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const d = state.npcs.find(n => n.id === 'dowager'); if (d) d.bond = Math.min(1000, d.bond + 72); applyFx({ military: 20, prestige: 14 }); return '太后将先帝遗留半枚虎符托付于你！（兵权提升，威望提升）'; } },
-          { label: '力挺圣上清君侧，换取独宠与中宫绝权', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ favor: 20, prestige: 16, suspicion: -15 }); return '风波平息后天子对你彻底托付真心（圣宠提升，威望提升，忌惮-150）'; } },
-          { label: '坐山观虎斗，趁两败俱伤坐收民望与兵权', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ military: 15, popularity: 18, cunning: 12 }); return '双方元气大伤，唯你手握兵权民望渔翁得利！（兵权提升，民望提升）'; } }
+          { label: '站到太后一边，陪侍慈宁宫、不言前朝', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const d = state.npcs.find(n => n.id === 'dowager'); if (d) d.bond = Math.min(1000, d.bond + 72); applyFx({ prestige: 8, suspicion: 4 }); return '太后太后留你说了许多体己话，对你多了几分信任（威望提升）'; } },
+          { label: '谨守本分，只向圣上表明不涉旧案', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ favor: 10, prestige: 6, suspicion: -8 }); return '风波平息后，天子记下你的分寸（圣宠提升，忌惮降低）'; } },
+          { label: '闭门不出，称病避开这场风波', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ cunning: 6, suspicion: -4, health: -2 }); return '你称病闭宫，风波过后两边都未迁怒于你（心计提升）'; } }
         ]
       }
     ];
