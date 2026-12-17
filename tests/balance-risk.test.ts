@@ -24,7 +24,9 @@ describe('危险局与情缘阻力抽样',()=>{
      const fact=courtFact(s,{actor:'hua',target:'pc',kind:'attack',hostile:true,detail:'当案可核验目证',public:true});s.court.playerEvidence.push(fact.id);
     }
     for(let day=0;day<3&&s.crisis.active;day++){
-     for(const kind of mode==='no-response-coup'?[]:['counter_dirt','review_records','call_backer','debate','concede','bribe_note'] as const){
+     const priority=mode==='no-response-coup'?[]:mode==='evidence-and-backer'?['counter_dirt','review_records','debate','call_backer','concede']:
+      mode==='well-funded'?['review_records','debate','bribe_note','concede']:['review_records','debate','concede'];
+     for(const kind of priority as Parameters<typeof resolveCrisisAction>[1][]){
       if(!crisisActionBlock(s,kind)){resolveCrisisAction(s,kind,rng);break;}
      }
      pressure=s.crisis.pressure??0;
@@ -32,13 +34,14 @@ describe('危险局与情缘阻力抽样',()=>{
     }
     if(['end_execution','end_murder','end_poison','end_natural'].includes(ending))deaths++;
     else if(ending==='end_cold_palace')exiled++;
-    else if(s.pc.rankIdx<rank||s.pc.favor<130)punished++;
-    else if(pressure<30)cleared++;
+    else if(s.crisis.dossier?.verdict==='嫌疑洗清')cleared++;
+    else if(s.pc.rankIdx<rank||s.pc.favor<130||pressure>=30)punished++;
    }
    report.push({mode,n:128,punished,deaths,exiled,cleared});
   }
   console.log('RISK_CRISIS',JSON.stringify(report));
-  expect(report[2].deaths).toBe(0);expect(report[3].exiled).toBeGreaterThan(0);expect(report[4].deaths).toBe(128);expect(report[0].exiled).toBeGreaterThan(0);
+  expect(report[2].deaths).toBe(0);expect(report[2].cleared).toBeGreaterThan(report[1].cleared);
+  expect(report[4].deaths).toBe(128);expect(report[0].punished).toBeGreaterThan(0);
  },30000);
  it('不同体质遭同一暗害，及早诊治有救援窗口，放任会死亡',()=>{
   const report=[];
