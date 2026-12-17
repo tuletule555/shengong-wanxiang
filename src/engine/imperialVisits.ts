@@ -14,7 +14,7 @@ const routes: Record<string, string[]> = {
 export function imperialVisit(s: GameState, rng = Math.random) {
   const emperor = s.npcs.find(n => n.id === 'emperor');
   if (!emperor) return;
-  if (s.terminal || s.crisis.active || s.emp.health < 260) {
+  if (s.emp.deceased || s.terminal || s.crisis.active || s.emp.health < 260) {
     emperor.loc = 'loc_emperor'; emperor.activity = '闭殿静养，暂不见客'; return;
   }
   const away = (routes[s.emp.persId] ?? ['loc_garden']).filter(loc=>loc!=='loc_dowager'||dowagerAlive(s));

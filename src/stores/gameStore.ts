@@ -22,6 +22,9 @@ import { hiddenEndingAt } from '@/engine/endings';
 import { FIXED_ANNUAL_EVENTS, SCENES, SPECIAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
 import { CHARACTER_LINES, LOCATION_DIALOGUE } from '@/data/characterDialogue';
 import { RELATIONSHIP_DIALOGUE, supportingDialogue } from '@/data/relationshipDialogue';
+import { medicalPatients, treatIllness, beginMortalPlan, answerMortalPlot, mortalPlanBlock, successionScene, succeedEmperor } from '@/engine/mortality';
+import { makeIntimateScene, openPrivateScene, intimacyBlock, resolveIntimateChoice } from '@/engine/intimacy';
+import { officialEncounter, officialFlirtBlock, flirtOfficial, officialInvitation, officialChapter, resolveOfficialChapter, officialTemper } from '@/engine/officialAffections';
 import { offerHomeVisit, decideHomeVisit } from '@/engine/imperialHome';
 import { requestExit, exitRoutes, outerMonthKey, type ExitMethod } from '@/engine/outerAccess';
 import { startGathering, decideGathering, courtAmbient } from '@/engine/courtGatherings';
@@ -310,7 +313,7 @@ export const useGameStore = defineStore('game', () => {
     ['chamber', 'map', 'archive', 'children', 'schemes', 'room', 'chronicle'].includes(state.tab)
   );
 
-  const currentRank = computed(() => RANKS[state.pc.rankIdx] || RANKS[0]);
+  const currentRank = computed(() => state.pc.courtesyTitle ? {...RANKS[state.pc.rankIdx],name:state.pc.courtesyTitle} : RANKS[state.pc.rankIdx] || RANKS[0]);
   const currentMask = computed(() => MASKS.find((m) => m.id === state.pc.maskId) || MASKS[0]);
   const estimatedMonthlyIncome = computed(() => estimateMonthlyShopIncome(state.estate.shops));
 
@@ -393,7 +396,7 @@ export const useGameStore = defineStore('game', () => {
     }
     state.tab = tab;
     syncBgForTab(tab);
-    if(tab==='chamber'){state.outerPass.outside=false;welcomeHomeVisit();}
+    if(tab==='chamber'){state.outerPass.outside=false;if(!welcomeSuccession())welcomeHomeVisit();}
   }
 
   function startSetup() {
@@ -450,6 +453,10 @@ export const useGameStore = defineStore('game', () => {
     if (name === 'manual' && state.court.id) rememberRun(state.terminal?.endId);
     if (state.crisis.active && ['manual_retire', 'coup_prep', 'coup_battle', 'imperial_audience'].includes(name)) {
       return showToast('当前有御前案件待审。');
+    }
+    if(name==='official_detail'){
+      const o=state.courtOfficials.find(o=>o.id===props.officialId);
+      if(o){o.met=true;o.temperament??=officialTemper(state,o.id);}
     }
     if (name === 'npc_detail' && !state.npcs.some((npc) => npc.id === props.npcId && npc.unlocked)) return;
     if (state.terminal && name !== 'ending_settlement' && name !== 'ng_plus' &&
@@ -632,21 +639,36 @@ export const useGameStore = defineStore('game', () => {
     showToast(message);
   }
 
-  function attendEmperor() {
-    const block = consortBlock(state);
-    if (block) return showToast(block);
-    const fromAudience = ['御前留宿','御驾留宿'].includes(state.consort.source);
-    if (fromAudience ? !ensureLife() : !consumeAp(1)) return;
-    const outcome = resolveConsortStay(state);
-    if (!outcome) return;
+  function finishImperialStay() {
+    const outcome=resolveConsortStay(state);
+    if(!outcome)return;
     applyPcFx(outcome.fx);
-    if (!actionOnCooldown(state, 'trust:emperor')) {
-      deepenTrust(state, 'emperor');
-      lockAction(state, 'trust:emperor', 3);
-    }
-    addChronicle(state, `今旬${outcome.source}，与${state.emp.name}伴驾。`, '承恩侍寝');
-    sfx('reward');
-    showToast('承恩伴驾已毕。');
+    if(!actionOnCooldown(state,'trust:emperor')){deepenTrust(state,'emperor');lockAction(state,'trust:emperor',3);}
+    addChronicle(state,'今旬'+outcome.source+'，与'+state.emp.name+'伴驾。','承恩侍寝');
+  }
+  function openPrivate(id:string){
+    const vn=openPrivateScene(state,id);if(!vn)return;
+    closeSheet();state.vn=vn;state.theaterOpen=true;
+  }
+  function encounterOfficial(){
+    if(state.theaterOpen||state.terminal||state.crisis.active||activeSheet.value?.name!=='yangxin_gate'||
+      !startTimedAction('official-corridor',3,1))return;
+    const o=officialEncounter(state);
+    if(!o)return showToast('廊下只有值事，朝臣已各自散去。');
+    openSheet('official_detail',{officialId:o.id});
+    showToast('在养心殿外遇见'+o.title+'·'+o.name+'，对方仍须依时奏事。');
+  }
+  function openOfficialChapter(id:string){
+    const vn=officialChapter(state,id);if(!vn)return;
+    closeSheet();state.vn=vn;state.theaterOpen=true;
+  }
+  function attendEmperor(){
+    if(state.theaterOpen)return;
+    const block=consortBlock(state);if(block)return showToast(block);
+    const fromAudience=['御前留宿','御驾留宿'].includes(state.consort.source);
+    if(fromAudience?!ensureLife():!consumeAp(1))return;
+    const vn=makeIntimateScene(state,'emperor',true);if(!vn)return;
+    closeSheet();state.vn=vn;state.theaterOpen=true;
   }
 
   // --- 存档与历史 ---
@@ -1299,6 +1321,12 @@ export const useGameStore = defineStore('game', () => {
     }finally{settlingTime=false;}
   }
 
+  function welcomeSuccession(){
+    if(activeSheet.value||activeEdict.value||state.theaterOpen)return false;
+    const vn=successionScene(state);if(!vn)return false;
+    state.vn=vn;state.theaterOpen=true;return true;
+  }
+
   function welcomeHomeVisit() {
     if(activeSheet.value||activeEdict.value||prologueOpen.value||state.theaterOpen)return false;
     const vn=offerHomeVisit(state);
@@ -1346,7 +1374,7 @@ export const useGameStore = defineStore('game', () => {
       triggerFixedEvent(res.fixedEvent);
     } else if (res.triggerTyrantEvent) {
       triggerTyrantEvent();
-    } else if (!wasCrisis && !welcomeHomeVisit() && !offerCourtEvent() && res.shouldTrySpecialEvent) {
+    } else if (!wasCrisis && !welcomeSuccession() && !welcomeHomeVisit() && !offerCourtEvent() && res.shouldTrySpecialEvent) {
       triggerRandomSpecialEvent(false);
     }
   }
@@ -1419,6 +1447,21 @@ export const useGameStore = defineStore('game', () => {
       else { closeTheater(); openSheet('palace_affairs', { tab: 'banquet' }); }
       return;
     }
+    if(vn.event==='intimacy'){
+      if(vn.intimacy?.step===1){closeTheater();return;}
+      const result=resolveIntimateChoice(state,idx);
+      if(!result)return;
+      if(result.imperial){
+        if(result.choice===0)finishImperialStay();
+        else {state.consort.summoned=false;state.consort.source='';state.consort.attendedTurn=currentTurn(state);}
+      }
+      state.vn=result.vn;return;
+    }
+    if(vn.event==='official_bond'){
+      const note=resolveOfficialChapter(state,idx);
+      closeTheater();if(note){rememberRun();showToast(note);}return;
+    }
+    if(vn.event==='succession'){succeedEmperor(state);closeTheater();return;}
     if (vn.event === 'home_visit') {
       if(vn.eventId){
         closeTheater();
@@ -1587,7 +1630,7 @@ export const useGameStore = defineStore('game', () => {
       state.affair.risk = Math.min(100, (state.affair.risk || 0) + riskGain);
       if (partner) state.affair.lastPartnerName = partner.name;
       if (
-        state.pc.gender === 'female' && vn.npcId !== 'rom_concubine' &&
+        state.pc.age>=18 && partner && partner.age>=18 && state.pc.gender === 'female' && (partner.gender??'male')==='male' &&
         !state.pregnancy.active &&
         !state.consort.avoidConceive &&
         Math.random() < 0.35
@@ -1932,6 +1975,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function speakWithSupportingCharacter(id: string) {
+    if([...state.npcs,...state.courtOfficials,...state.palaceServants,...state.servants,...state.children,...state.otherHeirs].some(p=>p.id===id&&p.deceased))return;
     const npc = state.npcs.find((entry) => entry.id === id && entry.unlocked && entry.id.startsWith('court_consort_'));
     const official = state.courtOfficials.find((entry) => entry.id === id);
     const servant = [...state.palaceServants, ...state.servants, ...RECRUITABLE_SERVANTS].find((entry) => entry.id === id);
@@ -2581,6 +2625,19 @@ export const useGameStore = defineStore('game', () => {
     openOuterGateOrQuarter,
     selectMapZone,
     welcomeHomeVisit,
+    openPrivate,
+    privateBlock:(id:string)=>intimacyBlock(state,id),
+    encounterOfficial,
+    officialFlirtBlock:(id:string)=>officialFlirtBlock(state,id),
+    flirtOfficial:(id:string)=>showToast(flirtOfficial(state,id)),
+    officialInvitation:(id:string)=>!!officialInvitation(state,id),
+    officialTemper:(id:string)=>officialTemper(state,id),
+    openOfficialChapter,
+    patients:()=>medicalPatients(state),
+    treatIllness:(id:string)=>showToast(treatIllness(state,id)),
+    beginMortalPlan:()=>showToast(beginMortalPlan(state)),
+    mortalPlanBlock:()=>mortalPlanBlock(state),
+    answerMortalPlot:(action:'record'|'backer'|'advance'|'abandon'|'escape')=>showToast(answerMortalPlot(state,action)),
     completeOuterPass,
     outerRoutes: () => exitRoutes(state),
     romanceDate,

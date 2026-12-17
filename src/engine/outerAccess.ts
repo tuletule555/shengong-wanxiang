@@ -37,8 +37,8 @@ export function exitRoutes(s:GameState):ExitRoute[] {
     {id:'badge',label:'持腰牌验放',detail:'腰牌可重复使用，每月首次须验放。易容匣与密道图另作潜出之用。',block:owns(s,'intel_disguise_pass')?'':'尚无出宫腰牌。',ap:0,silver:0,chance:100,covert:false},
     {id:'rank',label:'依高位仪制验放',detail:'皇贵妃及以上可依仪制出宫，本月登记后通行。',block:s.pc.rankIdx>=6?'':'须位至皇贵妃。',ap:0,silver:0,chance:100,covert:false},
     {id:'edict',label:'请领本月省亲牌',detail:'须妃位，或太后愿意为你作保。',block:s.pc.rankIdx>=4||dowager?.unlocked&&dowager.bond>=650&&dowager.hostility<300?'':'须妃位，或太后好感650且敌意低于300。',ap:1,silver:0,chance:100,covert:false},
-    {id:'guard',label:'请陆统领安排护送',detail:'交情与过节均须合适，护送当月有效。',block:lu?.unlocked&&lu.bond>=600&&lu.hostility<300&&(!s.court.actors.lu||s.court.actors.lu.status==='active')?'':'须认识陆沉舟，交情600且敌意低于300。',ap:1,silver:0,chance:100,covert:false},
-    {id:'marshal',label:'请九门提督验放',detail:'须与霍无忌交情650，且没有宿仇。',block:huo&&huo.bond>=650&&huo.clanRel!=='feud'?'':'须与霍无忌交情650且无宿仇。',ap:1,silver:0,chance:100,covert:false},
+    {id:'guard',label:'请陆统领安排护送',detail:'交情与过节均须合适，护送当月有效。',block:lu?.unlocked&&!lu.deceased&&lu.bond>=600&&lu.hostility<300&&(!s.court.actors.lu||s.court.actors.lu.status==='active')?'':'须认识陆沉舟，交情600且敌意低于300。',ap:1,silver:0,chance:100,covert:false},
+    {id:'marshal',label:'请九门提督验放',detail:'须与霍无忌交情650，且没有宿仇。',block:huo&&!huo.deceased&&huo.bond>=650&&huo.clanRel!=='feud'?'':'须与霍无忌交情650且无宿仇。',ap:1,silver:0,chance:100,covert:false},
     {id:'bribe',label:'买通守门管事',detail:'私放存在风险，失败也不退银；每旬仅试一次潜出。',block:attempted?'本旬已经尝试过私放或潜出。':'',ap:1,silver:60,chance:Math.max(12,Math.min(78,65-s.pc.suspicion*0.04-(s.emp.persId==='emp_suspicious'?12:0))),covert:true},
     {id:'sneak',label:owns(s,'intel_makeup_kit')?'用易容匣乔装潜出':'乔装宫人潜出',detail:'心计、忌惮、帝王性格与易容匣影响检定。成功仍添破绽。',block:attempted?'本旬已经尝试过私放或潜出。':'',ap:1,silver:0,chance,covert:true},
     {id:'tunnel',label:'循密道潜出',detail:'密道图只指示路线，仍有巡防风险；每旬仅试一次潜出。',block:!owns(s,'rare_map_escape')?'须持皇城密道图。':attempted?'本旬已经尝试过私放或潜出。':'',ap:1,silver:0,chance:Math.max(32,Math.min(92,85+s.pc.cunning*0.01-s.pc.suspicion*0.035)),covert:true}

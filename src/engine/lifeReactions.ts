@@ -9,6 +9,8 @@ export function disposition(s:GameState,id:string) {
     emp_suspicious:'cautious',emp_fierce:'dutiful',emp_miser:'pragmatic',emp_capricious:'proud',
     emp_disguised:'cautious',emp_playboy:'independent',emp_obsessive:'proud'
   } as Record<string,string>)[s.emp.persId]??'dutiful';
+  const official=s.courtOfficials.find(o=>o.id===id);
+  if(official?.temperament)return official.temperament.includes('端方')?'principled':official.temperament.includes('务实')?'pragmatic':'cautious';
   const npc=s.npcs.find(n=>n.id===id);
   const p=s.court.actors[id]?.profile;
   const pers=p?.persId??npc?.personality??'';

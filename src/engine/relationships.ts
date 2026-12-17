@@ -29,7 +29,7 @@ export function deepenTrust(state: GameState, id: string) {
 
 export function nextRelationshipChapter(state: GameState, npc: NpcState) {
   const chapters = ROMANCE_STAGE_CHAPTERS[npc.id];
-  if (!chapters || state.crisis.active || state.pc.age < 18) return undefined;
+  if (!chapters || state.crisis.active || state.pc.age < 18 || npc.age < 18 || npc.deceased) return undefined;
   const emperor = npc.id === 'emperor';
   if (emperor ? !matchesEmperor(state) || state.pc.rankIdx >= 8 : !canSocializeWithNpc(state, npc) || npc.hostility >= 350) return undefined;
   const progress = state.relationships[npc.id];

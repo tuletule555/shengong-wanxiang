@@ -216,6 +216,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
       <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
     </div>
     <div class="p-4 space-y-3 text-xs overflow-y-auto thin-scroll">
+      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.encounterOfficial()">廊下候客，听朝臣奏事后闲谈（1 AP）</button>
       <p v-if="yangxinBlock" role="status" class="sheet-muted">{{ yangxinBlock }}</p>
       <fieldset :disabled="!!yangxinBlock" class="contents">
       <div class="parchment-subcard rounded-2xl p-3 space-y-1">

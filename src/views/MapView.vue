@@ -250,6 +250,14 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
         <img :src="getSpriteUrl(roomPortrait)" alt="" />
       </div>
       <div class="room-actions ink-card-strong rounded-3xl p-3.5 thin-scroll">
+    <section v-if="store.state.activeRoom === 'hospital' && store.patients().length" class="mb-3 rounded-2xl ink-card-strong p-3 space-y-2 text-xs">
+      <div class="font-bold text-[#F5DC9F]">太医院 · 病讯与复诊</div>
+      <button v-for="patient in store.patients()" :key="patient.id" class="w-full rounded-full cream-card py-2"
+        @click="store.treatIllness(patient.id)">{{ patient.name }} · {{ patient.condition }} · 诊治（1 AP · 40两）</button>
+    </section>
+    <section v-if="store.state.activeRoom === 'hospital' && store.state.lifeCycle?.plot?.status === 'active'" class="mb-3 rounded-2xl ink-card-strong p-3 space-y-2 text-xs">
+      <button class="w-full py-2 rounded-full cream-card" @click="store.answerMortalPlot('record')">保全原始脉案（1 AP）</button>
+    </section>
     <!-- 太医院四位医官 -->
     <div v-if="store.state.activeRoom === 'hospital' && store.state.playerPoison" class="p-2 mb-2 rounded-xl ink-card-strong text-xs">
       <button class="w-full py-1.5 rounded-full cream-card font-bold" @click="store.treatPoisonAtHospital()">请太医院验看突发病症</button>

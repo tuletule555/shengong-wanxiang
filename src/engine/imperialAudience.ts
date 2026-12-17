@@ -14,11 +14,13 @@ export function createConsortState(): ConsortState {
 }
 
 export function matchesEmperor(state: GameState, gender = state.pc.gender): boolean {
+  if(state.emp.deceased)return false;
   const orientation = state.emp.orientation;
   return orientation === 'both' || orientation === 'unset' || orientation === gender;
 }
 
 export function audienceBlock(state: GameState): string {
+  if(state.emp.deceased)return '国丧期间不再通传召寝。';
   if (state.pc.rankIdx >= 8) return '尊为太后或女帝，已无须按妃嫔礼制通传。';
   if (state.crisis.active) return '危机期间须经当前御前大案求见。';
   if (state.consort.audienceTurn === currentTurn(state)) return '本旬已递过牌，下旬再求见。';
@@ -26,7 +28,7 @@ export function audienceBlock(state: GameState): string {
 }
 
 function canAttend(state: GameState, turn: number): boolean {
-  return !state.terminal && !state.crisis.active && state.pc.rankIdx < 8 && state.pc.health > 0 && state.pc.age >= 18 && state.emp.age >= 18
+  return !state.terminal && !state.crisis.active && state.pc.rankIdx < 8 && !state.emp.deceased && state.pc.health > 0 && state.pc.age >= 18 && state.emp.age >= 18
     && state.consort.attendedTurn !== turn && matchesEmperor(state);
 }
 
@@ -46,7 +48,7 @@ const courtshipByTemperament: Record<string, number> = {
 };
 
 function imperialInterest(state: GameState, turn: number): number {
-  if (turn < state.consort.quietUntilTurn || state.crisis.active) return 0;
+  if (state.emp.deceased || turn < state.consort.quietUntilTurn || state.crisis.active) return 0;
   const base = courtshipByTemperament[state.emp.persId] ?? 52;
   const ageFactor = clamp(1 - (state.emp.age - 40) * 0.018, 0.34, 1.12);
   const tyrannyFactor = 1 - state.emp.tyranny * 0.005;
@@ -76,7 +78,7 @@ function tabletShare(state: GameState, others = competitors(state)) {
   let weight = tabletWeight(state, pc);
   if (state.consort.bribed) weight += 15;
   if (state.consort.incenseBoost) weight += 8;
-  if (state.servants.some(s => s.id === 'sv_fuan' && s.loyalty >= 60)) weight += 6;
+  if (state.servants.some(s => !s.deceased && s.id === 'sv_fuan' && s.loyalty >= 60)) weight += 6;
   if (state.emp.persId === 'emp_obsessive' && pc.favor >= 750) weight *= 1.55;
   weight = Math.max(1, weight + getMaskMods(state).tablet);
   return weight / (weight + others.reduce((sum, row) => sum + row.weight, 0));
@@ -118,7 +120,7 @@ export function rollGreenTablet(state: GameState, rng: () => number = Math.rando
     }
   }
   const strain = callsSomeone ? -14 : 6;
-  state.emp.health = clamp(state.emp.health + strain - Number(state.emp.age > 55), 120, state.emp.persId === 'emp_weak' ? 630 : 955);
+  state.emp.health = state.emp.health <= 0 ? 0 : clamp(state.emp.health + strain - Number(state.emp.age > 55), 0, state.emp.persId === 'emp_weak' ? 630 : 955);
   consort.summoned = summoned;
   consort.source = summoned ? '敬事房翻牌' : '';
   consort.bribed = false;

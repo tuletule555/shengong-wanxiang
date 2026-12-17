@@ -241,6 +241,19 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
           闭门蛰伏
         </button>
       </div>
+      <section v-if="store.state.lifeCycle?.plot?.status === 'active'" class="parchment-subcard rounded-2xl p-3 space-y-2">
+        <div class="font-bold sheet-gold">{{ store.state.lifeCycle.plot.kind === 'separate' ? '移养与赐药风声' : '御药案暗流' }} · 第{{ store.state.lifeCycle.plot.stage + 1 }}段</div>
+        <p class="sheet-muted">每次应对至少隔三旬。可赴太医院保全脉案，联络旧交作保；谋划中的案件也可主动收手。</p>
+        <button v-if="store.state.lifeCycle.plot.kind === 'separate'" class="w-full py-2 rounded-full parchment-subcard" @click="store.answerMortalPlot('escape')">赴外城暂避（须先验放、可靠落脚处及300两）</button>
+        <button class="w-full py-2 rounded-full parchment-subcard" @click="store.answerMortalPlot('backer')">联络朝臣具保结（1 AP）</button>
+        <button v-if="store.state.lifeCycle.plot.kind === 'regicide'" class="w-full py-2 rounded-full parchment-subcard" @click="store.answerMortalPlot('advance')">筹备下一段（1 AP · 200两 · 可能失败）</button>
+        <button v-if="store.state.lifeCycle.plot.kind === 'regicide'" class="w-full py-2 rounded-full parchment-subcard" @click="store.answerMortalPlot('abandon')">收手，留下已发生的旧事</button>
+      </section>
+      <details v-if="!store.mortalPlanBlock()" class="parchment-subcard rounded-2xl p-3 text-xs">
+        <summary class="cursor-pointer">禁中险局</summary>
+        <p class="sheet-muted my-2">此案会留下不可轻易抹去的往来。准备不足会熔断，败露会引来追查。</p>
+        <button class="w-full py-2 rounded-full bg-[#8E2A2A] text-[#FBF4E4]" @click="store.beginMortalPlan()">筹划御药案（2 AP）</button>
+      </details>
       <div class="space-y-1.5 pt-1">
         <div class="font-bold sheet-gold">寝宫御宠（贵人及以上解锁领养 · 120两）</div>
         <div

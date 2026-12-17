@@ -5,7 +5,7 @@ export function hasEndingItem(state: GameState, id: string) {
 }
 
 export function trustedOfficials(state: GameState, threshold = 720) {
-  return state.courtOfficials.filter((official) => official.bond >= threshold && official.clanRel !== 'feud').length;
+  return state.courtOfficials.filter((official) => !official.deceased && official.bond >= threshold && official.clanRel !== 'feud').length;
 }
 
 export function successionReady(state: GameState) {
@@ -13,7 +13,7 @@ export function successionReady(state: GameState) {
     .map((heir) => heir.support));
   return state.year >= 5 && (state.emp.age >= 50 || state.emp.age >= 42 && state.coup.empWeakened) &&
     state.pc.rankIdx >= 6 && trustedOfficials(state) >= 2 &&
-    state.children.some((heir) => heir.gender === 'male' && heir.age >= 15 && heir.support >= Math.max(780, rivalSupport + 50) &&
+    state.children.some((heir) => !heir.deceased && heir.gender === 'male' && heir.age >= 15 && heir.support >= Math.max(780, rivalSupport + 50) &&
       heir.virtue >= 700 && heir.health >= 500 && heir.titled);
 }
 

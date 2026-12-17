@@ -21,6 +21,7 @@ import { lifePerson, startLifeEpisode, drawLifeLine } from '@/engine/courtLife';
 import { requestCourtPlan } from '@/engine/ai';
 import { courtOptions } from '@/engine/courtCareers';
 import { officialRequestBlock } from '@/engine/worldIdentity';
+import { progressLife } from '@/engine/mortality';
 
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
 const game=(ai=true)=>{const s=createInitialGameState();initCourt(s,ai,'identity-test',true);return s;};
@@ -82,6 +83,13 @@ describe('开局太后生死',()=>{
     g.openSheet('npc_detail',{npcId:'dowager'});expect(g.activeSheet).toBeNull();
     g.state.pc.rankIdx=6;g.state.pc.monthsInRank=24;g.state.pc.prestige=1000;g.state.queenState={status:'vacant',holderName:'',holderNpcId:'',vacantMonths:12};
     g.openSheet('empress_selection');const money=g.state.pc.silver;g.handleEmpressBoost('dowager');expect(g.state.pc.silver).toBe(money);
+  });
+  it('寿命推进不会令开局已故太后复活，太后在游玩中去世也会停用相关玩法',()=>{
+    const s=game();s.dowager.alive=false;syncDowager(s);progressLife(s);
+    expect(s.npcs.find(n=>n.id==='dowager')!.health).toBe(0);expect(s.lifeCycle?.records.dowager).toBeUndefined();
+    const another=game();const d=another.npcs.find(n=>n.id==='dowager')!;d.health=0;
+    progressLife(another);expect(d.deceased).toBe(true);expect(dowagerAlive(another)).toBe(false);
+    expect(personAvailable(another,'dowager')).toBe(false);expect(calcCoupOdds(another).notes.some(n=>n.includes('太后'))).toBe(false);
   });
 });
 

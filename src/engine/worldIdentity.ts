@@ -13,10 +13,10 @@ export interface WorldIdentity {
   approach: 'learning' | 'service' | 'candor' | 'patience';
 }
 export const approachLabels = { learning: '论学相知', service: '共事见心', candor: '坦诚相待', patience: '久处生信' };
-export const dowagerAlive = (s: GameState) => s.dowager.alive !== false;
+export const dowagerAlive = (s: GameState) => s.dowager.alive !== false && !s.npcs.find(n=>n.id==='dowager')?.deceased;
 export function syncDowager(s: GameState) {
   const n = s.npcs.find(n => n.id === 'dowager');
-  if (n && !dowagerAlive(s)) { n.unlocked = false; n.loc = ''; n.activity = '已故'; }
+  if (n && !dowagerAlive(s)) { s.dowager.alive=false; n.deceased=true; n.health=0; n.unlocked = false; n.loc = ''; n.activity = '已故'; }
 }
 export function characterAccess(s: GameState, id: string) { return id !== 'dowager' || dowagerAlive(s); }
 const fields: PersonalStat[] = ['insight', 'tact', 'resolve', 'integrity', 'ambition', 'greed', 'loyalty', 'empathy', 'discretion'];
@@ -26,7 +26,7 @@ const bounded = (value: unknown, min: number, max: number): number | undefined =
 
 export function identityCandidates(s: GameState) {
   return [
-    ...s.npcs.filter(n => !['emperor', 'dowager'].includes(n.id) && n.group !== 'servant').map(n => ({
+    ...s.npcs.filter(n => !n.deceased && !['emperor', 'dowager'].includes(n.id) && n.group !== 'servant').map(n => ({
       id: n.id, name: n.name, title: n.title, role: n.group, age: n.age,
       minAge: Math.max(n.id === 'rom_prince' ? Math.max(18, s.emp.age - 15) : n.id === 'rom_master' ? 26 : 18,
         ...s.otherHeirs.filter(c=>c.motherNpcId===n.id).map(c=>c.age+16)),
@@ -34,10 +34,10 @@ export function identityCandidates(s: GameState) {
       personality: n.personality, attributes: s.life.people[n.id]?.stats,
       health: s.court.actors[n.id]?.profile.health
     })),
-    ...s.courtOfficials.map(o => ({ id: o.id, name: o.name, title: o.title, role: 'official', age: o.age,
+    ...s.courtOfficials.filter(o=>!o.deceased).map(o => ({ id: o.id, name: o.name, title: o.title, role: 'official', age: o.age,
       minAge: ['正一品', '从一品', '超品国公'].includes(o.rank) ? 35 : 26, maxAge: 75,
       personality: o.personality ?? '', attributes: s.life.people[o.id]?.stats, health: undefined })),
-    ...s.otherHeirs.filter(h=>h.age>=18 && !h.adopted).map(h=>({id:h.id,name:h.name,title:h.title,role:'adult_royal',age:h.age,
+    ...s.otherHeirs.filter(h=>!h.deceased && h.age>=18 && !h.adopted).map(h=>({id:h.id,name:h.name,title:h.title,role:'adult_royal',age:h.age,
       minAge:18,maxAge:Math.max(18,Math.min(s.emp.age-16,(s.npcs.find(n=>n.id===h.motherNpcId)?.age ?? s.emp.age)-16)),
       personality:h.personality,attributes:s.life.people[h.id]?.stats,health:undefined}))
   ];

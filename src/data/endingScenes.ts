@@ -44,6 +44,7 @@ const scenes: Record<string, [string, string, string]> = {
 };
 
 export const extraEndings: Record<string, { name: string; cat: string; chronicle: string }> = {
+  end_natural: {name:'灯尽长年',cat:'岁月终章',chronicle:'一生行至此处，故人续记旧事。'},
   end_murder: { name: '灯冷翠微 · 暗中遇害', cat: '中途折戟', chronicle: '宫门已阖，旧案从此无人当面作证。' },
   end_open_granary: { name: '灯火沿渡 · 十里义仓', cat: '归于寻常', chronicle: '那年空白处补上的名字，后来都能在粮仓领簿里找到。' },
   end_winter_lanterns: { name: '满宫灯暖', cat: '六宫共治', chronicle: '旧年炭簿最终留在六宫互助的新章前面。' },
