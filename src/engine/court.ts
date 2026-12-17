@@ -1,4 +1,6 @@
 import { changeMask, maskWait } from './appearances';
+import { setVitalHealth, vitalHealth, isLiving } from './vitals';
+import { monthlyAllowance } from './economy';
 import { breakPact, neutralPact } from './palaceLife';
 import { recordTablet, matchesEmperor } from './imperialAudience';
 import { afterEffect } from './scores';
@@ -21,7 +23,7 @@ const participant = (state: GameState, id: string) => id === 'pc' ? undefined : 
 const isActive = (state: GameState, id: string) => {
   if (id === 'pc') return state.pc.health > 0;
   const actor = participant(state, id);
-  return actor ? actor.status === 'active' : state.npcs.some((npc) => npc.id === id);
+  return actor ? actor.status === 'active' && isLiving(state,id) : state.npcs.some((npc) => npc.id === id && isLiving(state,id));
 };
 const apply = (state: GameState, id: string, fx: FxRecord) => {
   if (id === 'pc') {
@@ -34,11 +36,12 @@ const apply = (state: GameState, id: string, fx: FxRecord) => {
     const field = key as keyof typeof actor.profile;
     const current = actor.profile[field];
     if (typeof current === 'number' && typeof delta === 'number') {
-      Object.assign(actor.profile, { [field]: afterEffect(field, current, delta) });
+      Object.assign(actor.profile, { [field]: afterEffect(field, current, delta,false,actor.profile.growthProgress??={}) });
     }
   }
   if (actor.profile.health <= 0) {
     actor.status = 'dead';
+    setVitalHealth(state,id,0);const npc=state.npcs.find(n=>n.id===id);if(npc)npc.deceased=true;
     if (state.queenState.holderNpcId === id) vacateThrone(state);
   }
 };
@@ -63,15 +66,15 @@ function targetFor(state: GameState, actorId: string, action: string, preferred:
   switch (COURT_ACTIONS[action].target) {
     case 'self': return actorId;
     case 'official': {
-      const choices = state.courtOfficials.filter((item) => action === 'courtier' ||
+      const choices = state.courtOfficials.filter((item) => isLiving(state,item.id) && (action === 'courtier' ||
         !state.court.marriageClaims[item.id] &&
-        !state.children.some((child) => [item.heirMatch.boy, item.heirMatch.girl].includes(child.spouse)));
+        !state.children.some((child) => isLiving(state,child.id) && [item.heirMatch.boy, item.heirMatch.girl].includes(child.spouse))));
       const connected = choices.find((item) => action === 'marriage' && (actor.allies[item.id] || 0) >= 45);
       return connected?.id || pick(choices, rng)?.id || '';
     }
-    case 'servant': return pick(state.palaceServants, rng)?.id || '';
-    case 'heir': return pick(state.otherHeirs.filter((heir) => action === 'flatter' ||
-      !heir.deceased && heir.adoptable && !heir.adopted && !state.court.adoptionClaims[heir.id]), rng)?.id || '';
+    case 'servant': return pick(state.palaceServants.filter(p=>isLiving(state,p.id)), rng)?.id || '';
+    case 'heir': return pick(state.otherHeirs.filter((heir) => isLiving(state,heir.id) && (action === 'flatter' ||
+      heir.adoptable && !heir.adopted && !state.court.adoptionClaims[heir.id])), rng)?.id || '';
     case 'rival': {
       const queen = state.queenState.holderNpcId;
       if (action === 'impeach') return state.pc.rankIdx === 7 ? 'pc' : queen;
@@ -87,6 +90,7 @@ function validAction(state: GameState, actorId: string, actionId: string, target
   const action = COURT_ACTIONS[actionId];
   const turn = courtTurn(state);
   if (!action || !a || a.status !== 'active' || !target || a.profile.silver < (reserved ? 0 : action.silver || 0)) return false;
+  if(['official','servant','heir'].includes(action.target)&&!isLiving(state,target))return false;
   if (action.hostile && neutralPact(state, actorId) && (target === 'pc' || actionId === 'turn_maid')) return false;
   if (!reserved && (a.ap < action.ap || action.item && !a.inventory[action.item])) return false;
   if (outer.has(action.location) && a.passUntil < turn) return false;
@@ -111,11 +115,11 @@ function validAction(state: GameState, actorId: string, actionId: string, target
     }
     case 'marriage':
       return !state.court.marriageClaims[target] && (a.allies[target] || 0) >= 45 &&
-        state.otherHeirs.some((child) => child.motherNpcId === actorId && child.age >= 15 && !child.spouse);
+        state.otherHeirs.some((child) => isLiving(state,child.id) && child.motherNpcId === actorId && child.age >= 15 && !child.spouse);
     case 'adoption': return a.profile.rankIdx >= 3 && !state.court.adoptionClaims[target] &&
       state.otherHeirs.some((heir) => heir.id === target && !heir.deceased && heir.adoptable && !heir.adopted);
     case 'audit': return a.evidence.includes(target) &&
-      state.courtOfficials.some((official) => ['刑律藩镇', '钱粮御史'].includes(official.faction) && (a.allies[official.id] || 0) >= 40) && (target === 'pc'
+      state.courtOfficials.some((official) => isLiving(state,official.id) && ['刑律藩镇', '钱粮御史'].includes(official.faction) && (a.allies[official.id] || 0) >= 40) && (target === 'pc'
       ? state.estate.shops.some((shop) => shop.owned && shop.status === 'open')
       : Object.values(state.court.actors[target]?.shops || {}).includes('open'));
     case 'bribe': {
@@ -132,7 +136,7 @@ function validAction(state: GameState, actorId: string, actionId: string, target
     case 'impeach': return a.evidence.includes(target) && state.queenState.status === 'active' &&
       (target === 'pc' ? state.pc.rankIdx === 7 : target === state.queenState.holderNpcId);
     case 'expose': return a.evidence.includes(target) || (target === 'pc' ? state.pc.maskCrack : state.court.actors[target]?.profile.maskCrack || 0) >= 75;
-    case 'turn_maid': return state.servants.some((maid) => maid.loyalty < 50 && !maid.bribedBy);
+    case 'turn_maid': return state.servants.some((maid) => isLiving(state,maid.id) && maid.loyalty < 50 && !maid.bribedBy);
     case 'poison': return target !== 'pc' ? a.profile.ruthless >= 400 && (a.allies[target] ?? 0) < 55 : (!state.playerPoison && turn >= 15 &&
       a.profile.ruthless >= 520 && (a.evidence.includes('pc') ||
         (state.npcs.find((npc) => npc.id === actorId)?.hostility ?? 0) >= 780));
@@ -146,7 +150,7 @@ function validAction(state: GameState, actorId: string, actionId: string, target
       a.profile.military >= 700 && a.profile.rankIdx >= 4 && turn - a.lastCoup >= 36 &&
       state.court.current?.plots.some((plot) => plot.actor === actorId && plot.stage >= 2 &&
         plot.status !== 'failed' && plot.steps[2] === 'coup') === true &&
-      state.courtOfficials.filter((officer) => (a.allies[officer.id] || 0) >= 60).length >= 2;
+      state.courtOfficials.filter((officer) => isLiving(state,officer.id) && (a.allies[officer.id] || 0) >= 60).length >= 2;
     default: return true;
   }
 }
@@ -214,7 +218,7 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
     case 'expose': apply(state, target, { maskCrack: 15, prestige: -4 }); break;
     case 'bribe': a.allies[target] = bounded((a.allies[target] || 0) + 22); break;
     case 'turn_maid': {
-      const maid = state.servants.find((row) => row.loyalty < 50 && !row.bribedBy);
+      const maid = state.servants.find((row) => isLiving(state,row.id) && row.loyalty < 50 && !row.bribedBy);
       if (maid) {
         maid.bribedBy = id;
         maid.loyalty = bounded(maid.loyalty - 10);
@@ -403,14 +407,13 @@ function settleMarket(state: GameState, turn: number, rng: () => number) {
   for (const [id, actor] of activeActors(state)) {
     if (state.xun === 0) {
       if (!actor.debt && actor.profile.silver >= 20 && actor.profile.health < 850) {
-        actor.profile.health = afterEffect('health', actor.profile.health, 2);
+        setVitalHealth(state,id,vitalHealth(state,id)+6);
         actor.profile.silver -= 5;
       }
       actor.profile.monthsInRank++;
-      actor.profile.silver += (RANKS[actor.profile.rankIdx]?.salary || 20) +
+      actor.profile.silver += monthlyAllowance(actor.profile.rankIdx).sal +
         Object.values(actor.shops).filter((status) => status === 'open').length * 17;
       if (actor.debt) actor.debt = Math.min(Number.MAX_SAFE_INTEGER, Math.ceil(actor.debt * 1.1));
-      if (state.month === 1) actor.profile.age++;
     }
     if (actor.debt && turn >= actor.loanDue) {
       if (actor.profile.silver >= actor.debt) {
@@ -432,6 +435,7 @@ function settleMarket(state: GameState, turn: number, rng: () => number) {
     }
     if (actor.profile.health <= 0) {
       actor.status = 'dead';
+      setVitalHealth(state,id,0);const npc=state.npcs.find(n=>n.id===id);if(npc)npc.deceased=true;
       if (state.queenState.holderNpcId === id) vacateThrone(state);
       continue;
     }

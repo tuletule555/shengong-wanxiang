@@ -1,4 +1,7 @@
 import { progressLife, considerSeparation, lifeCycle } from './mortality';
+import { ageWorldOneYear, setVitalHealth, vitalId, isLiving } from './vitals';
+import { fillOfficialVacancies } from './officeSuccession';
+import { startingAbilities } from './startingBalance';
 import { rollHomeVisit } from './imperialHome';
 import { recallExpiredOuting } from './outerAccess';
 import { imperialVisit } from './imperialVisits';
@@ -115,7 +118,7 @@ export function growChildrenOneYear(
   rng: () => number = Math.random
 ): void {
   ensureWorldRosters(state);
-  state.otherHeirs.filter(h=>!h.deceased).forEach((h) => {
+  state.otherHeirs.filter(h=>!h.deceased && vitalId(state,h.id)===h.id).forEach((h) => {
     h.age = (h.age ?? 4) + 1;
     if (h.age >= 18 && (!h.orientation || h.orientation === 'unset')) h.orientation = rollPalaceOrientation(h.gender, rng);
     if (h.age >= 15 && h.sprite === 'child_boy') h.sprite = 'hero_m6';
@@ -130,6 +133,9 @@ export function growChildrenOneYear(
         title: `${c.title}${c.name}初长成`,
         detail: `年满十五，性情与情愫渐明（${getOrientationLabel(c)}）。`
       });
+    }
+    if(c.id.startsWith('adopt_')){
+      const original=state.otherHeirs.find(h=>h.id===c.id.slice(6));if(original)original.age=c.age;
     }
   });
 }
@@ -164,7 +170,7 @@ export function birthNewChild(
     support: 280,
     nurseSafe: 90,
     titled: false,
-    spouse: realFatherName ? `（生父隐秘：${realFatherName}）` : ''
+    spouse: '', realFatherName: realFatherName || undefined
   };
   const cycle=lifeCycle(state);
   if(state.pc.health<350){
@@ -349,7 +355,7 @@ export function checkMonthlyRankAndDanger(
   if (state.pc.rankIdx < 6) {
     const rule = promotionRequirements(state);
     if (rule && !state.crisis.active && !seniorRankSupport(state)) {
-      const childBonus = Math.min(2, state.children.length);
+      const childBonus = Math.min(2, state.children.filter(c=>!c.deceased&&c.health>0).length);
       const { favor, prestige, suspicion, monthsInRank } = state.pc;
       const qualified = suspicion < 550 && favor >= rule.favor && prestige >= rule.prestige;
       const regularPass = qualified && monthsInRank >= rule.months &&
@@ -414,6 +420,7 @@ export function checkMonthlyRankAndDanger(
   // 双向收买机制
   const rivalPool = state.npcs.filter((n) => isActiveConsort(state, n) && !n.allied && (n.hostility ?? 0) >= 450);
   (state.servants || []).forEach((sv) => {
+    if (!isLiving(state,sv.id)) return;
     if (sv.bribedBy) {
       state.pc.suspicion = Math.min(1000, (state.pc.suspicion ?? 0) + 70);
       state.chronicles.unshift({
@@ -437,7 +444,7 @@ export function checkMonthlyRankAndDanger(
     if (!canSocializeWithNpc(state, n)) return;
     if ((n.bond ?? 0) >= 750 || n.allied) {
       if (n.id === 'queen') { state.pc.silver += 50; bonusMsgs.push('谢皇后照拂(+50两)'); }
-      else if (n.id === 'wen') { state.pc.health = Math.min(1000, state.pc.health + 40); bonusMsgs.push('温叙白赠补药(体质+40)'); }
+      else if (n.id === 'wen') { const before=state.pc.health;setVitalHealth(state,'pc',before+12);if(state.pc.health>before)bonusMsgs.push('温太医照料(体质+'+(state.pc.health-before)+')'); }
       else if (n.id === 'rom_concubine') { state.pc.cunning = Math.min(1000, state.pc.cunning + 2); bonusMsgs.push('苏婉清递密报(心计提升)'); }
       else if (n.id === 'rom_minister') { state.pc.popularity = Math.min(1000, state.pc.popularity + 3); bonusMsgs.push('裴清晏清流美言(民望提升)'); }
       else if (n.id === 'rom_prince') {
@@ -449,7 +456,7 @@ export function checkMonthlyRankAndDanger(
       else if (n.id === 'lu') { state.pc.military = Math.min(1000, state.pc.military + 2); bonusMsgs.push('陆沉舟暗控禁军(兵权提升)'); }
     }
   });
-  if ((state.servants || []).some((s) => s.id === 'sv_wanqing')) {
+  if ((state.servants || []).some((s) => s.id === 'sv_wanqing' && isLiving(state,s.id))) {
     state.pc.beauty = Math.min(1000, state.pc.beauty + 2);
     bonusMsgs.push('绣娘晚晴制新装(容貌提升)');
   }
@@ -477,7 +484,7 @@ export function checkMonthlyRankAndDanger(
   const haters = state.npcs.filter((npc) => isActiveConsort(state, npc) && npc.hostility >= 600);
   if (haters.length && !state.crisis.active && rng() < 0.15) {
     const foe = haters[Math.floor(rng() * haters.length)];
-    const hasBitao = (state.servants || []).some((s) => s.id === 'sv_bitao');
+    const hasBitao = (state.servants || []).some((s) => s.id === 'sv_bitao' && isLiving(state,s.id));
     if (hasBitao && rng() < 0.45) {
       toasts.push(`膳房宫女碧桃及时识破了「${foe.name}」暗中克扣炭火与动手脚的伎俩，化险为夷！`);
     } else {
@@ -601,6 +608,7 @@ export function attemptDeposeQueen(
   if (!consumeAp(state, 1, rng)) {
     return { ok: false, success: false, toast: '本旬行动点已耗尽，请点击右上角推进至下一旬' };
   }
+  lockAction(state,'depose-queen',12);
   const holderId = state.queenState.holderNpcId;
   const qNpc = state.npcs.find((n) => n.id === holderId);
   const chance = calcDeposeQueenChance(state);
@@ -749,21 +757,11 @@ export function advanceXun(
     if (newYear) {
       state.month = 1;
       state.year++;
-      state.pc.age++;
-      state.emp.age++;
-      if(dowagerAlive(state))state.dowager.age++;
-      for (const npc of state.npcs) {
-        if(npc.deceased)continue;
-        if (npc.id === 'emperor') npc.age = state.emp.age;
-        else if (npc.id === 'dowager') npc.age = state.dowager.age;
-        else if (!state.court.actors[npc.id]) npc.age++;
-      }
-      for (const official of state.courtOfficials) if(!official.deceased)official.age++;
-      for(const staff of [...state.palaceServants,...state.servants])if(!staff.deceased)staff.age=(staff.age??38)+1;
+      ageWorldOneYear(state);
       growChildrenOneYear(state, rng);
     }
     state.consort.avoidConceive = false;
-    const { upkeep, sal } = monthlyAllowance(state.pc.rankIdx);
+    const { upkeep, sal } = monthlyAllowance(state.pc.rankIdx,state.pc.courtesyTitle);
     state.pc.silver += sal;
 
     const pregRes = processPregnancyMonth(state, false, rng);
@@ -782,7 +780,7 @@ export function advanceXun(
     if (monthlyRes.triggerTyrantEvent) result.triggerTyrantEvent = true;
 
     if (state.pc.health <= 0) {
-      result.fatalEndingId = state.playerPoison ? 'end_murder' : 'end_poison';
+      result.fatalEndingId = state.playerPoison ? 'end_murder' : 'end_natural';
       result.fatalEndingNote = state.playerPoison ? '暗毒转重，太医院终未能赶及。' : '长年深宫劳顿加之暗疾侵蚀，体质耗尽油尽灯枯，香消玉殒于翠微宫。';
       result.sfx = 'warn';
       return result;
@@ -799,6 +797,7 @@ export function advanceXun(
   }
 
   progressLife(state);
+  if(state.xun===0)fillOfficialVacancies(state);
   considerSeparation(state);
   if(state.pc.health<=0){
     const murdered=state.lifeCycle?.plot?.kind==='separate'&&state.lifeCycle.plot.status==='completed';
@@ -836,8 +835,11 @@ export function evaluateQualifiedEndings(state: GameState): { id: string; note: 
   const ownedShops = (state.estate.shops || []).filter((s) => s.owned && s.status !== 'closed').length;
   const dirtCount = state.npcs.filter((npc) => npc.dirtHeld && isActiveConsort(state, npc)).length;
   const yearsOfPractice = (prefix: string) => Object.keys(state.storyHistory).filter((key) => key.startsWith(prefix)).length;
-  const yearsOfPoetry = new Set(state.chronicles.filter((entry) => entry.title === '飞花令夺魁')
-    .map((entry) => entry.date.split('年')[0])).size;
+  const poetryYears=new Set(Object.keys(state.storyHistory).filter(k=>k.startsWith('poetry-champion-')).map(k=>Number(k.slice(16))));
+  for(const entry of state.chronicles.filter(e=>e.title==='飞花令夺魁')){
+    const year=Number(entry.date.match(/(\d+)年/)?.[1]);if(Number.isFinite(year))poetryYears.add(year);
+  }
+  const yearsOfPoetry = poetryYears.size;
   const settledMonths = new Set(state.estate.ledger.filter((entry) => entry.text.includes('净结算'))
     .map((entry) => entry.date)).size;
   const dowager = dowagerAlive(state) ? state.npcs.find((n) => n.id === 'dowager') : undefined;
@@ -915,7 +917,7 @@ export function deduceNextDynasty(
     'end_prison_debt'
   ];
   const pcFallen = fallenEndings.includes(state.lastEndingId) || state.pc.health <= 100;
-  const mySons = (state.children || []).filter((c) => c.gender === 'male');
+  const mySons = (state.children || []).filter((c) => c.gender === 'male' && isLiving(state,c.id));
   const canPcBeDowager = !pcFallen && (mySons.length > 0 || state.pc.rankIdx >= 7);
 
   const princePool = [
@@ -931,7 +933,7 @@ export function deduceNextDynasty(
       sonObj: c
     })),
     ...state.otherHeirs
-      .filter((h) => h.gender === 'male')
+      .filter((h) => h.gender === 'male' && !h.adopted && isLiving(state,h.id))
       .map((h) => ({
         id: h.id,
         name: h.name,
@@ -1178,7 +1180,7 @@ export function launchSecondGen(
   const newLook = femaleLooks[Math.floor(rng() * femaleLooks.length)]?.id || 'hero_f19';
   const newPcName = generateRandomPcName('female', '', rng);
   state.pc = {
-    ...state.pc, lastMaskTurn: undefined, merit: false, courtesyTitle:undefined,
+    ...state.pc, growthProgress:undefined, lastMaskTurn: undefined, merit: false, courtesyTitle:undefined,
     name: newPcName,
     gender: 'female',
     age: 17,
@@ -1202,9 +1204,11 @@ export function launchSecondGen(
     favor: 360,
     suspicion: 180
   };
+  Object.assign(state.pc,startingAbilities(rng),{favor:130,family:210});
   state.estate.debt = 0;
   state.estate.auditRisk = 10;
   state.estate.collectedMonth = 0;
+  state.estate.interestMonth = undefined;
   state.estate.lastRecognition = undefined;
   state.estate.ledger = [];
   state.dynastyNote = `第${nextGen}世 · 新帝${empName} · 慈宁${oldPcName[0]}太后`;

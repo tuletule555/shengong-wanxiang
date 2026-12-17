@@ -74,6 +74,7 @@ export function answerContest(s: GameState, answer: number | string) {
     silver:champion?(c.difficulty === 'rare' ? 120 : 75):win?25:0 });
   c.feedback += '\n五轮答对' + c.score + '/5，最长连对' + c.best + '轮。' +
     (champion ? (c.difficulty === 'rare' ? '冷僻典章五轮直填全中，赐彩头一百二十两。' : '无提示通关御前争魁，赐彩头七十五两。') : win ? '满堂称善，获彩头二十五两。' : '落席温卷，下回再来。');
+  if(champion)s.storyHistory['poetry-champion-'+s.year]={result:'won',turn:currentTurn(s)};
   if(champion) s.chronicles.unshift({ date:s.era+s.year+'年·'+s.month+'月',title:'飞花令夺魁',
     detail:'御前五轮行令，不借提示全中。诗文、辨字与典故俱过关。' });
 }

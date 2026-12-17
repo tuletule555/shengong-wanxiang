@@ -170,7 +170,7 @@ describe('核心引擎零 DOM 逻辑与已修复运行时 Bug 回归测试', () 
     expect(state.estate.debt).toBe(380);
     const settle = settleEstateMonth(state, () => 0.5);
     expect(settle.ok).toBe(true);
-    expect(state.estate.debt).toBe(Math.round(380 * 1.1));
+    expect(state.estate.debt).toBe(380); // Interest runs at month-end, independent of opening the ledger.
     state.pc.silver = 1000;
     expect(repayDebt(state).ok).toBe(true);
     expect(state.estate.debt).toBe(0);

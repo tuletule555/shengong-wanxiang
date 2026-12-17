@@ -2,6 +2,8 @@ import type { ConsortState, FxRecord, GameState, NpcState, PregnancyState } from
 import { currentTurn, isActiveConsort } from './actionLimits';
 import { masks } from './appearances';
 import { addMaskCrack, applyFx, getMaskMods } from './formulas';
+import { conceptionChance } from './startingBalance';
+import { setVitalHealth } from './vitals';
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
@@ -120,7 +122,7 @@ export function rollGreenTablet(state: GameState, rng: () => number = Math.rando
     }
   }
   const strain = callsSomeone ? -14 : 6;
-  state.emp.health = state.emp.health <= 0 ? 0 : clamp(state.emp.health + strain - Number(state.emp.age > 55), 0, state.emp.persId === 'emp_weak' ? 630 : 955);
+  setVitalHealth(state,'emperor',state.emp.health <= 0 ? 0 : clamp(state.emp.health + strain - Number(state.emp.age > 55), 0, state.emp.persId === 'emp_weak' ? 630 : 955));
   consort.summoned = summoned;
   consort.source = summoned ? '敬事房翻牌' : '';
   consort.bribed = false;
@@ -241,7 +243,7 @@ export function resolveConsortStay(state: GameState, rng: () => number = Math.ra
   if (state.pc.gender === 'female' && !state.pregnancy.active && !state.consort.avoidConceive) {
     const tea = state.items.find((item) => item.id === 'med_fertility_tea' && item.qty > 0);
     if (tea) tea.qty--;
-    const chance = clamp(0.08 + state.pc.health * 0.0002 + (tea ? 0.16 : 0) - Math.max(0, state.emp.age - 42) * 0.004, 0.04, 0.45);
+    const chance = conceptionChance(state.pc.age,state.emp.age,state.pc.health,0.08+state.pc.health*.0002+(tea?.16:0));
     if (rng() < chance) {
       const pregnancy: PregnancyState = {
         active: true, discovered: false, month: 0, protected: false, risk: 0, symptomHinted: false,

@@ -1,31 +1,36 @@
 import type { GameState } from '@/types/game';
+import { isLiving } from './vitals';
+import { coupBlock } from './palaceAccess';
 
 export function hasEndingItem(state: GameState, id: string) {
   return state.items.some((item) => item.id === id && item.qty > 0);
 }
 
 export function trustedOfficials(state: GameState, threshold = 720) {
-  return state.courtOfficials.filter((official) => !official.deceased && official.bond >= threshold && official.clanRel !== 'feud').length;
+  return state.courtOfficials.filter((official) => isLiving(state,official.id) && official.bond >= threshold && official.clanRel !== 'feud').length;
+}
+
+export function hasSuccessionLead(state:GameState,support:number) {
+  const rival=Math.max(60,...state.otherHeirs.filter(h=>isLiving(state,h.id)&&!h.adopted&&h.gender==='male').map(h=>h.support));
+  return support>=rival+50 || support>=950&&support>=rival&&state.pc.prestige>=900&&trustedOfficials(state)>=3;
 }
 
 export function successionReady(state: GameState) {
-  const rivalSupport = Math.max(60, ...state.otherHeirs.filter((heir) => heir.gender === 'male' && !heir.adopted)
-    .map((heir) => heir.support));
-  return state.year >= 5 && (state.emp.age >= 50 || state.emp.age >= 42 && state.coup.empWeakened) &&
+  return !state.terminal && !state.crisis.active && state.pc.health>0 && !state.emp.deceased && !state.pc.courtesyTitle && state.pc.rankIdx<8 && state.year >= 5 && (state.emp.age >= 50 || state.emp.age >= 42 && state.coup.empWeakened) &&
     state.pc.rankIdx >= 6 && trustedOfficials(state) >= 2 &&
-    state.children.some((heir) => !heir.deceased && heir.gender === 'male' && heir.age >= 15 && heir.support >= Math.max(780, rivalSupport + 50) &&
+    state.children.some((heir) => isLiving(state,heir.id) && heir.gender === 'male' && heir.age >= 15 && heir.support >= 780 && hasSuccessionLead(state,heir.support) &&
       heir.virtue >= 700 && heir.health >= 500 && heir.titled);
 }
 
 export function canTakeThrone(state: GameState) {
-  return state.pc.military >= 800 && state.pc.popularity >= 700 && trustedOfficials(state) >= 2 &&
+  return !coupBlock(state) && state.pc.military >= 800 && state.pc.popularity >= 700 && trustedOfficials(state) >= 2 &&
     hasEndingItem(state, 'rare_edict_blank');
 }
 
 export function canHoldRegency(state: GameState) {
   const minister = state.relationships.rom_minister?.committed && state.storyHistory.minister_names;
-  return state.pc.rankIdx >= 5 && state.pc.ruthless >= 650 && trustedOfficials(state) >= (minister ? 1 : 2) &&
-    state.children.some((heir) => heir.gender === 'male' && heir.age >= 6 && heir.virtue >= 600 && heir.support >= 700);
+  return !coupBlock(state) && state.pc.rankIdx >= 5 && state.pc.ruthless >= 650 && trustedOfficials(state) >= (minister ? 1 : 2) &&
+    state.children.some((heir) => isLiving(state,heir.id) && heir.gender === 'male' && heir.age >= 6 && heir.age < 15 && heir.health>=500 && heir.virtue >= 600 && heir.support >= 700);
 }
 
 export function hiddenEndingAt(state: GameState, location: string) {

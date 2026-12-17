@@ -14,8 +14,10 @@ import { applyFx } from './formulas';
 import { drawDialogue } from './dialogue';
 import { canonicalPerson, ensurePalaceLife, rememberPerson } from './palaceLife';
 import { characterAccess, recreatedLines } from './worldIdentity';
+import { isLiving } from './vitals';
 
 export function lifePerson(s: GameState, id: string) {
+  if(!isLiving(s,id))return;
   if(!characterAccess(s,id))return;
   if(s.npcs.some(n=>n.id===id&&!n.unlocked))return;
   if([...s.npcs,...s.courtOfficials,...s.palaceServants,...s.servants,...s.children,...s.otherHeirs].some(p=>p.id===id&&p.deceased))return;

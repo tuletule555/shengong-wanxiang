@@ -3,6 +3,7 @@ import OfficialBrief from '@/components/OfficialBrief.vue';
 import { officialRequestBlock } from '@/engine/worldIdentity';
 import { contactKey } from '@/engine/courtCareers';
 import { appearance } from '@/engine/appearances';
+import { isLiving, vitalAge, vitalHealth } from '@/engine/vitals';
 import { computed } from 'vue';
 import { X } from 'lucide-vue-next';
 import { getHeadUrl } from '@/data/assets';
@@ -259,7 +260,7 @@ const palaceSv = computed(() =>
 function palaceSvAction(act: 'bribe' | 'perk' | 'li_mood' | 'li_whisper') {
   const s = palaceSv.value;
   if(s?.deceased)return;
-  if (!s) return;
+  if (!s || s.deceased || store.state.terminal || store.state.crisis.active) return;
   if (act === 'bribe') {
     const block = servantBribeBlock(store.state, s);
     if (block) return store.showToast(block);
@@ -322,18 +323,20 @@ function palaceSvAction(act: 'bribe' | 'perk' | 'li_mood' | 'li_whisper') {
 
 // --- 本殿宫人 + 反间 + 收编 4 人 ---
 const availRecruits = computed(() =>
-  RECRUITABLE_SERVANTS.filter((r) => !store.state.servants.some((s) => s.id === r.id))
+  RECRUITABLE_SERVANTS.filter((r) => isLiving(store.state,r.id) && !store.state.servants.some((s) => s.id === r.id))
 );
 
 function ownServantAct(svId: string, act: 'reward' | 'task' | 'check' | 'feed_fake' | 'punish') {
   const idx = store.state.servants.findIndex((s) => s.id === svId);
   const s = store.state.servants[idx];
-  if (!s) return;
+  if (!s || s.deceased || store.state.terminal || store.state.crisis.active) return;
 
   if (act === 'reward') {
     if (store.state.pc.silver < 25) return store.showToast('赏银不足 25 两');
+    if (s.loyalty>=90) return store.showToast('单凭赏银已难再增忠心，请靠共事与守诺维系。');
+    if (!store.startTimedAction(`servant-reward:${svId}`,3)) return;
     store.state.pc.silver -= 25;
-    s.loyalty = Math.min(100, s.loyalty + 15);
+    s.loyalty = Math.min(90, s.loyalty + (s.loyalty>=75?3:6));
     store.sfx('reward');
     store.showToast(`赏赐「${s.name}」25两，忠诚升至 ${s.loyalty}`);
   } else if (act === 'task') {
@@ -395,7 +398,7 @@ function ownServantAct(svId: string, act: 'reward' | 'task' | 'check' | 'feed_fa
 
 function recruitServant(id: string) {
   const tpl = RECRUITABLE_SERVANTS.find((r) => r.id === id);
-  if (!tpl || store.state.servants.some((servant) => servant.id === id)) return;
+  if (!tpl || !isLiving(store.state,id) || store.state.terminal || store.state.crisis.active || store.state.servants.some((servant) => servant.id === id)) return;
   if (store.state.pc.silver < tpl.cost) return store.showToast(`收编需银 ${tpl.cost} 两`);
   store.state.pc.silver -= tpl.cost;
   store.state.servants.push({
@@ -406,7 +409,8 @@ function recruitServant(id: string) {
     loyalty: tpl.loyalty,
     clever: tpl.clever,
     ambition: tpl.ambition,
-    perk: tpl.perk
+    perk: tpl.perk,
+    age:vitalAge(store.state,id),health:vitalHealth(store.state,id)
   });
   store.sfx('reward');
   store.showToast(`成功收编特色宫人「${tpl.name}」入翠微宫！`);

@@ -180,11 +180,18 @@ function manageSubordinate(id: string, kind: 'reward' | 'scold') {
   if (!palaceUnlocked.value) return store.showToast('晋升至嫔后方可管辖同宫小主。');
   const sb = store.state.subordinates.find((x) => x.id === id);
   if (!sb) return;
+  const person=store.state.npcs.find(n=>n.name===sb.name);
+  if(person?.deceased)return store.showToast('故人已逝，不能再赏罚。');
   if (kind === 'reward') {
     if (store.state.pc.silver < 30) return store.showToast('赏赐需银 30 两');
+    const proven=person&&person.bond>=700&&person.hostility<250&&store.state.year>=3&&
+      ((store.state.relationships[person.id]?.trust??0)>=4||store.state.life.pacts.some(p=>p.person===person.id&&p.status==='active'));
+    if(sb.loyalty>=78&&!proven)return store.showToast('还须相处至第三年、交情700、敌意低于250，并有信任4或履行中的盟约，才肯效忠。');
+    if(sb.vassal)return store.showToast('对方已应下效忠，不必反复赏银。');
+    if(!store.startTimedAction('subordinate-reward:'+id,6))return;
     store.state.pc.silver -= 30;
-    sb.loyalty = Math.min(100, sb.loyalty + 16);
-    if (sb.loyalty >= 80) sb.vassal = true;
+    sb.loyalty = Math.min(proven?90:78, sb.loyalty + 5);
+    if(proven&&sb.loyalty>=80)sb.vassal=true;
     store.sfx('reward');
     store.showToast(`赏赐「${sb.name}」，忠诚升至 ${sb.loyalty}${sb.vassal ? '（已收为死忠附庸！）' : ''}`);
   } else {
@@ -427,7 +434,7 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
       <div v-if="phoenixTab === 'rank'" class="space-y-2.5">
         <div class="parchment-subcard rounded-2xl p-3 space-y-1">
           <div class="font-bold text-sm">
-            当前位分：{{ store.currentRank.name }}（月例净入 {{ monthlyAllowance(store.state.pc.rankIdx).sal }} 两 · 在位 {{ store.state.pc.monthsInRank }} 月）
+            当前位分：{{ store.currentRank.name }}（月例净入 {{ monthlyAllowance(store.state.pc.rankIdx,store.state.pc.courtesyTitle).sal }} 两 · 在位 {{ store.state.pc.monthsInRank }} 月）
           </div>
           <div class="sheet-muted">当前特权：{{ store.currentRank.power }}</div>
           <p v-if="seniorRankSupport(store.state)" class="sheet-muted">{{ seniorRankSupport(store.state) }}。交情700且敌意低于300的知己、交情650且无宿仇的朝臣各计一份，民望700另计一份。</p>

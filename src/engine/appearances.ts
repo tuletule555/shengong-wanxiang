@@ -1,6 +1,7 @@
 import type { GameState, PcState } from '@/types/game';
 import { MASKS } from '@/data/items';
 import { courtTurn, rngFor } from './courtPlan';
+import { isLiving, vitalHealth } from './vitals';
 
 // 负值示弱，正值掩病。越接近破相，伪装越不可信。
 export const masks: Record<string, { offset: number; intercept: number; cost: number }> = {
@@ -31,6 +32,7 @@ export function maskTrade(id: string) {
 }
 
 export function appearance(s: GameState, n: { id: string; age?: number; health?: number }) {
+  if(!isLiving(s,n.id))return '已故';
   const a = s.court.actors[n.id];
   if (a?.status === 'dead' || s.npcs.some(person=>person.id===n.id&&person.deceased)||[...s.courtOfficials,...s.palaceServants,...s.servants].some(person=>person.id===n.id&&person.deceased)||[...s.children,...s.otherHeirs].some(person=>person.id===n.id&&person.deceased)) return '已故';
   const emperor = n.id === 'emperor';
@@ -38,7 +40,7 @@ export function appearance(s: GameState, n: { id: string; age?: number; health?:
   const seed = s.court.id + ':' + n.id;
   const estimate = 690 + rngFor(seed)() * 260 - Math.max(0, (n.age ?? 30) - 40) * 5;
   const persisted=[...s.npcs,...s.courtOfficials,...s.children,...s.otherHeirs,...s.palaceServants,...s.servants].find(person=>person.id===n.id)?.health;
-  const base = emperor ? s.emp.health : p?.health ?? persisted ?? n.health ?? estimate;
+  const base = emperor ? s.emp.health : p?.health ?? persisted ?? n.health ?? vitalHealth(s,n.id) ?? estimate;
   const offset = emperor ? (s.emp.reserve - 40) * 4 : p && p.maskCrack < 85 ?
     (masks[p.maskId]?.offset ?? 0) * (1 - p.maskCrack / 85) : 0;
   const noise = Math.round(rngFor(seed + ':' + courtTurn(s))() * 60) - 30;

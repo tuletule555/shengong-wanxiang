@@ -5,6 +5,7 @@ import { applyFx } from './formulas';
 import { consumeAp } from './progression';
 import { addChronicle } from './stateFactory';
 import { ensurePalaceLife, rememberPerson } from './palaceLife';
+import { isLiving, vitalAge, vitalHealth } from './vitals';
 
 const wait = (s: GameState, key: string) => Math.max(0, (s.actionReadyTurns[key] ?? 0) - currentTurn(s));
 export const contactKey = (id: string) => 'court-contact:' + id;
@@ -20,7 +21,8 @@ const backer = (s: GameState, except: string, faction?: string) => s.courtOffici
 export function currentBrief(s: GameState) {
   const entry = s.storyHistory[briefKey];
   if (!entry || currentTurn(s) - entry.turn > 6) return;
-  const owner = s.courtOfficials.find(o => o.id === entry.result);
+  const owner = s.courtOfficials.find(o => o.id === entry.result && !o.deceased);
+  if(!owner)delete s.storyHistory[briefKey];
   if (owner) return { owner, started: entry.turn, remaining: entry.turn + 6 - currentTurn(s) };
 }
 
@@ -116,7 +118,7 @@ export function pupilStatus(s: GameState, p: Prospect) {
   const trust = record?.trust ?? 0;
   const ready = !!next && !official && training >= threshold && !remaining;
   const waitFor = cooling(wait(s, fundingKey));
-  const common = official || !next ? '已入仕' : limited(s, 1);
+  const common = !isLiving(s,p.id) ? '故人已逝，不能再赴试与入仕' : official || !next ? '已入仕' : limited(s, 1);
   const trainingBlock = common || waitFor || (training >= threshold ? '功课已足，静候考期' : '');
   const need = 420 + stage * 60;
   return { stage, next, remaining, threshold, training, trust, ready, official, friend, need, skill,
@@ -172,7 +174,7 @@ export function supportPupil(s: GameState, id: string, mode: PatronChoice) {
       const clan = p.name[0];
       s.courtOfficials.push({
         id, name: p.name, title: p.title, rank: '初授', faction: p.faction, sprite: p.sprite,
-        age: p.age + s.year - 1, power: 45, bond, clanRel: loyal ? 'ally' : 'neutral',
+        age: s.lifeCycle?.supporting?.[id] ? vitalAge(s,id) : p.age + s.year - 1, health:vitalHealth(s,id), power: 45, bond, clanRel: loyal ? 'ally' : 'neutral',
         heirMatch: { boy: clan + '氏族侄', girl: clan + '氏族侄女' },
         bio: '昔日' + p.start + '。' + record.choices.join('，') + '。' +
           (loyal ? '他记得你一路亲授的恩义，愿与母族结交。' : '他愿登门致谢，谈到仕途仍有自己的打算。'),

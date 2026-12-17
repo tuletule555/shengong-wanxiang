@@ -207,19 +207,19 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
       traitIds: ['trait_sharp', 'trait_herbal'],
       maskId: 'mask_innocent',
       maskCrack: 18,
-      beauty: 480,
-      cunning: 460,
-      talent: 480,
+      beauty: 300,
+      cunning: 210,
+      talent: 230,
       health: 840,
-      luck: 450,
-      prestige: 155,
-      ruthless: 220,
+      luck: 330,
+      prestige: 65,
+      ruthless: 120,
       mood: 820,
       silver: 450,
-      family: 350,
-      popularity: 220,
-      military: 150,
-      favor: 580,
+      family: 210,
+      popularity: 60,
+      military: 20,
+      favor: 130,
       suspicion: 240
     },
     emp: { health: 780, reserve: 50, taste: 50, name: '萧景琰', age: 24, orientation: 'both', persId: 'emp_suspicious', tyranny: 64 },
@@ -428,7 +428,7 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
       p.pc.traitIds = p.pc.traits;
     }
     if (legacy) migrateScores(p.pc);
-    state.pc = { ...state.pc, ...p.pc };
+    state.pc = { ...state.pc, ...p.pc, growthProgress:p.pc.growthProgress };
     // 防御旧档 off-by-one rankIdx 越界
     state.pc.rankIdx = Math.max(0, Math.min(RANKS.length - 1, state.pc.rankIdx));
   }
@@ -440,7 +440,7 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   if (state.crisis.active && typeof p.crisis?.lastStartedTurn !== 'number') {
     state.crisis.lastStartedTurn = courtTurn(state);
   }
-  if (p.estate) state.estate = { ...state.estate, ...p.estate };
+  if (p.estate) state.estate = { ...state.estate, ...p.estate, interestMonth:p.estate.interestMonth };
   if (p.pregnancy) state.pregnancy = { ...state.pregnancy, ...p.pregnancy };
   state.consort = { ...createConsortState(), ...p.consort };
   state.homeVisit = p.homeVisit;

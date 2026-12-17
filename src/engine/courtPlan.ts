@@ -11,6 +11,7 @@ import { acceptLifeAgenda, emptyPalaceLife, ensurePalaceLife, lifeDigest, makeLi
 import { initializePalaceFamily, rollPalaceOrientation } from './palaceBirths';
 import { banquetThemes, petitions } from '@/data/palaceLife';
 import { applyIdentityHints, dowagerAlive, identityCandidates, syncDowager, validIdentityHints } from './worldIdentity';
+import { initializeVitalBodies } from './vitals';
 
 export const bounded = (n: number, min = 0, max = 100) => Math.max(min, Math.min(max, n));
 export const courtTurn = (state: GameState) => ((state.year - 1) * 12 + state.month - 1) * 3 + state.xun;
@@ -98,7 +99,7 @@ function addActors(state: GameState, births: CourtBirth[]) {
     if (!npc) continue;
     const rank = visibleRank(npc.title);
     const origin = ORIGINS.find((entry) => entry.id === birth.origin) || ORIGINS[0];
-    const base = 45 + rank * 4;
+    const base = 24 + rank * 4;
     const rng = rngFor(state.court.id + birth.actor);
     const attribute = (adj = 0) => 10 * bounded(base + adj + Math.floor(rng() * 13) - 6, 20, 84);
     const primary = rank >= 4 ? 'scheme_doll' : 'gift_tea';
@@ -108,14 +109,14 @@ function addActors(state: GameState, births: CourtBirth[]) {
     const inventory = Object.fromEntries(supplies.slice(0, 2 + Math.floor(rng() * 3)).map((id) => [id, 1]));
     const actor: CourtActor = {
       profile: {
-        ...state.pc, lastMaskTurn: undefined, merit: false, name: npc.name, gender: npc.gender ?? 'female', age: npc.age, lookId: npc.sprite,
+        ...state.pc, growthProgress:undefined, lastMaskTurn: undefined, merit: false, name: npc.name, gender: npc.gender ?? 'female', age: npc.age, lookId: npc.sprite,
         rankIdx: rank, monthsInRank: 0, originId: origin.id, persId: birth.personality,
         traitIds: [...birth.traits], maskId: birth.mask, maskCrack: bounded(18 - birth.tilt, 8, 30),
-        beauty: attribute(), cunning: attribute(birth.tilt), talent: attribute(), health: attribute(15),
-        luck: attribute(), prestige: attribute(-10), ruthless: attribute(-16), mood: attribute(10),
+        beauty: attribute(4), cunning: attribute(birth.tilt), talent: attribute(), health: attribute(43-rank*2),
+        luck: attribute(6), prestige: attribute(-10), ruthless: attribute(-10), mood: attribute(40-rank*2),
         silver: bounded(origin.silver + rank * 30 + birth.tilt * 3, 80, 480),
-        family: 10 * bounded(origin.family + rank * 2, 10, 72), military: attribute(-34),
-        popularity: attribute(-22), favor: attribute(birth.tilt - 5), suspicion: attribute(-23)
+        family: 6 * bounded(origin.family + rank * 3, 8, 90), military: 5 * bounded(rank*3+Math.floor(rng()*12)-4,0,60),
+        popularity: attribute(-14), favor: attribute(birth.tilt - 10), suspicion: 80+Math.floor(rng()*161)
       },
       status: 'active', ap: 3, inventory, debt: 0, shops: {}, allies: { [birth.official]: rank > 3 ? 42 : 28 },
       evidence: [], passUntil: -1, secret: birth.secret, holdings: {}, margin: 0, marginDue: 0, loanDue: -1, lastCoup: -36
@@ -175,6 +176,7 @@ export function initCourt(state: GameState, aiEnabled = false, id?: string, newF
   if (newFamily) state.life = emptyPalaceLife();
   const births = creationPool(state);
   addActors(state, births);
+  initializeVitalBodies(state);
   ensurePalaceLife(state);
   courtFact(state, { actor: 'pc', target: '', kind: 'birth', detail: '新人入宫，六宫重排座次。', public: true });
   for (const [id, actor] of activeActors(state)) {

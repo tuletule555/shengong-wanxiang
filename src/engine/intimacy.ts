@@ -5,6 +5,7 @@ import { royalCompanion } from './royalRelationships';
 import { applyFx } from './formulas';
 import { officialOrientation, officialTemper } from './officialAffections';
 import { rngFor } from './courtPlan';
+import { conceptionChance } from './startingBalance';
 
 export function intimatePartner(s:GameState,id:string){
  if(s.pc.age<18||s.terminal||s.crisis.active||s.pc.health<=0)return;
@@ -75,7 +76,7 @@ export function resolveIntimateChoice(s:GameState,index:number){
   s.affair.risk=Math.min(100,s.affair.risk+6+(s.emp.persId==='emp_obsessive'?4:0));
   s.affair.lastPartnerName=p.name;
   if(s.pc.gender==='female'&&p.gender==='male'&&!s.pregnancy.active&&!s.consort.avoidConceive&&
-    rngFor(s.court.id+':private-pregnancy:'+meta.id+':'+meta.turn)()<0.14){
+    rngFor(s.court.id+':private-pregnancy:'+meta.id+':'+meta.turn)()<conceptionChance(s.pc.age,p.person.age,s.pc.health,.14)){
    s.pregnancy={active:true,discovered:false,month:0,protected:false,risk:0,symptomHinted:false,isAffair:true,
     fatherName:p.name,empCoverOk:false,poisoned:null};
   }

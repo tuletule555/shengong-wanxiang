@@ -2,8 +2,8 @@ import type { GameState } from '@/types/game';
 import { RANKS } from '@/data/items';
 import { applyFx } from './formulas';
 
-export function monthlyAllowance(rank: number) {
-  const gross = RANKS[rank]?.salary || 20;
+export function monthlyAllowance(rank: number, courtesyTitle?:string) {
+  const gross = courtesyTitle==='先帝太妃'?160:courtesyTitle==='太后'?600:RANKS[rank]?.salary || 20;
   const upkeep = Math.round(gross * ([0, 0, 0, 0.2, 0.35, 0.5, 0.6, 0.65, 0.65][rank] ?? 0));
   return { upkeep, sal: gross - upkeep };
 }
@@ -20,8 +20,10 @@ export interface EstateSettleResult {
 
 // Collect once per calendar month, even when the owner skips the ledger.
 export function accrueLoanInterest(state: GameState) {
-  if (!state.estate.debt || state.estate.collectedMonth === state.year * 12 + state.month) return;
+  const month = state.year * 12 + state.month;
+  if (!state.estate.debt || state.estate.interestMonth === month) return;
   state.estate.debt = Math.min(Number.MAX_SAFE_INTEGER, Math.round(state.estate.debt * 1.1));
+  state.estate.interestMonth = month;
 }
 
 export function settleEstateMonth(
@@ -43,7 +45,6 @@ export function settleEstateMonth(
       sfx: 'click'
     };
   }
-  accrueLoanInterest(state);
   est.collectedMonth = curM;
   const mRoll = rng();
   const market =
@@ -137,6 +138,7 @@ export function settleEstateMonth(
 export function buyOrReopenShop(state: GameState, shopId: string): { ok: boolean; message: string } {
   const sh = (state.estate.shops || []).find((x) => x.id === shopId);
   if (!sh) return { ok: false, message: '未找到该商号' };
+  if (sh.owned && sh.status === 'open') return { ok: false, message: '该商号已在营业，无须重复盘下。' };
   const cost = sh.owned && sh.status === 'closed' ? Math.round(sh.cost * 0.4) : sh.cost;
   if (state.pc.silver < cost) {
     return { ok: false, message: `私库银两不足（需 ${cost} 两）` };

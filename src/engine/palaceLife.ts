@@ -4,6 +4,7 @@ import { banquetAftermath, banquetThemes, banquetTurns, oldTieStories, palaceSty
 import { prospects } from '@/data/courtCareers';
 import { RECRUITABLE_SERVANTS } from '@/data/rosters';
 import { characterAccess } from './worldIdentity';
+import { vitalId, vitalRefs, setVitalHealth, isLiving, vitalAge } from './vitals';
 
 const turn = (s: GameState) => ((s.year - 1) * 12 + s.month - 1) * 3 + s.xun;
 const cap = (v: number, max = 1000) => Math.max(0, Math.min(max, Math.round(v)));
@@ -21,7 +22,12 @@ export function emptyPalaceLife(): PalaceLife {
 export function personRoster(s: GameState) {
   const list: { id: string; name: string; role: PersonRole; age: number; known: boolean; sprite: string }[] = [];
   const add = (id: string, name: string, role: PersonRole, age: number, known: boolean, sprite: string) => {
-    if (!list.some(p => p.id === id)) list.push({ id, name, role, age, known, sprite });
+    id=vitalId(s,id);
+    if(id!=='emperor'&&!vitalRefs(s,id).length){
+      const cycle=s.lifeCycle??={records:{},lastTurn:-1};
+      (cycle.supporting??={})[id]={id,name,age,health:720+hash(s.court.id+':health:'+id)%161};
+    }
+    if (!list.some(p => p.id === id)) list.push({ id, name, role, age:vitalAge(s,id), known, sprite });
   };
   for (const n of s.npcs) add(canonicalPerson(s, n.id), n.id === 'emperor' ? s.emp.name : n.name,
     n.id === 'emperor' ? 'sovereign' : n.id === 'dowager' ? 'royal' : n.group === 'harem' || n.id === 'rom_concubine' ? 'consort' : n.group === 'servant' ? 'retainer' : 'companion', n.age, n.unlocked, n.sprite);
@@ -38,19 +44,17 @@ export function personRoster(s: GameState) {
   return list;
 }
 export function canonicalPerson(s: GameState, id: string) {
-  const adopted = s.children.find(c => c.id === 'adopt_' + id);
-  if (adopted) return adopted.id;
-  const n = s.npcs.find(n => n.id === id && n.group === 'servant');
-  return n ? s.servants.find(v => v.name === n.name && v.sprite === n.sprite)?.id ?? id : id;
+  return vitalId(s,id);
 }
 export function personAvailable(s: GameState, id: string, known = true) {
   id = canonicalPerson(s, id);
   if (!characterAccess(s,id)) return false;
+  if (!isLiving(s,id))return false;
   const n = personRoster(s).find(p => p.id === id);
   if (!n || known && !n.known) return false;
   if([...s.npcs,...s.courtOfficials,...s.palaceServants,...s.servants,...s.children,...s.otherHeirs].some(p=>p.id===id&&p.deceased))return false;
   const actor = s.court.actors[id];
-  if (actor && (actor.status !== 'active' || actor.profile.health <= 0)) return false;
+  if (actor && (!['active','retired'].includes(actor.status) || actor.profile.health <= 0)) return false;
   if (id === 'emperor' && s.emp.health <= 0) return false;
   if (s.children.some(c => c.id === id && c.health <= 0)) return false;
   if (s.courtCandidates.some(c => c.id === id && c.status === '撂牌子')) return false;
@@ -88,7 +92,7 @@ export function ensurePalaceLife(s: GameState) {
       if (actor) Object.assign(p.stats, { insight: actor.cunning, tact: actor.talent, ambition: Math.round((actor.ruthless + actor.family) / 2) });
       const heir = s.children.find(c => c.id === n.id);
       if (heir) Object.assign(p.stats, { insight: Math.min(650, heir.talent), integrity: heir.virtue,
-        ambition: heir.ambition, resolve: 1000 - heir.recklessness });
+        ambition: heir.ambition*10, resolve: 1000 - heir.recklessness*10 });
       if (n.id === 'emperor') {
         if (s.emp.persId === 'emp_kind') { p.stats.empathy = 820; p.stats.integrity = 720; }
         if (s.emp.persId === 'emp_suspicious') p.stats.discretion = 920;
@@ -126,7 +130,7 @@ function fact(s: GameState, actor: string, target: string, kind: string, detail:
   if (s.court.facts.length > 650) s.court.facts.length = 650;
 }
 function allowed(s: GameState, ap = 1, silver = 0) {
-  return s.terminal || s.pc.health <= 0 ? '本世已终。' : s.crisis.active ? '请先处理眼前的大案。' : s.pc.rankIdx >= 8 ? '眼下身陷冷宫，无法经营此事。' : s.ap < ap ? `需要 ${ap} 行动点。` : s.pc.silver < silver ? `需备银 ${silver} 两。` : '';
+  return s.terminal || s.pc.health <= 0 ? '本世已终。' : s.crisis.active ? '请先处理眼前的大案。' : s.pc.rankIdx >= 8 && !s.pc.courtesyTitle ? '眼下无法经营此事。' : s.ap < ap ? `需要 ${ap} 行动点。` : s.pc.silver < silver ? `需备银 ${silver} 两。` : '';
 }
 function spend(s: GameState, ap = 1, silver = 0) { s.ap -= ap; s.pc.silver -= silver; }
 const availableAdults = (s: GameState) => personRoster(s).filter(p => p.age >= 18 && personAvailable(s, p.id));
@@ -407,14 +411,14 @@ export function callFavor(s: GameState, id: string, kind: 'news' | 'care' | 'hel
   spend(s); p.owed--; s.actionReadyTurns['call-favor'] = turn(s) + 3;
   if (kind === 'help') { task!.progress++; s.actionReadyTurns['petition-work:' + task!.id] = turn(s) + 1; }
   if (kind === 'news') intent!.known = true;
-  if (kind === 'care') s.pc.health = cap(s.pc.health + 18);
+  if (kind === 'care') setVitalHealth(s,'pc',s.pc.health + 18);
   rememberPerson(s, id, '旧日欠下的人情，今日用一趟实事还清了一份。');
   return kind === 'news' ? '对方给出了一条有来路的本旬日程，已记入六宫暗流。' : kind === 'help' ? '对方替你办妥一处接洽，请托进度推进一步。' : '对方安排妥当的休养与饮食，体质略有恢复。';
 }
 function delegatePower(s: GameState, duty: PalaceDuty) {
   const id = s.life.household.duties[duty];
   const servant = s.servants.find(p => p.id === id);
-  if (!servant || servant.exposed || servant.bribedBy) return 0;
+  if (!servant || !isLiving(s,servant.id) || servant.exposed || servant.bribedBy) return 0;
   const p = s.life.people[servant.id];
   if (!p || servant.loyalty < 55) return 0;
   return Math.round((p.stats.insight + p.stats.loyalty + servant.clever * 10) / 3);
@@ -610,7 +614,7 @@ export function tickPalaceLife(s: GameState, generate = true) {
         const intent = s.court.schedule.find(i => !i.known && i.actor !== p.person && i.status !== 'stopped' && personAvailable(s, i.actor));
         if (intent) { intent.known = true; note(s, '旧约递话', personName(s, p.person) + '送来一条有来路的本旬日程。'); }
       }
-      if (p.term === 'ward') { const child = s.children.find(c => c.id === p.target && c.health > 0); if (child) child.health = cap(child.health + 5); }
+      if (p.term === 'ward') { const child = s.children.find(c => c.id === p.target && isLiving(s,c.id)); if (child) setVitalHealth(s,child.id,child.health+5); }
     }
     if (now >= p.expires) {
       p.status = 'kept'; changeBond(s, p.person, 14);
@@ -638,7 +642,7 @@ export function tickPalaceLife(s: GameState, generate = true) {
     w.household.lastSettlement = now;
     const steward = delegatePower(s, 'steward'), care = delegatePower(s, 'care');
     if (steward >= 500) { w.household.diligence = Math.min(12, w.household.diligence + 1); if (w.household.style === 'commerce') s.estate.auditRisk = Math.max(0, s.estate.auditRisk - 1); }
-    if (care >= 500 && s.pc.health < 900) s.pc.health = cap(s.pc.health + (w.household.style === 'medicine' ? 6 : 3));
+    if (care >= 500 && s.pc.health < 900) setVitalHealth(s,'pc',s.pc.health + (w.household.style === 'medicine' ? 6 : 3));
     for (const [duty, id] of Object.entries(w.household.duties)) {
       if (!id || delegatePower(s, duty as PalaceDuty)) continue;
       note(s, '宫务回报', personName(s, id) + '未能独立办妥所托差使，请复核忠诚与用人安排。');
@@ -650,7 +654,7 @@ export function tickPalaceLife(s: GameState, generate = true) {
     w.oldTies.push({ person: p.id, opened: now, deadline: now + 18, status: 'pending' });
     note(s, '故人入朝 · ' + oldTieStories[p.id].title, o.name + '核到了你母族的一件公事。昔日受你扶持的人，如今要你在旧恩与公事之间给个答复。详见宫中往来。');
   }
-  if (!generate || s.pc.rankIdx >= 8) return;
+  if (!generate || s.pc.rankIdx >= 8 && !s.pc.courtesyTitle) return;
   const packet = s.court.current;
   if (!packet) return;
   packet.affairs ??= makeLifeAgenda(s, packet.year);

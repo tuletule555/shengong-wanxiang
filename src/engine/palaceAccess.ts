@@ -1,6 +1,8 @@
 import { PROMO_RULES } from '@/data/items';
 import type { DraftCandidate, GameState } from '@/types/game';
 import { applyFx } from './formulas';
+import { actionOnCooldown } from './actionLimits';
+import { isLiving } from './vitals';
 
 const RANK = { noble: 2, palaceHead: 3, consort: 4, imperialConsort: 6, empress: 7 };
 
@@ -26,7 +28,7 @@ export function canPetitionCourt(state: GameState) {
 }
 
 export function isCourtDraftMonth(state: GameState) {
-  return state.year >= 3 && state.year % 3 === 0 && state.month === 3;
+  return state.emp.age>=18 && state.year >= 3 && state.year % 3 === 0 && state.month === 3;
 }
 
 export function isCourtDraftActive(state: GameState) {
@@ -61,21 +63,25 @@ export function resetCourtCandidates(candidates: DraftCandidate[]) {
 }
 
 export function hasCourtAlly(state: GameState) {
-  return state.courtOfficials.some((official) => official.bond >= 650 && official.clanRel !== 'feud');
+  return state.courtOfficials.some((official) => isLiving(state,official.id) && official.bond >= 650 && official.clanRel !== 'feud');
 }
 
 export function deposeQueenBlock(state: GameState) {
+  if (state.terminal || state.pc.health<=0 || state.emp.deceased || state.crisis.active || state.pc.courtesyTitle) return '此刻不能另起废后大议。';
+  if (actionOnCooldown(state,'depose-queen')) return '上次废后议案未满四个月，不可反复上疏。';
   if (state.queenState.status !== 'active') return '中宫当前已经空悬。';
   if (state.queenState.holderNpcId === 'pc') return '你已是中宫皇后，凤印在握。';
   if (state.pc.rankIdx < RANK.imperialConsort) return '晋升至皇贵妃后，才可发起废后议案。';
   if (!hasCourtAlly(state)) return '须有至少一位交情达到 650 的朝臣支持，才可联名参劾。';
+  const target=state.queenState.holderNpcId;
+  if (!state.npcs.some(n=>n.id===target&&n.dirtHeld) && !state.court.facts.some(f=>f.actor===target&&f.hostile&&state.court.playerEvidence.includes(f.id)&&!state.court.usedEvidence.includes(f.id))) return '须掌握中宫实证，不能只凭人情空口废后。';
   return '';
 }
 
 export function seniorRankSupport(state: GameState) {
-  const friends = state.npcs.filter(n => n.unlocked && n.bond >= 700 && n.hostility < 300 &&
+  const friends = state.npcs.filter(n => isLiving(state,n.id) && n.unlocked && n.bond >= 700 && n.hostility < 300 &&
     n.id !== 'emperor' && (!state.court.actors[n.id] || state.court.actors[n.id].status === 'active')).length;
-  const officials = state.courtOfficials.filter(o => o.bond >= 650 && o.clanRel !== 'feud').length;
+  const officials = state.courtOfficials.filter(o => isLiving(state,o.id) && o.bond >= 650 && o.clanRel !== 'feud').length;
   const backing = friends + officials + Number(state.pc.popularity >= 700);
   if (state.pc.rankIdx === 4 && backing < 1) return '晋贵妃须有一份助力';
   if (state.pc.rankIdx === 5 && backing < 3) return '晋皇贵妃须有三份助力（已有' + backing + '份）';
@@ -85,8 +91,8 @@ export function seniorRankSupport(state: GameState) {
 export function promotionRequirements(state: GameState) {
   const rule = PROMO_RULES[state.pc.rankIdx + 1];
   if (!rule) return null;
-  const heirs = Math.min(2, state.children.length);
-  const support = state.courtOfficials.some(o => o.id === 'off_su' && o.bond >= 650 && o.clanRel !== 'feud');
+  const heirs = Math.min(2, state.children.filter(c=>isLiving(state,c.id)).length);
+  const support = state.courtOfficials.some(o => (o.officeId??o.id) === 'off_su' && isLiving(state,o.id) && o.bond >= 650 && o.clanRel !== 'feud');
   return {
     months: rule.months,
     favor: rule.favor - heirs * 30,
@@ -103,7 +109,12 @@ export function empressSelectionBlock(state: GameState) {
 }
 
 export function coupBlock(state: GameState) {
+  if (state.terminal || state.crisis.active || state.pc.health<=0 || state.emp.deceased || state.pc.courtesyTitle || state.pc.rankIdx>=8) return '此刻不能发动宫变。';
   const missing = [];
+  if (state.year < 5) missing.push('第五年起方可积成宫变大局');
+  if (state.pc.rankIdx < 4) missing.push('须居妃位');
+  if (state.courtOfficials.filter(o=>isLiving(state,o.id)&&o.bond>=720&&o.clanRel!=='feud').length<2) missing.push('两位交情720的在任朝臣');
+  if (state.emp.tyranny<70 && !state.coup.empWeakened) missing.push('须待暴君失德或龙体已被削弱');
   if (state.pc.military < 600) missing.push(`兵权 ${state.pc.military}/600`);
   if (state.pc.popularity < 500) missing.push(`民望 ${state.pc.popularity}/500`);
   return missing.length ? '发动宫变条件不足 · ' + missing.join(' · ') : '';

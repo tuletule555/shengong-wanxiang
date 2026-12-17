@@ -23,7 +23,7 @@ describe('千分属性与六宫争宠', () => {
     expect(s.pc.talent).toBe(418);
     s.pc.talent = 900;
     applyFx(s, { talent: 10 });
-    expect(s.pc.talent).toBe(906);
+    expect(s.pc.talent).toBe(903);
     s.pc.talent = 999;
     expect(applyFx(s, { talent: 10 })).toEqual(['才艺+1']);
     expect(applyFx(s, { talent: 10 })).toEqual([]);

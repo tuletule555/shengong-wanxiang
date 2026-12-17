@@ -1,22 +1,22 @@
 import type { GameState, TheaterState } from '@/types/game';
-import { trustedOfficials, successionReady } from './endings';
+import { trustedOfficials, successionReady, hasSuccessionLead } from './endings';
+import { isLiving } from './vitals';
 
 export function successionOptions(s: GameState) {
   if (s.terminal || s.pc.health <= 0 || s.crisis.active || s.pc.rankIdx >= 8) return [];
   const support = trustedOfficials(s);
   const options: { id: string; note: string }[] = [];
   const handover = s.emp.age >= 50 || (s.emp.age >= 42 && s.coup.empWeakened);
-  const strongest = Math.max(0, ...s.otherHeirs.filter(c => !c.adopted && c.gender === 'male').map(c => c.support));
   const young = s.children.filter(c => !c.deceased && c.gender === 'male' && c.age >= 6 && c.age < 15 && c.health >= 600 &&
-    c.virtue >= 700 && c.support >= Math.max(800, strongest + 50) &&
-    !s.children.some(other => other.gender === 'male' && other.id !== c.id && other.support >= c.support))
+    c.virtue >= 700 && c.support >= 800 && hasSuccessionLead(s,c.support) &&
+    !s.children.some(other => isLiving(s,other.id) && other.gender === 'male' && other.id !== c.id && other.support >= c.support))
     .sort((a,b) => b.support - a.support)[0];
   if (s.year >= 8 && handover && young && s.pc.rankIdx >= 6 && s.pc.prestige >= 850 && s.pc.suspicion <= 300 && support >= 3) {
     options.push({ id: 'end_guardian', note: '奉遗诏扶立' + young.name + '，你在珠帘后接过了新朝的第一封奏疏。' });
   }
   if (s.year >= 12 && successionReady(s) && s.pc.prestige >= 900 && s.pc.cunning >= 900 && s.pc.popularity >= 650 &&
     s.pc.suspicion <= 250 && support >= 3 && s.children.some(c => !c.deceased && c.gender === 'male' && c.age >= 18 && c.titled &&
-      c.talent >= 850 && c.virtue >= 700 && c.health >= 500 && c.support >= Math.max(780, strongest + 50))) {
+      c.talent >= 850 && c.virtue >= 700 && c.health >= 500 && c.support >= 780 && hasSuccessionLead(s,c.support))) {
     options.push({ id: 'end_two_courts', note: '新帝在正殿听政，你在慈宁宫接见地方来使。每遇朝中难断之事，母子各写一封议帖。' });
   }
   const princess = s.children.find(c => !c.deceased && c.gender === 'female' && c.titled && c.age >= 18 && c.health >= 600 &&

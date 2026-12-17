@@ -3,33 +3,42 @@ import { currentTurn,actionOnCooldown,lockAction } from './actionLimits';
 import { applyFx } from './formulas';
 import { hasSafeOuterPass } from './outerAccess';
 import { rngFor } from './courtPlan';
+import { healthCeiling, isLiving, initializeVitalBodies, setVitalHealth as setHealth, vitalAge, vitalHealth, vitalId, vitalRefs } from './vitals';
 
 export interface VitalRecord { illness:number; frailty:number; lastTurn:number; warned:boolean; }
 export interface MortalPlot { kind:'separate'|'regicide'; stage:number; due:number; progress:number; evidence:number; backers?:string[]; status:'active'|'stopped'|'completed'; }
-export interface LifeCycle { records:Record<string,VitalRecord>; lastTurn:number; plot?:MortalPlot; successionPending?:boolean; }
+export interface LifeCycle { records:Record<string,VitalRecord>; lastTurn:number; supporting?:Record<string,{id:string;name:string;age:number;health:number;deceased?:boolean}>; plot?:MortalPlot; successionPending?:boolean; }
 
 export function lifeCycle(s:GameState):LifeCycle {return s.lifeCycle??={records:{},lastTurn:-1};}
-export function living(s:GameState,id:string){return lifeCycle(s).records[id]?.illness!==-1;}
+export function living(s:GameState,id:string){return isLiving(s,id);}
 export function lifeLog(s:GameState,title:string,detail:string){
  s.chronicles.unshift({date:s.era+s.year+'年·'+s.month+'月',title,detail});
 }
 export function progressLife(s:GameState){
  const world=lifeCycle(s),now=currentTurn(s);if(world.lastTurn>=now||s.terminal)return;
  world.lastTurn=now;
+ initializeVitalBodies(s);
  for(const staff of [...s.palaceServants,...s.servants]){
-  staff.age??=staff.id==='s1'?24:staff.id.includes('momo')?58:38;
+  staff.age??=vitalRefs(s,staff.id).find(p=>p.age!==undefined)?.age??(staff.id.includes('momo')?58:30);
   staff.health??=780;
  }
- const persons=[{id:'pc',age:s.pc.age,health:s.pc.health},{id:'emperor',age:s.emp.age,health:s.emp.health},
-  ...s.npcs.filter(n=>n.id!=='emperor'&&!n.deceased).map(n=>({id:n.id,age:n.age,health:s.court.actors[n.id]?.profile.health??n.health??780})),
-  ...[...s.palaceServants,...s.servants].filter(n=>!n.deceased).map(n=>({id:n.id,age:n.age!,health:n.health!})),
-  ...s.courtOfficials.filter(n=>!n.deceased).map(n=>({id:n.id,age:n.age,health:n.health??780})),
-  ...s.children.filter(n=>!n.deceased).map(n=>({id:n.id,age:n.age,health:n.health})),
-  ...s.otherHeirs.filter(n=>!n.deceased).map(n=>({id:n.id,age:n.age,health:n.health??780}))];
+ const ids=new Set(['pc','emperor',...[...s.npcs,...s.palaceServants,...s.servants,...s.courtOfficials,...s.children,...s.otherHeirs,...Object.values(world.supporting??{})].map(n=>vitalId(s,n.id))]);
+ // Migrate existing alias disease records before advancing; never tick one body twice.
+ for(const [id,r] of Object.entries(world.records)){
+  const key=vitalId(s,id);if(key===id)continue;
+  const target=world.records[key];
+  world.records[key]=target?{...target,illness:target.illness===-1||r.illness===-1?-1:Math.max(target.illness,r.illness),frailty:Math.max(target.frailty,r.frailty)}:r;
+  delete world.records[id];
+ }
+ const persons=[...ids].map(id=>({id,age:vitalAge(s,id),health:vitalHealth(s,id)}));
  for(const p of persons){
   const r=world.records[p.id]??={illness:0,frailty:0,lastTurn:now,warned:false};
-  if(r.illness===-1)continue;
-  if(p.id==='emperor'&&s.emp.deceased)continue;
+  if(!isLiving(s,p.id)&&p.id!=='pc'){
+   if(p.id==='emperor'&&!s.emp.deceased){s.emp.deceased=true;world.successionPending=true;s.consort.summoned=false;s.consort.tabletId='';lifeLog(s,'大行皇帝','御前传来丧讯，新旧交接须经礼官议定。');}
+   r.illness=-1;setHealth(s,p.id,0);for(const ref of vitalRefs(s,p.id))ref.deceased=true;
+   if(s.court.actors[p.id])s.court.actors[p.id].status='dead';
+   continue;
+  }
   if(p.id==='pc'&&s.playerPoison)continue;
   const rng=rngFor(s.court.id+':vital:'+p.id+':'+now);
   if(now%3===0&&p.age>=50)r.frailty=Math.min(950,r.frailty+Math.max(1,Math.floor((p.age-45)/6)));
@@ -46,15 +55,15 @@ export function progressLife(s:GameState){
   const ageWear=p.age>=50&&now%3===0?Math.max(1,Math.floor((p.age-45)/8)):0;
   const loss=r.illness>=3?18:r.illness===2?8:r.illness===1?3:0;
   let health=p.health-loss-ageWear;
-  const ceiling=Math.max(100,1000-r.frailty*.7);
-  if(p.age>=65)health=Math.min(health,ceiling);
   if(p.health>0&&!r.illness&&p.id!=='pc')health=Math.min(900,health+2);
+  health=Math.min(health,healthCeiling(s,p.id));
   setHealth(s,p.id,Math.max(0,health));
   if(health<=0){
    if(p.id==='pc')continue;
    r.illness=-1;
    if(p.id==='emperor'){s.emp.deceased=true;world.successionPending=true;s.consort.summoned=false;s.consort.tabletId='';}
-   const npc=s.npcs.find(n=>n.id===p.id);if(npc){npc.deceased=true;npc.unlocked=true;}
+   for(const ref of vitalRefs(s,p.id))ref.deceased=true;
+   const npc=s.npcs.find(n=>n.id===p.id);if(npc)npc.unlocked=true;
    const actor=s.court.actors[p.id];if(actor)actor.status='dead';
    const staff=[...s.palaceServants,...s.servants].find(n=>n.id===p.id);if(staff)staff.deceased=true;
    const official=s.courtOfficials.find(n=>n.id===p.id);if(official)official.deceased=true;
@@ -67,17 +76,16 @@ export function progressLife(s:GameState){
 }
 function personName(s:GameState,id:string){
  return id==='pc'?s.pc.name:id==='emperor'?s.emp.name:s.npcs.find(n=>n.id===id)?.name??
- s.courtOfficials.find(n=>n.id===id)?.name??s.palaceServants.find(n=>n.id===id)?.name??s.servants.find(n=>n.id===id)?.name??[...s.children,...s.otherHeirs].find(n=>n.id===id)?.name??'宫中故人';
-}
-function setHealth(s:GameState,id:string,value:number){
- if(id==='pc'){s.pc.health=value;return;}if(id==='emperor'){s.emp.health=value;return;}
- const actor=s.court.actors[id];if(actor)actor.profile.health=value;
- const person=[...s.npcs,...s.courtOfficials,...s.children,...s.otherHeirs,...s.palaceServants,...s.servants].find(n=>n.id===id);
- if(person)person.health=value;
+ s.courtOfficials.find(n=>n.id===id)?.name??s.palaceServants.find(n=>n.id===id)?.name??s.servants.find(n=>n.id===id)?.name??[...s.children,...s.otherHeirs].find(n=>n.id===id)?.name??s.lifeCycle?.supporting?.[id]?.name??'宫中故人';
 }
 export function treatIllness(s:GameState,id:string){
+ const original=id;
+ id=vitalId(s,id);
+ if(id!==original&&s.lifeCycle?.records[original]&&!s.lifeCycle.records[id]){
+  s.lifeCycle.records[id]=s.lifeCycle.records[original];delete s.lifeCycle.records[original];
+ }
  const r=lifeCycle(s).records[id];
- if(!r||r.illness<=0||s.terminal||s.crisis.active)return '眼下没有可诊治的病症。';
+ if(!r||r.illness<=0||!isLiving(s,id)||s.terminal||s.crisis.active)return '眼下没有可诊治的病症。';
  if(s.tab!=='room'||s.activeRoom!=='hospital')return '请先赴太医院。';
  if(actionOnCooldown(s,'medical:'+id))return '这次治疗尚须时间起效。';
  if(s.ap<1||s.pc.silver<40)return '诊治须一行动点、四十两。';
@@ -90,7 +98,7 @@ export function treatIllness(s:GameState,id:string){
  return '已按病势诊治，须等下次复诊，不可一日连服多剂。';
 }
 export function medicalPatients(s:GameState){
- return Object.entries(lifeCycle(s).records).filter(([,r])=>r.illness>0).filter(([id])=>id==='pc'||id==='emperor'||
+ return Object.entries(lifeCycle(s).records).filter(([id,r])=>r.illness>0&&isLiving(s,id)).filter(([id])=>id==='pc'||id==='emperor'||!!s.lifeCycle?.supporting?.[id]&&!!s.life?.people[id]?.met||
   s.npcs.some(n=>n.id===id&&n.unlocked)||s.courtOfficials.some(n=>n.id===id)||s.palaceServants.some(n=>n.id===id)||s.servants.some(n=>n.id===id)||s.children.some(n=>n.id===id)||s.otherHeirs.some(n=>n.id===id))
   .map(([id,r])=>({id,name:personName(s,id),condition:r.illness>=3?'病重':r.illness===2?'病势反复':'初病'}));
 }
@@ -185,14 +193,23 @@ export function succeedEmperor(s:GameState){
  const heirs=[...s.children,...s.otherHeirs].filter(h=>!h.deceased&&h.health!==0&&h.gender==='male').sort((a,b)=>b.support-a.support);
  const h=heirs[0],child=h&&s.children.some(c=>c.id===h.id);
  s.pc.courtesyTitle=child?'太后':'先帝太妃';
- s.emp={...s.emp,orientation:h?.orientation??'unset',name:h?.name??s.pc.name[0]+'承昭',age:h?.age??25,health:800,deceased:false,persId:'emp_kind',reserve:50,taste:50};
- w.records.emperor={illness:0,frailty:0,lastTurn:currentTurn(s),warned:false};w.successionPending=false;
- if(h){s.children=s.children.filter(c=>c.id!==h.id);s.otherHeirs=s.otherHeirs.filter(c=>c.id!==h.id);}
+ s.emp={...s.emp,orientation:h?.orientation??'unset',name:h?.name??s.pc.name[0]+'承昭',age:h?.age??25,health:h?.health??800,deceased:false,persId:'emp_kind',tyranny:25,reserve:50,taste:50};
+ w.records.emperor=h&&w.records[h.id]?{...w.records[h.id]}:{illness:0,frailty:0,lastTurn:currentTurn(s),warned:false};w.successionPending=false;
+ if(h){
+  s.children=s.children.filter(c=>c.id!==h.id);s.otherHeirs=s.otherHeirs.filter(c=>c.id!==h.id&&'adopt_'+c.id!==h.id);
+  delete s.relationships[h.id];delete w.records[h.id];
+  if(s.life){delete s.life.people.emperor;s.life.pacts=s.life.pacts.filter(p=>p.person!==h.id&&p.target!==h.id&&p.person!=='emperor');}
+ }
+ for(const [id,actor] of Object.entries(s.court.actors))if(actor.status==='active'){
+  actor.status='retired';actor.profile.courtesyTitle='先朝宫眷';
+  const old=s.npcs.find(n=>n.id===id);if(old){old.title=h&&'motherNpcId'in h&&id===h.motherNpcId?'圣母太后':'先朝太妃';}
+ }
  delete s.relationships.emperor;
  s.consort.summoned=false;s.consort.source='';s.consort.tabletId='';s.consort.romanceChapters=[];
  s.homeVisit=undefined;
  s.pc.rankIdx=8;s.pc.monthsInRank=0;
- if(s.queenState.holderNpcId==='pc')s.queenState={status:'vacant',holderNpcId:'',holderName:'新朝中宫待定',vacantMonths:0};s.pc.merit=false;s.consort.summoned=false;s.consort.tabletId='';
+ s.pc.favor=0;s.pc.suspicion=Math.min(300,s.pc.suspicion);
+ s.queenState={status:'vacant',holderNpcId:'',holderName:'新朝中宫待定',vacantMonths:0};s.pc.merit=false;s.consort.summoned=false;s.consort.tabletId='';
  const npc=s.npcs.find(n=>n.id==='emperor');if(npc){npc.name=s.emp.name;npc.age=s.emp.age;npc.deceased=false;npc.orientation=s.emp.orientation;npc.loc='loc_emperor';}
  lifeLog(s,'新帝承统',(child?'你因亲子承统而晋尊太后。':'你晋为先帝太妃，宗室奉养。')+'可继续处理旧交、宫务与自己的长年心愿。');
  return true;

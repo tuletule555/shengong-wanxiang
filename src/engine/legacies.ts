@@ -88,7 +88,7 @@ const works: Record<string, Legacy> = {
         ] },
       { wait: 7, month: 1, place: 'loc_hospital', title: '脉案背面',
         text: '一叠旧脉案该销了。背面写着宫人家乡的路，墨色和你手里那张纸一模一样。',
-        need: (s, path) => friend(s, 'wen', path[0] === '0' ? 650 : 780) ? '' : '温太医交情' + (path[0] === '0' ? 650 : 780) + '，敌意低于300',
+        need: (s, path) => friend(s, 'wen', path[0] === '0' ? 650 : 780) || s.npcs.some(n=>n.id==='wen'&&n.deceased&&n.bond>=(path[0]==='0'?650:780)) || s.courtOfficials.some(o=>!o.deceased&&o.perkKey==='audit_truth'&&o.bond>=720) ? '' : '温太医交情' + (path[0] === '0' ? 650 : 780) + '、敌意低于300；若故人已逝，可由旧交遗稿或交情720的大理寺官员核验',
         choices: [
           ['征得家属同意再誊录', '回信从各州寄来。有人只按了指印，有人寄来了一整本家谱。', { silver: -880, popularity: 7 }],
           ['只誊地名，另存一册暗索', '你把索引一分为二，一半藏在药匣里。', { maskCrack: 8, cunning: 5 }]

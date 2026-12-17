@@ -116,6 +116,7 @@ export function applyIdentityHints(s: GameState, raw: unknown) {
   for (const c of s.chronicles) { c.title = worldText(s,c.title); c.detail = worldText(s,c.detail); }
   for (const l of s.lettersLog) { l.from=worldText(s,l.from);l.body=worldText(s,l.body); }
   for (const q of s.palaceServants) { q.master=worldText(s,q.master); q.bio=worldText(s,q.bio); q.intelText=worldText(s,q.intelText); }
+  for (const q of s.subordinates) {q.name=worldText(s,q.name);q.title=worldText(s,q.title);}
   s.queenState.holderName=worldText(s,s.queenState.holderName);
   return changed;
 }

@@ -7,6 +7,7 @@ import { secretInvitation, secretScene, resolveSecret } from '@/engine/secretBon
 import { collectSaves, mergeCollection, type Collection } from '@/engine/collections';
 import { computeRunAchievements } from '@/engine/progression';
 import { legacyEncounter, decideLegacy, legacySteps } from '@/engine/legacies';
+import { initializeStartingAbilities } from '@/engine/startingBalance';
 import { prepareDraft } from '@/engine/courtPlan';
 import { defineStore } from 'pinia';
 import { computed, reactive, ref, watch } from 'vue';
@@ -834,11 +835,12 @@ export const useGameStore = defineStore('game', () => {
       persId: d.persId,
       traitIds: [...d.traitIds],
       rankIdx: og.rankIdx,
-      favor: 240 + og.rankIdx * 35,
+      favor: 100 + og.rankIdx * 30,
       monthsInRank: 0,
       silver: og.silver,
-      family: og.family * 10
+      family: og.family * 6
     };
+    initializeStartingAbilities(state);
     state.emp = {
       name: d.empName || '萧景琰',
       age: d.empAge,
@@ -2445,6 +2447,12 @@ export const useGameStore = defineStore('game', () => {
 
   // --- 制药与蛰伏 ---
   function craftRecipe(id: string, cost: number) {
+    if (!ensureLife() || state.crisis.active) return;
+    const recipe=CRAFT_RECIPES.find(r=>r.id===id);
+    if (!recipe) return;
+    cost=recipe.cost;
+    if (actionOnCooldown(state,'craft-medicine')) return showToast('本旬已开炉，须待下旬药材备齐。');
+    if (state.ap<1) return showToast('制药需要一行动点。');
     if (state.pc.silver < cost) {
       sfx('warn');
       return showToast('药材银两不足');
@@ -2452,6 +2460,7 @@ export const useGameStore = defineStore('game', () => {
     const it = state.items.find((x) => x.id === id);
     if (!it) return;
     state.pc.silver -= cost;
+    state.ap--;lockAction(state,'craft-medicine',1);
     it.qty++;
     sfx('reward');
     showToast(`炼制成功！获得「${it.name}」×1（消耗 ${cost} 两）`);

@@ -189,7 +189,7 @@ describe('宴席与多年回响', () => {
 
 describe('年度AI与离线一致性', () => {
   for(const key of Object.keys(petitions)) it('私请「'+petitions[key as keyof typeof petitions].title+'」离线可完成并留回信',()=>{
-    const s=game();s.pc.talent=700;s.pc.cunning=700;s.pc.health=800;
+    const s=game();s.pc.talent=700;s.pc.cunning=700;s.pc.health=800;s.pc.favor=500;
     const id=offer(s,key==='emperor'?'emperor':'wen',key);
     expect(s.life.petitions).toHaveLength(1);expect(s.life.petitions[0].text.length).toBeGreaterThan(60);
     petitionAction(s,id,'accept');petitionAction(s,id,'work');pass(s);petitionAction(s,id,'work');petitionAction(s,id,'deliver');

@@ -86,7 +86,7 @@ describe('开局太后生死',()=>{
   });
   it('寿命推进不会令开局已故太后复活，太后在游玩中去世也会停用相关玩法',()=>{
     const s=game();s.dowager.alive=false;syncDowager(s);progressLife(s);
-    expect(s.npcs.find(n=>n.id==='dowager')!.health).toBe(0);expect(s.lifeCycle?.records.dowager).toBeUndefined();
+    expect(s.npcs.find(n=>n.id==='dowager')!.health).toBe(0);expect(s.lifeCycle?.records.dowager.illness).toBe(-1);
     const another=game();const d=another.npcs.find(n=>n.id==='dowager')!;d.health=0;
     progressLife(another);expect(d.deceased).toBe(true);expect(dowagerAlive(another)).toBe(false);
     expect(personAvailable(another,'dowager')).toBe(false);expect(calcCoupOdds(another).notes.some(n=>n.includes('太后'))).toBe(false);

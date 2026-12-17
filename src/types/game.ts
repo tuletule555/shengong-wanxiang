@@ -213,6 +213,8 @@ export interface Apprenticeship {
 }
 
 export interface CourtOfficial {
+  officeId?: string;
+  vacancyTurn?: number;
   personality?: string;
   health?: number; deceased?: boolean; met?: boolean; lastSeenTurn?: number; temperament?: string;
   id: string;
@@ -278,6 +280,7 @@ export interface RecruitableServant {
 }
 
 export interface HeirState {
+  realFatherName?: string;
   deceased?: boolean;
   id: string;
   name: string;
@@ -400,6 +403,7 @@ export interface SetupDraft {
 }
 
 export interface PcState {
+  growthProgress?: Record<string,number>;
   courtesyTitle?: string;
   name: string;
   gender: Gender;
@@ -498,6 +502,7 @@ export interface ConsortState {
 }
 
 export interface EstateState {
+  interestMonth?: number;
   level: number;
   monthlyIncome: number;
   collectedMonth: number;

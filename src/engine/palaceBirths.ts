@@ -48,12 +48,13 @@ export function initializePalaceFamily(state: GameState, rng: () => number) {
     const gender = rng() < 0.52 ? 'male' : 'female';
     const age = Math.max(0, ages - Math.floor(rng() * (ages + 1)));
     const mother = rng() < 0.2 ? undefined : choose(mothers);
+    if(mother)mother.age=Math.max(mother.age,age+18);
     return {
       id: 'royal_heir_' + i, name: (surname || '萧') + (gender === 'male' ? boyNames[i] : girlNames[i]),
       title: gender === 'male' ? '皇子' : '公主', gender, age, orientation: age >= 18 ? rollPalaceOrientation(gender, rng) : 'unset',
       motherName: mother?.name ?? '已故生母', motherNpcId: mother?.id ?? '',
       sprite: age >= 18 ? gender === 'male' ? 'hero_m6' : 'hero_f14' : gender === 'male' ? 'child_boy' : 'child_girl',
-      talent: 340 + Math.floor(rng() * 320), favor: 280 + Math.floor(rng() * 420), support: 240 + Math.floor(rng() * 380),
+      talent: 100 + Math.min(360,age*12) + Math.floor(rng() * 140), favor: 180 + Math.floor(rng() * 340), support: 120 + Math.floor(rng() * 340),
       bond: 100 + Math.floor(rng() * 140), personality: choose(['寡言好学', '开朗重诺', '谨慎守礼']),
       adoptable: age < 15 && !mother, bio: mother ? '幼时或长于亲宫，或随宗室师傅开蒙。' : '生母早逝，由宗室与内廷照看起居。'
     };

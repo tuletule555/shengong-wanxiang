@@ -48,6 +48,8 @@ describe('宫务行动权限', () => {
     expect(state.ap).toBe(3);
     state.courtOfficials[0].bond = 650;
     state.queenState.holderNpcId = 'hua';
+    expect(attemptDeposeQueen(state, () => 0).ok).toBe(false);
+    state.npcs.find(n=>n.id==='hua')!.dirtHeld=true;
     expect(attemptDeposeQueen(state, () => 0).success).toBe(true);
     expect(state.ap).toBe(2);
     expect(state.npcs.find((npc) => npc.id === 'hua')?.title).toContain('废后');
@@ -99,6 +101,8 @@ describe('宫务行动权限', () => {
     store.openSheet('coup_prep');
     expect(store.activeSheet).toBeNull();
     store.state.pc.military = 600;
+    store.state.year=5;store.state.pc.rankIdx=4;store.state.emp.tyranny=75;
+    store.state.courtOfficials.slice(0,2).forEach(o=>{o.bond=750;o.clanRel='ally';});
     store.openSheet('coup_prep');
     expect(store.activeSheet?.name).toBe('coup_prep');
     store.openSheet('casino');

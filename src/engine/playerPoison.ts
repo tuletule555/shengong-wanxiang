@@ -2,11 +2,12 @@ import type { GameState } from '@/types/game';
 import { applyFx, getMaskMods } from './formulas';
 import { currentTurn } from './actionLimits';
 import { addChronicle } from './stateFactory';
+import { isLiving } from './vitals';
 
 export function startPlayerPoison(state: GameState, culprit: string, rng = Math.random) {
   if (state.playerPoison || state.terminal || state.pc.health <= 0) return false;
   const loyalAttendant = state.servants.some((servant) =>
-    servant.id === 'sv_bitao' && servant.loyalty >= 65 && !servant.bribedBy);
+    servant.id === 'sv_bitao' && isLiving(state,servant.id) && servant.loyalty >= 65 && !servant.bribedBy);
   const noticeChance = 0.12 + (getMaskMods(state).poisonShield ? 0.23 : 0) + (loyalAttendant ? 0.3 : 0);
   if (rng() < noticeChance) {
     addChronicle(state, '贴身宫人看出膳食有异，先换下了这一席。', '膳房异动');

@@ -15,7 +15,7 @@ export interface CourtAction {
 
 export interface CourtActor {
   profile: PcState;
-  status: 'active' | 'exiled' | 'dead';
+  status: 'active' | 'retired' | 'exiled' | 'dead';
   ap: number;
   inventory: Record<string, number>;
   debt: number;
