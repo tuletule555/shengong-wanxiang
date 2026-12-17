@@ -1,3 +1,6 @@
+import { changeMask, maskWait } from './appearances';
+import { recordTablet, matchesEmperor } from './imperialAudience';
+import { afterEffect } from './scores';
 import { actionOnCooldown, lockAction } from './actionLimits';
 import { vacateThrone } from './palaceAccess';
 import { officialGiftBlock } from './socialRules';
@@ -30,7 +33,7 @@ const apply = (state: GameState, id: string, fx: FxRecord) => {
     const field = key as keyof typeof actor.profile;
     const current = actor.profile[field];
     if (typeof current === 'number' && typeof delta === 'number') {
-      Object.assign(actor.profile, { [field]: field === 'silver' ? Math.max(0, current + delta) : bounded(current + delta) });
+      Object.assign(actor.profile, { [field]: afterEffect(field, current, delta) });
     }
   }
   if (actor.profile.health <= 0) {
@@ -91,8 +94,8 @@ function validAction(state: GameState, actorId: string, actionId: string, target
     if (actionOnCooldown(state, 'court-attack') || serious && actionOnCooldown(state, 'court-serious-attack')) return false;
     const npc = state.npcs.find((row) => row.id === actorId);
     const hostility = npc?.hostility ?? 0;
-    if (npc?.allied && hostility < 45) return false;
-    const rivalry = state.pc.rankIdx >= 3 || state.pc.favor >= 65 || hostility >= 40;
+    if (npc?.allied && hostility < 450) return false;
+    const rivalry = state.pc.rankIdx >= 3 || state.pc.favor >= 650 || hostility >= 400;
     const plot = state.court.current?.plots.some((entry) => entry.actor === actorId && entry.target === target &&
       entry.status === 'active' && state.month >= entry.months[entry.stage]);
     if (!reserved && !rivalry && !plot && actionId !== 'poison') return false;
@@ -101,7 +104,7 @@ function validAction(state: GameState, actorId: string, actionId: string, target
     case 'gift':
     case 'alliance': {
       const recipient = state.npcs.find((npc) => npc.id === target);
-      if (recipient?.hostility && recipient.hostility >= (target === 'pc' ? 42 : 72)) return false;
+      if (recipient?.hostility && recipient.hostility >= (target === 'pc' ? 420 : 720)) return false;
       return actionId === 'gift' || (a.allies[target] || 0) >= 45;
     }
     case 'marriage':
@@ -116,8 +119,8 @@ function validAction(state: GameState, actorId: string, actionId: string, target
     case 'bribe': {
       const servant = state.palaceServants.find((entry) => entry.id === target);
       if (!servant) return false;
-      if (servant.id === 'ps_lidequan') return a.profile.rankIdx >= 3 && a.profile.favor >= 45 && servant.greed > 55;
-      if (servant.id === 'ps_zhaogong') return servant.greed > 55 && (a.profile.ruthless >= 35 || a.profile.cunning >= 55);
+      if (servant.id === 'ps_lidequan') return a.profile.rankIdx >= 3 && a.profile.favor >= 450 && servant.greed > 55;
+      if (servant.id === 'ps_zhaogong') return servant.greed > 55 && (a.profile.ruthless >= 350 || a.profile.cunning >= 550);
       return servant.greed > 55;
     }
     case 'courtier': {
@@ -128,17 +131,17 @@ function validAction(state: GameState, actorId: string, actionId: string, target
       (target === 'pc' ? state.pc.rankIdx === 7 : target === state.queenState.holderNpcId);
     case 'expose': return a.evidence.includes(target) || (target === 'pc' ? state.pc.maskCrack : state.court.actors[target]?.profile.maskCrack || 0) >= 75;
     case 'turn_maid': return state.servants.some((maid) => maid.loyalty < 50 && !maid.bribedBy);
-    case 'poison': return target !== 'pc' ? a.profile.ruthless >= 40 && (a.allies[target] ?? 0) < 55 : (!state.playerPoison && turn >= 15 &&
-      a.profile.ruthless >= 52 && (a.evidence.includes('pc') ||
-        (state.npcs.find((npc) => npc.id === actorId)?.hostility ?? 0) >= 78));
+    case 'poison': return target !== 'pc' ? a.profile.ruthless >= 400 && (a.allies[target] ?? 0) < 55 : (!state.playerPoison && turn >= 15 &&
+      a.profile.ruthless >= 520 && (a.evidence.includes('pc') ||
+        (state.npcs.find((npc) => npc.id === actorId)?.hostility ?? 0) >= 780));
     case 'pass': return a.passUntil < turn + 3;
     case 'shop': return Object.keys(a.shops).length < 3 || Object.values(a.shops).includes('closed');
     case 'loan': return !a.debt && a.profile.silver < 160;
-    case 'intercept': return (a.allies.ps_lidequan || 0) >= 22 && !actionOnCooldown(state, 'intercept') &&
-      !state.npcs.find((npc) => npc.id === actorId)?.allied && (state.consort.summoned || state.pc.favor >= 65);
-    case 'mask': return a.profile.maskCrack >= 24;
-    case 'coup': return canStartRivalCrisis(state) && state.pc.suspicion >= 55 && state.emp.tyranny >= 78 &&
-      a.profile.military >= 70 && a.profile.rankIdx >= 4 && turn - a.lastCoup >= 36 &&
+    case 'intercept': return a.profile.age >= 18 && matchesEmperor(state, a.profile.gender) && (a.allies.ps_lidequan || 0) >= 22 && !actionOnCooldown(state, 'intercept') &&
+      !state.npcs.find((npc) => npc.id === actorId)?.allied && state.consort.summoned && state.consort.source === '敬事房翻牌';
+    case 'mask': return a.profile.maskCrack >= 24 && !maskWait(state, a.profile);
+    case 'coup': return canStartRivalCrisis(state) && state.pc.suspicion >= 550 && state.emp.tyranny >= 78 &&
+      a.profile.military >= 700 && a.profile.rankIdx >= 4 && turn - a.lastCoup >= 36 &&
       state.court.current?.plots.some((plot) => plot.actor === actorId && plot.stage >= 2 &&
         plot.status !== 'failed' && plot.steps[2] === 'coup') === true &&
       state.courtOfficials.filter((officer) => (a.allies[officer.id] || 0) >= 60).length >= 2;
@@ -168,22 +171,22 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
       if (t) t.allies[id] = bounded((t.allies[id] || 25) + 10);
       else {
         const npc = state.npcs.find((row) => row.id === id);
-        if (npc) npc.bond = bounded(npc.bond + 4);
+        if (npc) npc.bond = afterEffect('bond', npc.bond, 4);
       }
       break;
     case 'courtier':
       a.allies[target] = bounded((a.allies[target] || 0) + 14);
-      a.profile.military = bounded(a.profile.military + 4);
+      a.profile.military = afterEffect('military', a.profile.military, 4);
       break;
     case 'marriage': {
       state.court.marriageClaims[target] = id;
       const official = state.courtOfficials.find((entry) => entry.id === target);
       const heir = state.otherHeirs.find((entry) => entry.motherNpcId === id && entry.age >= 15 && !entry.spouse);
       if (heir && official) {
-        heir.support = bounded(heir.support + 10);
+        heir.support = afterEffect('support', heir.support, 10);
         heir.spouse = heir.gender === 'male' ? official.heirMatch.girl : official.heirMatch.boy;
       }
-      a.profile.family = bounded(a.profile.family + 10);
+      a.profile.family = afterEffect('family', a.profile.family, 10);
       break;
     }
     case 'rumor':
@@ -199,7 +202,7 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
     case 'frame': apply(state, target, { prestige: -7, suspicion: 8 }); break;
     case 'flatter': {
       const heir = state.otherHeirs.find((child) => child.id === target);
-      if (heir) heir.support = bounded(heir.support - 5);
+      if (heir) heir.support = afterEffect('support', heir.support, -5);
       break;
     }
     case 'leverage':
@@ -229,10 +232,10 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
     }
     case 'impeach':
       apply(state, target, { prestige: -12, suspicion: 10 });
-      if (target !== 'pc' && t && t.profile.prestige < 24) {
+      if (target !== 'pc' && t && t.profile.prestige < 240) {
         t.status = 'exiled';
         vacateThrone(state);
-      } else if (target === 'pc' && state.pc.prestige < 25) {
+      } else if (target === 'pc' && state.pc.prestige < 250) {
         vacateThrone(state);
       }
       break;
@@ -249,16 +252,25 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
     }
     case 'loan': a.profile.silver += 125; a.debt = 125; a.loanDue = intent.turn + 9; break;
     case 'intercept':
+      // 御辇当旬即行，不能把本旬的截宠延到下旬另一块牌子上。
+      if (rng() * 100 >= Math.max(5, Math.min(72, 32 + (a.profile.cunning - state.pc.cunning) * 0.025 +
+        (a.profile.favor - state.pc.favor) * 0.025 - state.emp.reserve * 0.15))) {
+        apply(state, id, { suspicion: 4 });
+        break;
+      }
       lockAction(state, 'intercept', 6);
-      a.profile.favor = bounded(a.profile.favor + 5);
+      a.profile.favor = afterEffect('favor', a.profile.favor, 5);
       if (state.consort.summoned && state.consort.source !== '御前留宿') {
+        state.consort.tabletId = id;
+        state.consort.tabletReply = a.profile.name + '托人递话，御辇临时改道。';
+        recordTablet(state, state.consort.tabletReply);
         state.consort.summoned = false;
         state.consort.source = '';
       }
-      if (state.pc.favor >= 65) apply(state, 'pc', { favor: -2 });
+      if (state.pc.favor >= 650) apply(state, 'pc', { favor: -2 });
       break;
     case 'mask':
-      a.profile.maskId = pick(MASKS.filter((mask) => mask.id !== a.profile.maskId), rng).id;
+      if (!changeMask(state, pick(MASKS.filter(mask => mask.id !== a.profile.maskId), rng).id, a.profile)) break;
       a.profile.maskCrack = Math.max(0, a.profile.maskCrack - 18);
       break;
     case 'adoption': {
@@ -270,19 +282,19 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
         heir.motherNpcId = id;
         heir.adoptable = false;
       }
-      a.profile.prestige = bounded(a.profile.prestige + 6);
+      a.profile.prestige = afterEffect('prestige', a.profile.prestige, 6);
       break;
     }
     case 'coup':
       a.lastCoup = intent.turn;
-      if (rng() * 100 < a.profile.military - state.emp.tyranny / 4 &&
+      if (rng() * 100 < a.profile.military / 10 - state.emp.tyranny / 4 &&
         startCrisis(state, 'rival', '禁军哗变 · 六宫待审', 84, id)) {
         state.coup.empWeakened = true;
         state.emp.tyranny = bounded(state.emp.tyranny - 18);
       } else {
         a.status = 'exiled';
         if (state.queenState.holderNpcId === id) vacateThrone(state);
-        a.profile.military = bounded(a.profile.military - 20);
+        a.profile.military = afterEffect('military', a.profile.military, -20);
       }
       break;
   }
@@ -299,7 +311,7 @@ function plotForTurn(state: GameState, plot: CourtPlot, turn: number) {
     if (plot.stage >= 2) {
       plot.status = 'orphan';
       const successor = activeActors(state).filter(([id, a]) =>
-        id !== plot.target && (id === plot.ally || a.profile.cunning >= 64))
+        id !== plot.target && (id === plot.ally || a.profile.cunning >= 640))
         .sort(([ia, a], [ib, b]) => Number(ib === plot.ally) - Number(ia === plot.ally) || b.profile.cunning - a.profile.cunning)[0];
       const pending = state.court.pending.find((entry) => entry.plotId === plot.id && entry.status === 'scheduled');
       if (successor) {
@@ -320,7 +332,7 @@ function plotForTurn(state: GameState, plot: CourtPlot, turn: number) {
   }
   if (plot.stage === 1 && plot.ally && !plot.intercepted) {
     const ally = state.npcs.find((npc) => npc.id === plot.ally);
-    if (ally && ally.bond >= 78 && (state.court.actors[plot.actor]?.allies[plot.ally] || 30) <= 45) {
+    if (ally && ally.bond >= 780 && (state.court.actors[plot.actor]?.allies[plot.ally] || 30) <= 45) {
       plot.intercepted = true;
       tell(state, '暗盟反水', ally.name + '托人向你递来一桩计划，愿以此为投名状。');
     }
@@ -351,7 +363,7 @@ function planIntent(state: GameState, id: string, actionId: string, target: stri
     if (plot.stage >= 3) plot.status = 'completed';
     if (plot.stage === 2 && known) plot.intercepted = true;
   }
-  const playerImpact = target === 'pc' && rule.hostile || ['intercept', 'turn_maid', 'coup'].includes(actionId);
+  const playerImpact = target === 'pc' && rule.hostile || ['turn_maid', 'coup'].includes(actionId);
   if (playerImpact || (plot && rule.hostile)) {
     state.court.pending.push(intent);
     if (playerImpact && (rule.ap >= 2 || known)) state.court.notes.unshift(known
@@ -388,8 +400,8 @@ function settleMarket(state: GameState, turn: number, rng: () => number) {
   }
   for (const [id, actor] of activeActors(state)) {
     if (state.xun === 0) {
-      if (!actor.debt && actor.profile.silver >= 20 && actor.profile.health < 85) {
-        actor.profile.health = bounded(actor.profile.health + 2);
+      if (!actor.debt && actor.profile.silver >= 20 && actor.profile.health < 850) {
+        actor.profile.health = afterEffect('health', actor.profile.health, 2);
         actor.profile.silver -= 5;
       }
       actor.profile.monthsInRank++;
@@ -411,7 +423,7 @@ function settleMarket(state: GameState, turn: number, rng: () => number) {
           const paid = Math.max(0, actor.profile.silver - 10);
           actor.profile.silver -= paid;
           actor.debt -= paid;
-          if (paid < 10) actor.profile.health = bounded(actor.profile.health - 4);
+          if (paid < 10) actor.profile.health = afterEffect('health', actor.profile.health, -4);
         }
         actor.loanDue = turn + 3;
       }
@@ -719,7 +731,7 @@ export function useCourtEvidence(state: GameState, id: string, method: 'confront
   state.ap--;
   world.usedEvidence.push(id);
   const npc = state.npcs.find((entry) => entry.id === fact.actor);
-  if (npc) npc.hostility = bounded(npc.hostility + (method === 'report' ? 12 : 6));
+  if (npc) npc.hostility = afterEffect('hostility', npc.hostility, (method === 'report' ? 12 : 6));
   if (method === 'report') {
     apply(state, fact.actor, { prestige: -9, suspicion: 12 });
     apply(state, 'pc', { prestige: 5 });

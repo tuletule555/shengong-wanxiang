@@ -88,8 +88,8 @@ describe('核心引擎零 DOM 逻辑与已修复运行时 Bug 回归测试', () 
     const state = createInitialGameState();
     state.pc.rankIdx = 6; // 皇贵妃
     state.pc.monthsInRank = 12;
-    state.pc.favor = 100;
-    state.pc.prestige = 100;
+    state.pc.favor = 1000;
+    state.pc.prestige = 1000;
     state.pc.suspicion = 0;
 
     // 即使满条件，常规跨月考核也绝不允许自动升为皇后
@@ -115,18 +115,18 @@ describe('核心引擎零 DOM 逻辑与已修复运行时 Bug 回归测试', () 
 
     // 验证 applyFx 兼容旧别名 vigilance/power -> suspicion/family
     state.emp.persId = 'emp_neutral_test';
-    state.pc.suspicion = 20;
-    state.pc.family = 30;
+    state.pc.suspicion = 200;
+    state.pc.family = 300;
     applyFx(state, { vigilance: 5, power: 10 });
-    expect(state.pc.suspicion).toBe(25);
-    expect(state.pc.family).toBe(40);
+    expect(state.pc.suspicion).toBe(250);
+    expect(state.pc.family).toBe(318);
 
     // 验证 schemaVersion 存档导出与旧档无损恢复
     const snap = createSnapshot(state, '测试档');
     expect(snap.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     const fresh = createInitialGameState();
     expect(restoreSnapshot(fresh, snap)).toBe(true);
-    expect(fresh.pc.suspicion).toBe(25);
+    expect(fresh.pc.suspicion).toBe(250);
     expect(fresh.courtOfficials.length).toBe(16);
   });
 

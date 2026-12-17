@@ -53,25 +53,25 @@ describe('V3.2 内容扩充与机制合理化', () => {
 
   it('applyFx 联动帝王/主角性格与天赋词条', () => {
     const s = createInitialGameState();
-    s.pc.suspicion = 10;
+    s.pc.suspicion = 100;
     s.emp.persId = 'emp_kind';
     applyFx(s, { suspicion: 8 });
-    expect(s.pc.suspicion).toBe(16);
+    expect(s.pc.suspicion).toBe(160);
 
     s.emp.persId = 'emp_suspicious';
-    s.pc.suspicion = 10;
+    s.pc.suspicion = 100;
     applyFx(s, { suspicion: 8 });
-    expect(s.pc.suspicion).toBe(20);
+    expect(s.pc.suspicion).toBe(200);
 
     s.pc.persId = 'pc_hedonist';
-    s.pc.mood = 50;
+    s.pc.mood = 500;
     applyFx(s, { mood: 10 });
-    expect(s.pc.mood).toBe(64);
+    expect(s.pc.mood).toBe(640);
 
     s.pc.traitIds = ['trait_cold'];
-    s.pc.mood = 50;
+    s.pc.mood = 500;
     applyFx(s, { mood: -10 });
-    expect(s.pc.mood).toBe(45);
+    expect(s.pc.mood).toBe(450);
   });
 
   it('applyCreationBonuses 兑现出身与词条承诺', () => {
@@ -80,7 +80,7 @@ describe('V3.2 内容扩充与机制合理化', () => {
     s.pc.traitIds = ['trait_rebirth'];
     const dwBefore = s.npcs.find((n) => n.id === 'dowager')!.bond;
     const notes = applyCreationBonuses(s, undefined);
-    expect(s.npcs.find((n) => n.id === 'dowager')!.bond).toBe(Math.min(100, dwBefore + 10));
+    expect(s.npcs.find((n) => n.id === 'dowager')!.bond).toBe(Math.min(1000, dwBefore + 100));
     expect(s.npcs.find((n) => n.id === 'hua')!.dirtHeld).toBe(true);
     expect(notes.length).toBeGreaterThanOrEqual(2);
   });
@@ -90,7 +90,7 @@ describe('V3.2 内容扩充与机制合理化', () => {
     s.pc.rankIdx = 0;
     const huo = s.courtOfficials.find((o) => o.id === 'off_huo');
     expect(huo).toBeTruthy();
-    huo!.bond = 80;
+    huo!.bond = 800;
     const r = hasSafeOuterPass(s);
     expect(r.ok).toBe(true);
   });

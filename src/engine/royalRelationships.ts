@@ -16,7 +16,7 @@ export function royalCompanion(state: GameState, id: string) {
   const heir = state.otherHeirs.find((entry) => entry.id === id && entry.age >= 18 && !entry.spouse &&
     !entry.adopted && entry.motherNpcId !== 'pc' && entry.motherName !== state.pc.name && !isRelatedToPlayer(state, id));
   const person = npc ?? heir;
-  if (!person || person.age < 18 || (npc && (!canSocializeWithNpc(state, npc) || npc.hostility >= 30))) return undefined;
+  if (!person || person.age < 18 || (npc && (!canSocializeWithNpc(state, npc) || npc.hostility >= 300))) return undefined;
   const gender: Gender = person.gender ?? 'male';
   const roll = rollPalaceOrientation(gender, rngFor(state.court.id + ':adult:' + id));
   const orientation = person.orientation && person.orientation !== 'unset' ? person.orientation : roll;
@@ -26,10 +26,10 @@ export function royalCompanion(state: GameState, id: string) {
 export function royalInvitation(state: GameState, id: string) {
   const person = royalCompanion(state, id);
   const progress = state.relationships[id];
-  if (!person || person.bond < 67 || progress?.committed) return undefined;
+  if (!person || person.bond < 670 || progress?.committed) return undefined;
   const stage = progress?.stage ?? 0;
   const elapsed = currentTurn(state) - (progress?.lastChapterTurn ?? -999);
-  if (stage >= royalScenes.length || elapsed < chapterInterval || (progress?.trust ?? 0) < [2, 4, 6][stage] || person.bond < [67, 79, 91][stage]) return undefined;
+  if (stage >= royalScenes.length || elapsed < chapterInterval || (progress?.trust ?? 0) < [2, 4, 6][stage] || person.bond < [670, 790, 910][stage]) return undefined;
   return { person, stage: stage + 1 };
 }
 
@@ -43,7 +43,7 @@ export const royalScenes = [
 ];
 
 export function royalVowEligible(state: GameState, id: string) {
-  return state.year >= 5 && state.pc.suspicion < 30 && state.pc.silver >= 1200 &&
-    !!state.relationships[id]?.committed && (royalCompanion(state, id)?.bond ?? 0) >= 93 &&
+  return state.year >= 5 && state.pc.suspicion < 300 && state.pc.silver >= 1200 &&
+    !!state.relationships[id]?.committed && (royalCompanion(state, id)?.bond ?? 0) >= 930 &&
     state.items.some((item) => item.id === 'rare_map_escape' && item.qty > 0);
 }

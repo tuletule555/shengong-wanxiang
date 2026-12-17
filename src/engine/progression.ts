@@ -10,7 +10,7 @@ import { progressPlayerPoison } from './playerPoison';
 import { createConsortState, rollGreenTablet } from './imperialAudience';
 import { DOWAGER_PERSONALITIES, EMP_PERSONALITIES, LOOKS } from '@/data/creation';
 import { FIXED_ANNUAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
-import { PROMO_RULES, RANKS, XUN_NAMES } from '@/data/items';
+import { RANKS, XUN_NAMES } from '@/data/items';
 import { NPC_ACTIVITIES, NPC_SCHEDULES, NPCS_INIT, XUN_RUMORS_POOL } from '@/data/rosters';
 import type { GameState, HeirState, PregnancyPoison } from '@/types/game';
 import {
@@ -24,7 +24,7 @@ import {
 import { generateRandomEmpName, generateRandomEra, generateRandomPcName } from './names';
 import { hasEndingItem, successionReady, trustedOfficials } from './endings';
 import { relationshipEndings } from './relationships';
-import { seniorRankSupport, vacateThrone, deposeQueenBlock, empressSelectionBlock, isCourtDraftMonth, resetCourtCandidates } from './palaceAccess';
+import { promotionRequirements, seniorRankSupport, vacateThrone, deposeQueenBlock, empressSelectionBlock, isCourtDraftMonth, resetCourtCandidates } from './palaceAccess';
 import {
   addChronicle,
   deepClone,
@@ -147,12 +147,12 @@ export function birthNewChild(
     age: 0,
     birthYear: state.year,
     orientation: 'unset',
-    health: 86,
-    talent: 40,
-    virtue: 60,
+    health: 860,
+    talent: 400,
+    virtue: 600,
     recklessness: 12,
     ambition: 15,
-    support: 28,
+    support: 280,
     nurseSafe: 90,
     titled: false,
     spouse: realFatherName ? `（生父隐秘：${realFatherName}）` : ''
@@ -177,7 +177,7 @@ export function processPregnancyMonth(
   p.month++;
 
   // 怀胎期间政敌暗中下毒（寒麝香/红花汁）
-  const rivals = state.npcs.filter((n) => isActiveConsort(state, n) && n.hostility >= 60);
+  const rivals = state.npcs.filter((n) => isActiveConsort(state, n) && n.hostility >= 600);
   const poisProb = (isResting ? 0.06 : 0.12) * (getMaskMods(state).poisonShield ? 0.5 : 1);
   if (rivals.length && !p.poisoned && rng() < poisProb) {
     const culprit = rivals[Math.floor(rng() * rivals.length)];
@@ -202,7 +202,7 @@ export function processPregnancyMonth(
 
   if (!p.discovered) {
     // 隐瞒/暗孕阶段（前 2 月）
-    const hiddenRisk = (p.poisoned ? 35 : 0) + (state.pc.health < 50 ? 15 : 0);
+    const hiddenRisk = (p.poisoned ? 35 : 0) + (state.pc.health < 500 ? 15 : 0);
     if (hiddenRisk > 0 && rng() * 100 < hiddenRisk) {
       const pois = p.poisoned;
       state.pregnancy = {
@@ -217,8 +217,8 @@ export function processPregnancyMonth(
         empCoverOk: false,
         poisoned: null
       };
-      state.pc.health = Math.max(10, state.pc.health - 12);
-      state.pc.mood = Math.max(10, state.pc.mood - 12);
+      state.pc.health = Math.max(100, state.pc.health - 120);
+      state.pc.mood = Math.max(100, state.pc.mood - 120);
       state.chronicles.unshift({
         date: `${state.era}${state.year}年·${state.month}月`,
         title: pois ? `暗孕骤失 · 查出${pois.type}` : '暗孕未察 · 意外小产',
@@ -245,7 +245,7 @@ export function processPregnancyMonth(
     }
   } else {
     // 明面护胎期（2-10 月）
-    const visRisk = (p.poisoned ? (p.protected ? 12 : 38) : 0) + (!p.protected && state.pc.health < 45 ? 18 : 0);
+    const visRisk = (p.poisoned ? (p.protected ? 12 : 38) : 0) + (!p.protected && state.pc.health < 450 ? 18 : 0);
     if (visRisk > 0 && rng() * 100 < visRisk) {
       const pois = p.poisoned;
       state.pregnancy = {
@@ -260,8 +260,8 @@ export function processPregnancyMonth(
         empCoverOk: false,
         poisoned: null
       };
-      state.pc.health = Math.max(10, state.pc.health - 10);
-      state.pc.mood = Math.max(10, state.pc.mood - 15);
+      state.pc.health = Math.max(100, state.pc.health - 100);
+      state.pc.mood = Math.max(100, state.pc.mood - 150);
       state.chronicles.unshift({
         date: `${state.era}${state.year}年·${state.month}月`,
         title: pois ? `痛失龙裔 · 查出${pois.type}` : '胎象不稳 · 痛失龙裔',
@@ -333,32 +333,21 @@ export function checkMonthlyRankAndDanger(
 
   // 修复 Off-by-one：rankIdx 0=答应..6=皇贵妃，常规考核仅在 rankIdx < 6 时触发，严禁自动升为 7=皇后
   if (state.pc.rankIdx < 6) {
-    const rule = PROMO_RULES[state.pc.rankIdx + 1];
-    if (rule && !seniorRankSupport(state)) {
+    const rule = promotionRequirements(state);
+    if (rule && !state.crisis.active && !seniorRankSupport(state)) {
       const childBonus = Math.min(2, state.children.length);
-      const offSu = state.courtOfficials.find((o) => o.id === 'off_su');
-      const suHelp = offSu && offSu.bond >= 65 ? 8 : 0;
-      const effFavor = Math.max(18, rule.favor - childBonus * 8);
-      const effPrestige = Math.max(10, rule.prestige - childBonus * 6 - suHelp);
-      const suspOk = (state.pc.suspicion || 0) < 55;
-      const regularPass =
-        suspOk &&
-        state.pc.monthsInRank >= rule.months &&
-        state.pc.favor >= effFavor &&
-        state.pc.prestige >= effPrestige &&
-        (rng() < 0.78 || state.pc.monthsInRank >= rule.months + 2);
-      const luckyBreakthrough =
-        !regularPass &&
-        suspOk &&
-        state.pc.monthsInRank >= Math.ceil(rule.months * 0.75) &&
-        state.pc.prestige >= effPrestige &&
-        (state.pc.suspicion || 0) < 35 &&
-        state.pc.favor >= Math.max(65, effFavor - 6) &&
-        rng() < (state.emp.tyranny >= 60 && state.pc.favor >= 85 ? 0.03 : 0.015);
+      const { favor, prestige, suspicion, monthsInRank } = state.pc;
+      const qualified = suspicion < 550 && favor >= rule.favor && prestige >= rule.prestige;
+      const regularPass = qualified && monthsInRank >= rule.months &&
+        (rng() < 0.78 || monthsInRank >= rule.months + 2);
+      const luckyBreakthrough = qualified && state.pc.rankIdx < 3 && monthsInRank >= rule.months - 2 &&
+        monthsInRank < rule.months && suspicion < 300 && favor >= rule.favor + 100 &&
+        prestige >= rule.prestige + 60 && rng() < 0.12;
 
       if (regularPass || luckyBreakthrough) {
         state.pc.rankIdx++;
         state.pc.monthsInRank = 0;
+        state.pc.merit = false;
         const newTitle = RANKS[state.pc.rankIdx].name;
         const reasonTag = luckyBreakthrough ? '龙颜大悦·破格恩旨' : '礼部考核·名正言顺';
         state.chronicles.unshift({
@@ -409,14 +398,14 @@ export function checkMonthlyRankAndDanger(
   }
 
   // 双向收买机制
-  const rivalPool = state.npcs.filter((n) => isActiveConsort(state, n) && !n.allied && (n.hostility || 0) >= 45);
+  const rivalPool = state.npcs.filter((n) => isActiveConsort(state, n) && !n.allied && (n.hostility ?? 0) >= 450);
   (state.servants || []).forEach((sv) => {
     if (sv.bribedBy) {
-      state.pc.suspicion = Math.min(100, (state.pc.suspicion || 0) + 7);
+      state.pc.suspicion = Math.min(1000, (state.pc.suspicion ?? 0) + 70);
       state.chronicles.unshift({
         date: `${state.era}${state.year}年·${state.month}月`,
         title: '殿内异动 · 疑有内鬼泄密',
-        detail: '你隐约察觉殿内日常起居与私下谋划频频走漏风声（疑心+7），恐有宫人已被他宫重金收买！快前往「宫人」查探甄别！'
+        detail: '你隐约察觉殿内日常起居与私下谋划频频走漏风声（疑心+70），恐有宫人已被他宫重金收买！快前往「宫人」查探甄别！'
       });
     } else if (rivalPool.length && (sv.loyalty < 65 || (sv.ambition || 0) >= 45)) {
       const bribeChance = (sv.loyalty < 45 ? 0.35 : 0.16) + ((sv.ambition || 0) >= 45 ? 0.12 : 0);
@@ -432,44 +421,46 @@ export function checkMonthlyRankAndDanger(
   const bonusMsgs: string[] = [];
   state.npcs.forEach((n) => {
     if (!canSocializeWithNpc(state, n)) return;
-    if ((n.bond || 0) >= 75 || n.allied) {
+    if ((n.bond ?? 0) >= 750 || n.allied) {
       if (n.id === 'queen') { state.pc.silver += 50; bonusMsgs.push('谢皇后照拂(+50两)'); }
-      else if (n.id === 'wen') { state.pc.health = Math.min(100, state.pc.health + 4); bonusMsgs.push('温叙白赠补药(体质+4)'); }
-      else if (n.id === 'rom_concubine') { state.pc.cunning = Math.min(100, state.pc.cunning + 2); bonusMsgs.push('苏婉清递密报(心计+2)'); }
-      else if (n.id === 'rom_minister') { state.pc.popularity = Math.min(100, state.pc.popularity + 3); bonusMsgs.push('裴清晏清流美言(民望+3)'); }
+      else if (n.id === 'wen') { state.pc.health = Math.min(1000, state.pc.health + 40); bonusMsgs.push('温叙白赠补药(体质+40)'); }
+      else if (n.id === 'rom_concubine') { state.pc.cunning = Math.min(1000, state.pc.cunning + 2); bonusMsgs.push('苏婉清递密报(心计提升)'); }
+      else if (n.id === 'rom_minister') { state.pc.popularity = Math.min(1000, state.pc.popularity + 3); bonusMsgs.push('裴清晏清流美言(民望提升)'); }
       else if (n.id === 'rom_prince') {
         state.estate.auditRisk = Math.max(0, (state.estate.auditRisk || 0) - 5);
-        state.pc.military = Math.min(100, state.pc.military + 2);
-        bonusMsgs.push('靖安王暗助(兵权+2/风险-5%)');
+        state.pc.military = Math.min(1000, state.pc.military + 2);
+        bonusMsgs.push('靖安王暗助(兵权提升/风险-5%)');
       }
-      else if (n.id === 'rom_actor') { state.pc.suspicion = Math.max(0, state.pc.suspicion - 2); bonusMsgs.push('柳惊鸿平息流言(忌惮-2)'); }
-      else if (n.id === 'lu') { state.pc.military = Math.min(100, state.pc.military + 2); bonusMsgs.push('陆沉舟暗控禁军(兵权+2)'); }
+      else if (n.id === 'rom_actor') { state.pc.suspicion = Math.max(0, state.pc.suspicion - 20); bonusMsgs.push('柳惊鸿平息流言(忌惮-20)'); }
+      else if (n.id === 'lu') { state.pc.military = Math.min(1000, state.pc.military + 2); bonusMsgs.push('陆沉舟暗控禁军(兵权提升)'); }
     }
   });
   if ((state.servants || []).some((s) => s.id === 'sv_wanqing')) {
-    state.pc.beauty = Math.min(100, state.pc.beauty + 2);
-    bonusMsgs.push('绣娘晚晴制新装(容貌+2)');
+    state.pc.beauty = Math.min(1000, state.pc.beauty + 2);
+    bonusMsgs.push('绣娘晚晴制新装(容貌提升)');
   }
   if (bonusMsgs.length) floats.push('人脉红利：' + bonusMsgs.slice(0, 3).join(' · '));
 
   // 帝王性格月度真实动态：风流薄情衰减、偏执深情锁宠、宽厚守成降暴戾
-  if (state.emp.persId === 'emp_playboy' && state.pc.favor > 20) {
-    state.pc.favor = Math.max(15, state.pc.favor - 3);
-    floats.push('风流帝心易移（圣宠-3）');
-  } else if (state.emp.persId === 'emp_obsessive' && state.pc.favor >= 80) {
-    state.pc.favor = Math.min(100, state.pc.favor + 1);
+  if (state.emp.persId === 'emp_playboy' && state.pc.favor > 200) {
+    const recent = state.year * 12 + state.month - state.consort.lastEmpMonth <= 2;
+    const loss = recent || actionOnCooldown(state, 'imperial-service') ? 1 : state.pc.favor > 650 ? 6 : 3;
+    state.pc.favor -= loss;
+    floats.push('风流帝心易移（圣宠-' + loss + '）');
+  } else if (state.emp.persId === 'emp_obsessive' && state.pc.favor >= 800) {
+    state.pc.favor = Math.min(1000, state.pc.favor + 1);
   } else if (state.emp.persId === 'emp_kind' && state.emp.tyranny > 0) {
     state.emp.tyranny = Math.max(0, state.emp.tyranny - 1);
   }
 
   // Long absences and the duties of a senior post call for continued attention.
-  if (state.pc.favor > 65 && state.year * 12 + state.month - state.consort.lastEmpMonth > 2 &&
+  if (state.pc.favor > 650 && state.year * 12 + state.month - state.consort.lastEmpMonth > 2 &&
     !actionOnCooldown(state, 'imperial-service') && state.emp.persId !== 'emp_playboy' && state.emp.persId !== 'emp_obsessive') {
-    const loss = state.pc.favor > 85 ? 3 : 1;
+    const loss = state.pc.favor > 850 ? 3 : 1;
     state.pc.favor -= loss;
     floats.push('久疏御前，圣宠-' + loss);
   }
-  const haters = state.npcs.filter((npc) => isActiveConsort(state, npc) && npc.hostility >= 60);
+  const haters = state.npcs.filter((npc) => isActiveConsort(state, npc) && npc.hostility >= 600);
   if (haters.length && !state.crisis.active && rng() < 0.15) {
     const foe = haters[Math.floor(rng() * haters.length)];
     const hasBitao = (state.servants || []).some((s) => s.id === 'sv_bitao');
@@ -477,16 +468,16 @@ export function checkMonthlyRankAndDanger(
       toasts.push(`膳房宫女碧桃及时识破了「${foe.name}」暗中克扣炭火与动手脚的伎俩，化险为夷！`);
     } else {
       state.pc.silver = Math.max(0, state.pc.silver - 30);
-      state.pc.suspicion = Math.min(100, state.pc.suspicion + 4);
-      toasts.push(`暗遭使绊：「${foe.name}」（敌意${foe.hostility}）暗中克扣份例并散播闲话（银两-30，忌惮+4）`);
+      state.pc.suspicion = Math.min(1000, state.pc.suspicion + 40);
+      toasts.push(`暗遭使绊：「${foe.name}」（敌意${foe.hostility}）暗中克扣份例并散播闲话（银两-30，忌惮+40）`);
     }
   }
 
   // 低忠诚高野心宫人反噬预警
   const disloyal = (state.servants || []).find((s) => s.loyalty < 45 && s.ambition >= 60);
   if (disloyal && rng() < 0.35) {
-    state.pc.suspicion = Math.min(100, state.pc.suspicion + 5);
-    toasts.push(`心腹生隙：宫人「${disloyal.name}」忠诚过低且野心勃勃，似向他宫漏了口风（忌惮+5，速去赏赐或敲打！）`);
+    state.pc.suspicion = Math.min(1000, state.pc.suspicion + 50);
+    toasts.push(`心腹生隙：宫人「${disloyal.name}」忠诚过低且野心勃勃，似向他宫漏了口风（忌惮+50，速去赏赐或敲打！）`);
   }
 
   if (!state.crisis.active) checkCrisisRisk(state, rng, toasts);
@@ -496,11 +487,11 @@ export function checkMonthlyRankAndDanger(
 
 function checkCrisisRisk(state: GameState, rng: () => number, toasts: string[]) {
   const turn = currentTurn(state);
-  const suspects = state.npcs.filter((npc) => isActiveConsort(state, npc) && npc.hostility >= 85 &&
+  const suspects = state.npcs.filter((npc) => isActiveConsort(state, npc) && npc.hostility >= 850 &&
     state.court.actors[npc.id]?.evidence.includes('pc')).sort((a, b) => b.hostility - a.hostility);
-  const accuser = canStartRivalCrisis(state) && state.pc.suspicion >= 55 &&
-    (state.pc.favor <= 50 || state.pc.maskCrack >= 45) ? suspects[0] : undefined;
-  const source = state.affair.risk >= 70 ? 'affair' : state.pc.suspicion >= 95 ? 'suspicion' : accuser ? 'rival' : null;
+  const accuser = canStartRivalCrisis(state) && state.pc.suspicion >= 550 &&
+    (state.pc.favor <= 500 || state.pc.maskCrack >= 45) ? suspects[0] : undefined;
+  const source = state.affair.risk >= 70 ? 'affair' : state.pc.suspicion >= 950 ? 'suspicion' : accuser ? 'rival' : null;
   const activeAccuser = source === 'rival' ? accuser : undefined;
   if (!source || turn - state.crisis.lastStartedTurn < 18 || state.pc.rankIdx >= 8) {
     state.crisis.warning = null;
@@ -543,6 +534,7 @@ export function settleEmpressSelection(
   if (winner.id === 'pc') {
     state.pc.rankIdx = 7; // 7 = 皇后
     state.pc.monthsInRank = 0;
+    state.pc.merit = false;
     state.queenState = {
       status: 'active',
       holderName: `${state.pc.name}（中宫皇后）`,
@@ -602,7 +594,7 @@ export function attemptDeposeQueen(
     state.queenState = { status: 'vacant', holderName: '中宫空悬', holderNpcId: '', vacantMonths: 0 };
     if (qNpc) {
       qNpc.title = '废后（幽禁冷宫）';
-      qNpc.hostility = 100;
+      qNpc.hostility = 1000;
     }
     if (state.court.actors[holderId]) state.court.actors[holderId].status = 'exiled';
     applyFx(state, { prestige: 10, cunning: 6, ruthless: 8 });
@@ -614,11 +606,11 @@ export function attemptDeposeQueen(
     };
   }
   applyFx(state, { suspicion: 14, prestige: -6 });
-  if (qNpc) qNpc.hostility = Math.min(100, (qNpc.hostility || 40) + 25);
+  if (qNpc) qNpc.hostility = Math.min(1000, (qNpc.hostility ?? 400) + 250);
   return {
     ok: true,
     success: false,
-    toast: '弹劾证据尚不足以扳倒中宫，反惹怒皇后与圣上（疑心+14）'
+    toast: '弹劾证据尚不足以扳倒中宫，反惹怒皇后与圣上（疑心+140）'
   };
 }
 
@@ -674,7 +666,7 @@ export function advanceXun(
       const crisisTitle = state.crisis.title;
       state.crisis.active = false;
       state.crisis.pressure = 0;
-      state.pc.suspicion = Math.min(state.pc.suspicion, 80);
+      state.pc.suspicion = Math.min(state.pc.suspicion, 800);
 
       if (pressure >= 65) {
         const amnesty = state.items.find((x) => x.id === 'rare_amnesty_plate' && x.qty > 0);
@@ -697,10 +689,11 @@ export function advanceXun(
           else if (state.pc.rankIdx > 0) {
             state.pc.rankIdx--;
             state.pc.monthsInRank = 0;
+            state.pc.merit = false;
           }
           applyFx(state, { prestige: -12, favor: -10 });
           addChronicle(state, `三日危机「${crisisTitle}」应对不力，遭御前降位为「${RANKS[state.pc.rankIdx].name}」以儆效尤！`, '危机受罚');
-          result.toasts.push(`危机压迫过高！遭御前重罚降为「${RANKS[state.pc.rankIdx].name}」（威望-12 · 圣宠-10）`);
+          result.toasts.push(`危机压迫过高！遭御前重罚降为「${RANKS[state.pc.rankIdx].name}」（威望降低 · 圣宠降低）`);
           result.sfx = 'warn';
         }
       } else if (pressure >= 30) {
@@ -826,7 +819,7 @@ export function evaluateQualifiedEndings(state: GameState): { id: string; note: 
   const hasFakeDeath = (state.items.find((x) => x.id === 'anti_fakedeath')?.qty || 0) > 0;
 
   if (state.pc.rankIdx === 7 && state.queenState.holderNpcId === 'pc' && state.pc.monthsInRank >= 24 &&
-    state.pc.prestige >= 95 && state.pc.suspicion <= 30 && trustedOfficials(state) >= 2) {
+    state.pc.prestige >= 950 && state.pc.suspicion <= 300 && trustedOfficials(state) >= 2) {
     list.push({ id: 'end_empress', note: '母仪天下六宫倾服，留下千古贤后美名。' });
   }
   if (ownedShops >= 4 && settledMonths >= 24 && state.estate.ledger.filter(e => /净结算 \+[1-9]/.test(e.text)).length >= 18 && state.pc.silver >= 15000 && state.estate.debt === 0 && state.estate.auditRisk <= 45) {
@@ -834,19 +827,19 @@ export function evaluateQualifiedEndings(state: GameState): { id: string; note: 
   }
   const witnesses = new Set(state.court.facts.filter(f => f.hostile && state.court.playerEvidence.includes(f.id) &&
     !state.court.usedEvidence.includes(f.id) && state.court.actors[f.actor]?.status === 'active').map(f => f.actor));
-  if (dirtCount >= 4 && witnesses.size >= 3 && trustedOfficials(state) >= 2 && state.pc.cunning >= 95 && state.pc.prestige >= 80) {
+  if (dirtCount >= 4 && witnesses.size >= 3 && trustedOfficials(state) >= 2 && state.pc.cunning >= 950 && state.pc.prestige >= 800) {
     list.push({ id: 'end_shadow_broker', note: '满朝后宫皆有把柄落于你手，你不争后位却已成紫禁无冕之王。' });
   }
-  if (state.pc.talent >= 98 && hasZither && state.pc.popularity >= 70 && yearsOfPoetry >= 3) {
+  if (state.pc.talent >= 980 && hasZither && state.pc.popularity >= 700 && yearsOfPoetry >= 3) {
     list.push({ id: 'end_master_poet', note: '一曲广陵与传世诗画名动天下，青史留名远胜一时恩宠。' });
   }
-  if (state.pc.mood >= 90 && dowager && dowager.bond >= 85 && dowager.hostility < 20 && state.pc.suspicion <= 30 && yearsOfPractice('cining-vow-') >= 3) {
+  if (state.pc.mood >= 900 && dowager && dowager.bond >= 850 && dowager.hostility < 200 && state.pc.suspicion <= 300 && yearsOfPractice('cining-vow-') >= 3) {
     list.push({ id: 'end_buddha', note: '看破紫禁城红尘纷争，于慈宁佛堂青灯古佛安然终老。' });
   }
-  if (hasFakeDeath && hasEndingItem(state, 'rare_map_escape') && ownedShops >= 1 && state.estate.auditRisk <= 35 && state.pc.suspicion < 45 && state.pc.silver >= 3500) {
+  if (hasFakeDeath && hasEndingItem(state, 'rare_map_escape') && ownedShops >= 1 && state.estate.auditRisk <= 35 && state.pc.suspicion < 450 && state.pc.silver >= 3500) {
     list.push({ id: 'end_fakedeath', note: '巧服龟息假死丸金蝉脱壳，携宫外巨资独美江湖！' });
   }
-  if (successionReady(state) && state.pc.prestige >= 90) {
+  if (successionReady(state) && state.pc.prestige >= 900) {
     list.push({ id: 'end_dowager_peace', note: '所出皇嗣稳承大统，你尊荣晋封圣母皇太后，颐养天年。' });
   }
   list.push(...successionOptions(state));
@@ -895,7 +888,7 @@ export function deduceNextDynasty(
     'end_tunnel',
     'end_prison_debt'
   ];
-  const pcFallen = fallenEndings.includes(state.lastEndingId) || state.pc.health <= 10;
+  const pcFallen = fallenEndings.includes(state.lastEndingId) || state.pc.health <= 100;
   const mySons = (state.children || []).filter((c) => c.gender === 'male');
   const canPcBeDowager = !pcFallen && (mySons.length > 0 || state.pc.rankIdx >= 7);
 
@@ -905,7 +898,7 @@ export function deduceNextDynasty(
       name: c.name,
       age: c.age || 8,
       source: 'pc' as const,
-      score: (c.support || 40) + (c.favor || 50) * 0.5 + (c.talent || 50) * 0.4 + state.pc.rankIdx * 4,
+      score: (c.support ?? 400) / 10 + (c.favor ?? 500) * 0.05 + (c.talent ?? 500) * 0.04 + state.pc.rankIdx * 4,
       motherName: state.pc.name,
       motherSprite: state.pc.lookId,
       motherNpcId: 'pc',
@@ -919,9 +912,9 @@ export function deduceNextDynasty(
         age: h.age || 6,
         source: 'other' as const,
         score:
-          (h.support || 35) +
-          (h.favor || 50) * 0.5 +
-          (h.talent || 50) * 0.4 +
+          (h.support ?? 350) / 10 +
+          (h.favor ?? 500) * 0.05 +
+          (h.talent ?? 500) * 0.04 +
           (h.motherNpcId === state.queenState.holderNpcId ? 14 : 0),
         motherName: h.motherName,
         motherNpcId: h.motherNpcId,
@@ -995,19 +988,19 @@ export function deduceNextDynasty(
 export function mapSonToEmpPers(son?: HeirState | null): string {
   if (!son) return 'emp_kind';
   if ((son.recklessness || 0) >= 60) return (son.ambition || 0) >= 55 ? 'emp_fierce' : 'emp_playboy';
-  if ((son.ambition || 0) >= 65 && (son.talent || 0) >= 70) {
-    return (son.virtue || 0) < 55 ? 'emp_disguised' : 'emp_suspicious';
+  if ((son.ambition || 0) >= 65 && (son.talent ?? 0) >= 700) {
+    return (son.virtue ?? 0) < 550 ? 'emp_disguised' : 'emp_suspicious';
   }
-  if ((son.virtue || 0) >= 75) return 'emp_kind';
-  if ((son.talent || 0) >= 82 && (son.recklessness || 0) < 30) return 'emp_ascetic';
-  if ((son.talent || 0) >= 72) return 'emp_literary';
+  if ((son.virtue ?? 0) >= 750) return 'emp_kind';
+  if ((son.talent ?? 0) >= 820 && (son.recklessness || 0) < 30) return 'emp_ascetic';
+  if ((son.talent ?? 0) >= 720) return 'emp_literary';
   return 'emp_weak';
 }
 
 export function mapPcToDowagerPers(state: GameState): string {
-  if ((state.pc.ruthless || 0) >= 55 || (state.pc.prestige || 0) >= 82) return 'dowager_iron';
-  if ((state.pc.cunning || 0) >= 85) return 'dowager_schemer';
-  if ((state.pc.mood || 0) >= 85 && (state.pc.ruthless || 0) < 35) return 'dowager_buddhist';
+  if ((state.pc.ruthless ?? 0) >= 550 || (state.pc.prestige ?? 0) >= 820) return 'dowager_iron';
+  if ((state.pc.cunning ?? 0) >= 850) return 'dowager_schemer';
+  if ((state.pc.mood ?? 0) >= 850 && (state.pc.ruthless ?? 0) < 350) return 'dowager_buddhist';
   if ((state.children || []).length >= 2) return 'dowager_heir';
   return 'dowager_stepmother';
 }
@@ -1018,7 +1011,7 @@ export function computeRunAchievements(state: GameState, endId = ''): string[] {
   if (endId === 'end_empress' || state.pc.rankIdx >= 7) achs.push('🦚 母仪天下');
   if (endId === 'end_tycoon' || state.pc.silver >= 10000) achs.push('💰 富甲京华');
   if (endId === 'end_shadow_broker' || state.npcs.filter((n) => n.dirtHeld).length >= 4) achs.push('🕸️ 紫禁无冕之王');
-  if (endId === 'end_master_poet' || state.pc.talent >= 95) achs.push('🎼 传世才女');
+  if (endId === 'end_master_poet' || state.pc.talent >= 950) achs.push('🎼 传世才女');
   if (endId === 'end_steppe_queen') achs.push('🐎 塞外王妃');
   if (endId === 'end_buddha') achs.push('🪷 青灯古佛');
   if ((state.children || []).length >= 3) achs.push('👶 儿孙满堂');
@@ -1031,7 +1024,7 @@ export function computeRunAchievements(state: GameState, endId = ''): string[] {
   if (Object.values(state.relationships).some(p => p.committed)) achs.push('一诺千金');
   if (trustedOfficials(state) >= 5) achs.push('五府同心');
   if (state.estate.shops.filter(sh => sh.owned && sh.status === 'open').length >= 5 && !state.estate.debt) achs.push('五业俱兴');
-  if (state.children.some(c => c.titled && c.talent >= 90 && c.virtue >= 90)) achs.push('兰桂齐芳');
+  if (state.children.some(c => c.titled && c.talent >= 900 && c.virtue >= 900)) achs.push('兰桂齐芳');
   if (!achs.length) achs.push('🏮 深宫历世人');
   return achs;
 }
@@ -1122,6 +1115,7 @@ export function launchSecondGen(
     age: newEmpAge,
     orientation: newEmpOri,
     persId: newEmpPersId,
+    health: 800, reserve: 50, taste: 50,
     tyranny: getDefaultTyranny(newEmpPersId)
   };
   state.dowager = {
@@ -1144,14 +1138,14 @@ export function launchSecondGen(
     dowNpc.age = newDowAge;
     dowNpc.sprite = oldPcLook;
     dowNpc.personality = dowPersObj.name;
-    dowNpc.bond = 50;
+    dowNpc.bond = 500;
   }
 
   const femaleLooks = LOOKS.filter((l) => l.gender === 'female' && l.initial !== false);
   const newLook = femaleLooks[Math.floor(rng() * femaleLooks.length)]?.id || 'hero_f19';
   const newPcName = generateRandomPcName('female', '', rng);
   state.pc = {
-    ...state.pc,
+    ...state.pc, lastMaskTurn: undefined, merit: false,
     name: newPcName,
     gender: 'female',
     age: 17,
@@ -1160,20 +1154,20 @@ export function launchSecondGen(
     monthsInRank: 0,
     maskId: 'mask_innocent',
     maskCrack: 10,
-    beauty: 76,
-    cunning: 72,
-    talent: 76,
-    health: 86,
-    luck: 70,
-    prestige: 28,
-    ruthless: 18,
-    mood: 85,
+    beauty: 490,
+    cunning: 465,
+    talent: 490,
+    health: 860,
+    luck: 700,
+    prestige: 280,
+    ruthless: 180,
+    mood: 850,
     silver: inheritSilver,
-    family: 35,
-    popularity: 20,
-    military: 10,
-    favor: 36,
-    suspicion: 18
+    family: 350,
+    popularity: 200,
+    military: 100,
+    favor: 360,
+    suspicion: 180
   };
   state.estate.debt = 0;
   state.estate.auditRisk = 10;

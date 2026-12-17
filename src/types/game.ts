@@ -389,6 +389,8 @@ export interface PcState {
   outfitId: string;
   rankIdx: number;
   monthsInRank: number;
+  merit?: boolean;
+  lastMaskTurn?: number;
   originId: string;
   persId: string;
   traitIds: string[];
@@ -411,6 +413,9 @@ export interface PcState {
 }
 
 export interface EmperorState {
+  health: number;
+  reserve: number;
+  taste: number;
   name: string;
   age: number;
   orientation: Orientation;
@@ -454,6 +459,9 @@ export interface PregnancyState {
 
 export interface ConsortState {
   summoned: boolean;
+  tabletId?: string;
+  tabletReply?: string;
+  tabletHistory?: string[];
   source: string;
   bribed: boolean;
   incenseBoost: boolean;

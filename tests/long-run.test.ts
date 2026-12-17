@@ -23,10 +23,10 @@ describe('跨年游历', () => {
       s.emp.persId = 'emp_kind';
       s.tab = 'map';
       s.mapLevel = 2;
-      Object.assign(s.pc, { suspicion: 0, silver: 40000, popularity: 90, talent: 99, prestige: 90, cunning: 99, rankIdx: 6 });
-      for (const o of s.courtOfficials) { o.bond = 85; o.clanRel = 'ally'; }
+      Object.assign(s.pc, { suspicion: 0, silver: 40000, popularity: 900, talent: 990, prestige: 900, cunning: 990, rankIdx: 6 });
+      for (const o of s.courtOfficials) { o.bond = 850; o.clanRel = 'ally'; }
       for (const shop of s.estate.shops) shop.owned = true;
-      Object.assign(s.npcs.find(n => n.id === 'wen')!, { unlocked: true, bond: 95, hostility: 0 });
+      Object.assign(s.npcs.find(n => n.id === 'wen')!, { unlocked: true, bond: 950, hostility: 0 });
       s.relationships.wen = { trust: 9, stage: 3, lastChapterTurn: 1 };
       s.year = route === 'school' ? 2 : route === 'river' ? 3 : 5;
       s.month = 1;
@@ -102,7 +102,7 @@ describe('跨年游历', () => {
     const s = createInitialGameState();
     Object.assign(s, { month: 12, xun: 2, children: [] });
     Object.assign(s.pregnancy, { active: true, discovered: true, month: 9 });
-    Object.assign(s.pc, { monthsInRank: 9, prestige: 55, favor: 55 });
+    Object.assign(s.pc, { monthsInRank: 9, prestige: 550, favor: 550 });
     advanceXun(s, () => 0.5);
     expect(s.children[0]).toMatchObject({ age: 0, birthYear: 2 });
     expect(s.chronicles.some(c => c.date.includes('13月'))).toBe(false);
@@ -155,10 +155,11 @@ describe('跨年游历', () => {
   it('定约后可重叙，同类结局保留每位同行人', () => {
     const s = createInitialGameState();
     s.pc.age = 23;
-    s.pc.mood = 95;
+    s.pc.mood = 950;
+    s.pc.talent = 800;
     s.items.find(i => i.id === 'rare_map_escape')!.qty = 1;
     for (const id of ['rom_actor', 'rom_master']) {
-      Object.assign(s.npcs.find(n => n.id === id)!, { unlocked: true, bond: 96, hostility: 0 });
+      Object.assign(s.npcs.find(n => n.id === id)!, { unlocked: true, bond: 960, hostility: 0 });
       s.relationships[id] = { committed: true, trust: 10, stage: 4, lastChapterTurn: 6 };
       s.storyHistory[id === 'rom_actor' ? 'actor_understudy' : 'master_clock'] = { result: 'ally', turn: 1 };
     }

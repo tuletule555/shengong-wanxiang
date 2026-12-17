@@ -119,7 +119,7 @@ export function settleEstateMonth(
       marketName: market.name,
       fined: fine,
       events,
-      message: `御史突查！净结 ${sign} 两后又遭罚银 ${fine} 两（忌惮+10）${events.length ? ' · ' + events.join('；') : ''}`,
+      message: `御史突查！净结 ${sign} 两后又遭罚银 ${fine} 两（忌惮+100）${events.length ? ' · ' + events.join('；') : ''}`,
       sfx: 'drama'
     };
   }
@@ -218,7 +218,7 @@ export function playCasinoRoll(
   }
 
   // cheat
-  const cheatRate = Math.min(48, 23 + Math.round(state.pc.cunning * 0.25));
+  const cheatRate = Math.min(48, 23 + Math.round(state.pc.cunning * 0.025));
   if (rng() * 100 < cheatRate) {
     const gain = bet * 2;
     state.pc.silver += gain;
@@ -226,5 +226,5 @@ export function playCasinoRoll(
   }
   state.estate.auditRisk = Math.min(100, state.estate.auditRisk + 12);
   applyFx(state, { suspicion: 6 });
-  return { ok: true, win: false, message: `险些露馅！遭赌坊老千识破没收 ${bet} 两本金，匆忙脱身（忌惮+6）` };
+  return { ok: true, win: false, message: `险些露馅！遭赌坊老千识破没收 ${bet} 两本金，匆忙脱身（忌惮+60）` };
 }

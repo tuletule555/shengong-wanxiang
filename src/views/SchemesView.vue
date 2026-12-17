@@ -44,14 +44,14 @@ const schemeRates = computed(() => {
     18,
     Math.min(
       95,
-      36 + Math.round(store.state.pc.cunning * 0.4) + Math.round((actor?.clever || 70) * 0.22) + mm.scSucc
+      36 + Math.round(store.state.pc.cunning * 0.04) + Math.round((actor?.clever || 70) * 0.22) + mm.scSucc
     )
   );
   const exp = Math.max(
     6,
     Math.min(
       85,
-      34 - Math.round(store.state.pc.cunning * 0.16) - (hasScapegoat ? 15 : 0) + mm.scExp
+      34 - Math.round(store.state.pc.cunning * 0.016) - (hasScapegoat ? 15 : 0) + mm.scExp
     )
   );
   return { succ, exp };
@@ -72,13 +72,13 @@ function executeScheme() {
   const exposed = Math.random() * 100 < exp;
 
   if (hit) {
-    target.hostility = Math.min(100, (target.hostility || 30) + 18);
+    target.hostility = Math.min(1000, (target.hostility ?? 300) + 180);
     const profile = store.state.court.actors[target.id]?.profile;
     if (profile) profile.favor = Math.max(0, profile.favor - 5);
     store.applyPcFx({ cunning: 2, ruthless: 3, prestige: 2 });
     store.addChronicle(`暗中动用「${item.name}」对「${target.name}」设局得手，令其失势于御前。`, '深宫做局得手');
     store.sfx('reward');
-    store.showToast(`做局大成！「${target.name}」中招吃瘪（心计+2 · 威望+2）`);
+    store.showToast(`做局大成！「${target.name}」中招吃瘪（心计提升 · 威望提升）`);
   } else {
     store.applyPcFx({ ruthless: 1 });
     store.sfx('drama');
@@ -88,7 +88,7 @@ function executeScheme() {
   if (exposed) {
     store.applyPcFx({ suspicion: 12 });
     store.addMaskCrack(14, `动用${item.name}做局留痕`);
-    store.showToast('警报！慎刑司查出些许蛛丝马迹（忌惮+12 · 假面破绽+14）');
+    store.showToast('警报！慎刑司查出些许蛛丝马迹（忌惮+120 · 假面破绽+14）');
   }
 }
 
@@ -103,7 +103,7 @@ function sendLetter() {
   if (!npc || !canSocializeWithNpc(store.state, npc)) return store.showToast('此人当前无法收取密信。');
   if (!letterBody.value.trim()) return store.showToast('请先写下密信内容');
   if (!store.startTimedAction(`relationship:${npc.id}`, 3, 1, '近三旬已与此人往来。')) return;
-  const gain = Math.min(100 - npc.bond, npc.bond >= 65 ? 2 : 4);
+  const gain = Math.min(1000 - npc.bond, npc.bond >= 650 ? 8 : 20);
   npc.bond += gain;
   store.state.lettersLog.unshift({
     from: `致 · ${npc.name}`,
@@ -123,7 +123,7 @@ function spreadRumor() {
     target: rumorTarget.value,
     content: rumorContent.value.trim(),
     spread: 38,
-    cred: Math.min(92, 45 + Math.round(store.state.pc.cunning * 0.35))
+    cred: Math.min(92, 45 + Math.round(store.state.pc.cunning * 0.035))
   });
   rumorContent.value = '';
   store.addMaskCrack(6, '散播六宫流言');

@@ -42,7 +42,7 @@ function coupStep1(choice: 'lu' | 'force' | 'edict') {
   let delta = 0;
   let msg = '';
   if (choice === 'lu') {
-    if ((lu && lu.bond >= 65) || hasTalisman) { delta = 12; msg = '玄武门应声而开，禁军倒戈开道（胜势+12%）'; }
+    if ((lu && lu.bond >= 650) || hasTalisman) { delta = 12; msg = '玄武门应声而开，禁军倒戈开道（胜势+12%）'; }
     else { delta = -10; msg = '门将疑窦丛生险些鸣锣，费力才强行控制宫门（胜势-10%）'; }
   } else if (choice === 'force') {
     if (hasPowder || store.state.pc.traitIds.includes('trait_martial')) {
@@ -54,7 +54,7 @@ function coupStep1(choice: 'lu' | 'force' | 'edict') {
       msg = '强攻折损部分人手，惊动了外围巡防（胜势-8%）';
     }
   } else {
-    if ((dw && dw.bond >= 60) || store.state.pc.cunning >= 80) {
+    if ((dw && dw.bond >= 600) || store.state.pc.cunning >= 800) {
       delta = 10;
       msg = '假传慈宁急诏调虎离山，不费一兵一卒夺下宫门（胜势+10%）';
     } else {
@@ -73,10 +73,10 @@ function coupStep2(choice: 'edict' | 'poison' | 'prince') {
   const prince = store.state.npcs.find((n) => n.id === 'rom_prince');
   let delta = 0;
   if (choice === 'edict') delta = hasEdict ? 14 : -12;
-  else if (choice === 'poison') delta = store.state.coup.empWeakened ? 16 : store.state.pc.ruthless >= 55 ? 6 : -8;
+  else if (choice === 'poison') delta = store.state.coup.empWeakened ? 16 : store.state.pc.ruthless >= 550 ? 6 : -8;
   else {
     const pledge = store.state.relationships.rom_prince?.committed && store.state.storyHistory.prince_ledger;
-    delta = pledge ? 16 : prince && prince.bond >= 75 ? 10 : store.state.pc.military >= 85 ? 6 : -8;
+    delta = pledge ? 16 : prince && prince.bond >= 750 ? 10 : store.state.pc.military >= 850 ? 6 : -8;
   }
 
   const finalOdds = Math.max(5, Math.min(98, coupMomentum.value + delta));
@@ -95,27 +95,27 @@ function coupStep2(choice: 'edict' | 'poison' | 'prince') {
   const hostage = store.state.npcs.find((n) => n.id === 'rom_hostage');
   store.sfx('drama');
 
-  if (hasMap || (lu && lu.bond >= 75) || (hostage && hostage.bond >= 75)) {
+  if (hasMap || (lu && lu.bond >= 750) || (hostage && hostage.bond >= 750)) {
     const savior =
-      lu && lu.bond >= 75
+      lu && lu.bond >= 750
         ? '陆沉舟拼死断后护你杀出重围'
-        : hostage && hostage.bond >= 75
+        : hostage && hostage.bond >= 750
           ? '赫连烬率北狄死士策应接应出城'
           : '你凭「皇城密道图」于火光中悄然潜出地宫';
     store.openEndingSettlement('end_tunnel', `${savior}，虽失紫禁城却保全性命远遁江湖。`, true);
   } else if (hasAmnesty) {
     const it = store.state.items.find((x) => x.id === 'rare_amnesty_plate');
     if (it) it.qty = Math.max(0, it.qty - 1);
-    store.state.pc.military = Math.max(10, store.state.pc.military - 30);
-    store.state.pc.favor = Math.max(0, store.state.pc.favor - 30);
-    store.state.pc.suspicion = 95;
+    store.state.pc.military = Math.max(100, store.state.pc.military - 300);
+    store.state.pc.favor = Math.max(0, store.state.pc.favor - 300);
+    store.state.pc.suspicion = 950;
     startCrisis(store.state, 'coup', '宫变余波 · 免死金牌保命对质', 78);
     store.closeSheet();
     store.showToast('逼宫失利！消耗「御赐免死金牌」保住一命，兵权大损并切入三日危机！');
   } else {
-    store.state.pc.military = Math.max(5, store.state.pc.military - 35);
-    store.state.pc.favor = Math.max(0, store.state.pc.favor - 40);
-    store.state.pc.suspicion = 100;
+    store.state.pc.military = Math.max(50, store.state.pc.military - 350);
+    store.state.pc.favor = Math.max(0, store.state.pc.favor - 400);
+    store.state.pc.suspicion = 1000;
     startCrisis(store.state, 'coup', '谋逆逼宫败露 · 慎刑司绝境', 91);
     store.closeSheet();
     store.showToast('宫变兵败！圣宠暴跌、忌惮拉满，切入「三日危机模式」！');
@@ -451,13 +451,16 @@ const jsonText = ref('');
 
       <div v-else class="space-y-2 leading-relaxed">
         <div class="parchment-subcard rounded-2xl p-3">
-          <b>1. 双轨晋升与中宫大议：</b>答应→皇贵妃走月度礼部考核（子嗣与礼部交情减免门槛）+ 小概率破格恩旨；中宫皇后严禁自动晋升，须在废后/中宫空悬后通过五维筹码「立后大议」夺得。
+          <b>1. 千分属性与晋封</b>　人物的成长、交情与忌惮以千为满，长期修习在 650、850 后收益递减。破绽、暴戾和风险仍按百分制。凤印页可看月考门槛，低位功绩出众可提前两月获破格恩旨。任皇贵妃满一年、威望达到 900 且中宫空悬时可争后位。
+        </div>
+        <div class="parchment-subcard rounded-2xl p-3">
+          <b>敬事房与假面</b>　寝宫「承恩」可查近十二旬翻牌，旁人得召时可截驾或帮忙。群芳气色会受假面遮掩，到太医院查药单可核对当旬脉象。每次换面须相隔三十六旬。
         </div>
         <div class="parchment-subcard rounded-2xl p-3">
           <b>2. 暴君机制与三日危机：</b>帝王暴戾值 ≥ 55 激活暴君月度事件（≥72 可能雷霆废后，≥70 宫变胜率+15%）；政敌须有口供或实证，宫中也会先有风声。三日庭审每天可用一策。
         </div>
         <div class="parchment-subcard rounded-2xl p-3">
-          <b>3. 共议朝政</b>　朝臣交情达到72且无宿仇才肯作保。顾命、议政与公主入阁各有门槛，条件齐备后可在「功成身退」选择。顾命剧场的最后一问将决定本世去向。
+          <b>3. 共议朝政</b>　朝臣交情达到720且无宿仇才肯作保。顾命、议政与公主入阁各有门槛，条件齐备后可在「功成身退」选择。顾命剧场的最后一问将决定本世去向。
         </div>
         <div class="parchment-subcard rounded-2xl p-3">
           <b>4. 宫外经营与年度推演</b>　持出宫凭证可进入京城行市。AI 推演在开局选择，应用于创世和十二月封册后的下一年图谋，整个游戏可以离线游玩。

@@ -7,25 +7,25 @@ export function successionOptions(s: GameState) {
   const options: { id: string; note: string }[] = [];
   const handover = s.emp.age >= 50 || (s.emp.age >= 42 && s.coup.empWeakened);
   const strongest = Math.max(0, ...s.otherHeirs.filter(c => !c.adopted && c.gender === 'male').map(c => c.support));
-  const young = s.children.filter(c => c.gender === 'male' && c.age >= 6 && c.age < 15 && c.health >= 60 &&
-    c.virtue >= 70 && c.support >= Math.max(80, strongest + 5) &&
+  const young = s.children.filter(c => c.gender === 'male' && c.age >= 6 && c.age < 15 && c.health >= 600 &&
+    c.virtue >= 700 && c.support >= Math.max(800, strongest + 50) &&
     !s.children.some(other => other.gender === 'male' && other.id !== c.id && other.support >= c.support))
     .sort((a,b) => b.support - a.support)[0];
-  if (s.year >= 8 && handover && young && s.pc.rankIdx >= 6 && s.pc.prestige >= 85 && s.pc.suspicion <= 30 && support >= 3) {
+  if (s.year >= 8 && handover && young && s.pc.rankIdx >= 6 && s.pc.prestige >= 850 && s.pc.suspicion <= 300 && support >= 3) {
     options.push({ id: 'end_guardian', note: '奉遗诏扶立' + young.name + '，你在珠帘后接过了新朝的第一封奏疏。' });
   }
-  if (s.year >= 12 && successionReady(s) && s.pc.prestige >= 90 && s.pc.cunning >= 90 && s.pc.popularity >= 65 &&
-    s.pc.suspicion <= 25 && support >= 3 && s.children.some(c => c.gender === 'male' && c.age >= 18 && c.titled &&
-      c.talent >= 85 && c.virtue >= 70 && c.health >= 50 && c.support >= Math.max(78, strongest + 5))) {
+  if (s.year >= 12 && successionReady(s) && s.pc.prestige >= 900 && s.pc.cunning >= 900 && s.pc.popularity >= 650 &&
+    s.pc.suspicion <= 250 && support >= 3 && s.children.some(c => c.gender === 'male' && c.age >= 18 && c.titled &&
+      c.talent >= 850 && c.virtue >= 700 && c.health >= 500 && c.support >= Math.max(780, strongest + 50))) {
     options.push({ id: 'end_two_courts', note: '新帝在正殿听政，你在慈宁宫接见地方来使。每遇朝中难断之事，母子各写一封议帖。' });
   }
-  const princess = s.children.find(c => c.gender === 'female' && c.titled && c.age >= 18 && c.health >= 60 &&
-    c.talent >= 90 && c.virtue >= 80 && c.support >= 75);
-  if (s.year >= 12 && princess && s.pc.rankIdx >= 5 && s.pc.popularity >= 70 && support >= 2) {
+  const princess = s.children.find(c => c.gender === 'female' && c.titled && c.age >= 18 && c.health >= 600 &&
+    c.talent >= 900 && c.virtue >= 800 && c.support >= 750);
+  if (s.year >= 12 && princess && s.pc.rankIdx >= 5 && s.pc.popularity >= 700 && support >= 2) {
     options.push({ id: 'end_princess', note: '你力荐' + princess.name + '入阁。此后她递上的每一道折子，署的都是自己的名字。' });
   }
   const assets = s.court.market.playerHoldings;
-  if (s.year >= 8 && s.pc.popularity >= 75 && s.pc.silver >= 6000 && !s.estate.debt && s.estate.auditRisk <= 35 &&
+  if (s.year >= 8 && s.pc.popularity >= 750 && s.pc.silver >= 6000 && !s.estate.debt && s.estate.auditRisk <= 35 &&
     ['land', 'grain', 'herb'].every(id => (assets[id] ?? 0) >= 5)) {
     options.push({ id: 'end_relief', note: '你把田契、药行和粮票一同交给善堂。今后再遇灾年，也不必等京城回信才开仓。' });
   }
@@ -35,7 +35,7 @@ export function successionOptions(s: GameState) {
 export function regencyScene(s: GameState, oath?: 'council' | 'seal'): TheaterState | undefined {
   const mandate = successionOptions(s).find(row => row.id === 'end_guardian');
   if (!mandate) return;
-  const restore = oath === 'council' && s.pc.popularity >= 75 && s.pc.ruthless <= 40;
+  const restore = oath === 'council' && s.pc.popularity >= 750 && s.pc.ruthless <= 400;
   return {
     event: 'regency', eventId: oath, location: oath ? '冠礼前夜' : '顾命 · 一架珠帘', bgKey: 'palace_hall',
     beatIdx: 0, done: false,

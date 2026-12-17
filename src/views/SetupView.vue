@@ -33,7 +33,7 @@ const destiny = computed(() => {
   const dowager = DOWAGER_PERSONALITIES.find((entry) => entry.id === d.dowagerPersId) || DOWAGER_PERSONALITIES[0];
   const traits = TRAITS.filter((entry) => d.traitIds.includes(entry.id));
   return [
-    { label: '随机出身家世', value: d.gender === 'male' ? origin.maleName : origin.name, detail: `势力 ${origin.family} · ${origin.desc}` },
+    { label: '随机出身家世', value: d.gender === 'male' ? origin.maleName : origin.name, detail: `势力 ${origin.family * 10} · ${origin.desc}` },
     { label: '初始位分 / 银两', value: `${rank.name} · ${origin.silver}两`, detail: `月例 ${rank.salary} 两`, tone: 'sheet-gold' },
     { label: '真实性格底色', value: personality.name, detail: personality.desc },
     { label: `皇帝性格 · ${d.empAge}岁`, value: emperor.name, detail: emperor.desc, tone: 'sheet-jade' },

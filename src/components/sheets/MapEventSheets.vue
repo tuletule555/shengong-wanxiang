@@ -37,8 +37,8 @@ const audienceBribeBlock = computed(() => imperialBribeBlock(store.state, 'audie
 
 // --- 出宫门禁 ---
 const dowagerNpc = computed(() => store.state.npcs.find((n) => n.id === 'dowager'));
-const canAskEdict = computed(() => store.state.pc.rankIdx >= 4 || (dowagerNpc.value?.bond || 0) >= 65);
-const sneakRate = computed(() => Math.min(88, 34 + Math.round(store.state.pc.cunning * 0.45)));
+const canAskEdict = computed(() => store.state.pc.rankIdx >= 4 || (dowagerNpc.value?.bond ?? 0) >= 650);
+const sneakRate = computed(() => Math.min(88, 34 + Math.round(store.state.pc.cunning * 0.045)));
 
 function requestOuterPass(method: 'edict' | 'bribe' | 'sneak') {
   const targetLocId = sheet.value.props?.targetLocId || 'loc_blackmarket';
@@ -53,7 +53,7 @@ function requestOuterPass(method: 'edict' | 'bribe' | 'sneak') {
     store.closeSheet();
   }
   if (method === 'edict') {
-    if (!canAskEdict.value) return store.showToast('须位分≥妃 或 太后好感≥65 方可请领省亲牌');
+    if (!canAskEdict.value) return store.showToast('须位分≥妃 或 太后好感≥650 方可请领省亲牌');
     store.state.outerPass = { grantedXunKey: store.getCurXunKey(), method: '奉慈宁/中宫省亲牌本旬合规出宫' };
     store.sfx('reward');
     store.showToast('已请得本旬省亲腰牌！');
@@ -76,7 +76,7 @@ function requestOuterPass(method: 'edict' | 'bribe' | 'sneak') {
       store.applyPcFx({ suspicion: 10 });
       store.addMaskCrack(10, '夜潜出宫险被巡防撞破');
       store.sfx('warn');
-      store.showToast('潜出险遭侍卫撞破，匆忙折返（忌惮+10 · 破绽+10）');
+      store.showToast('潜出险遭侍卫撞破，匆忙折返（忌惮+100 · 破绽+10）');
     }
   }
 }
@@ -129,7 +129,7 @@ function outerHubAction(kind: string) {
     const actor = store.state.npcs.find((npc) => npc.id === 'rom_actor');
     if (actor) {
       actor.unlocked = true;
-      actor.bond = Math.min(100, actor.bond + 5);
+      actor.bond = Math.min(1000, actor.bond + 20);
     }
     store.applyPcFx({ cunning: 2, mood: 3 });
     store.sfx('reward');
@@ -139,7 +139,7 @@ function outerHubAction(kind: string) {
     const minister = store.state.npcs.find((npc) => npc.id === 'rom_minister');
     if (minister) {
       minister.unlocked = true;
-      minister.bond = Math.min(100, minister.bond + 5);
+      minister.bond = Math.min(1000, minister.bond + 20);
     }
     store.applyPcFx({ popularity: 5, prestige: 2 });
     store.sfx('reward');
@@ -172,7 +172,7 @@ function brothelAction(act: 'dirt' | 'wash' | 'rumor', rivalId?: string) {
     store.state.pc.silver -= 110;
     store.applyPcFx({ suspicion: -14, maskCrack: -10 });
     store.sfx('reward');
-    store.showToast('买通三教九流平息不利传言，忌惮-14、破绽-10！');
+    store.showToast('买通三教九流平息不利传言，忌惮-140、破绽-10！');
   } else {
     if (store.state.pc.silver < 70) return store.showToast('编排政敌风流谣言需银 70 两');
     const foe = brothelRivals.value[0];
@@ -207,16 +207,16 @@ function confirmMiscarriageFrame() {
   const win = hitReal || Math.random() * 100 < frameRate.value;
   store.closeSheet();
   if (win) {
-    target.hostility = 100;
+    target.hostility = 1000;
     target.bond = 0;
     store.applyPcFx({ favor: 14, prestige: 12, suspicion: -8 });
     store.addChronicle(`滑胎惨案御前定罪，天子震怒重惩「${target.name}」并下旨慰藉翠微宫！`, '御前定罪');
     store.sfx('reward');
-    store.showToast(`御前定罪成功！天子严惩「${target.name}」，对你愧疚加倍（圣宠+14 · 威望+12）`);
+    store.showToast(`御前定罪成功！天子严惩「${target.name}」，对你愧疚加倍（圣宠提升 · 威望提升）`);
   } else {
     store.applyPcFx({ suspicion: 14, prestige: -6 });
     store.sfx('warn');
-    store.showToast('证物尚缺说服力，反令御前生疑（忌惮+14）');
+    store.showToast('证物尚缺说服力，反令御前生疑（忌惮+140）');
   }
 }
 
@@ -324,7 +324,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
         紫禁宫禁森严，未持「出宫腰牌 / 梨园易容匣 / 皇城密道图」、非皇贵妃以上且未得陆沉舟放行时，须通过以下途径获准本旬出宫：
       </div>
       <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="requestOuterPass('edict')">
-        请领省亲腰牌（需位分≥妃 或 太后好感≥65）
+        请领省亲腰牌（需位分≥妃 或 太后好感≥650）
       </button>
       <button class="w-full py-2.5 rounded-full bg-amber-700 text-white font-bold" @click="requestOuterPass('bribe')">
         重银 50 两贿赂西华门管事私放
@@ -416,7 +416,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
         重金 90 两套取六宫政敌实锤把柄
       </button>
       <button class="w-full py-2.5 rounded-full bg-amber-700 text-white font-bold" @click="brothelAction('wash')">
-        耗银 110 两疏通舆论洗白疑心（忌惮-14 · 破绽-10）
+        耗银 110 两疏通舆论洗白疑心（忌惮-140 · 破绽-10）
       </button>
       <button class="w-full py-2.5 rounded-full parchment-subcard font-bold" @click="brothelAction('rumor')">
         耗银 70 两编排政敌风流流言传遍京城
@@ -500,7 +500,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
       <div class="grid grid-cols-2 gap-2">
         <button class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-50"
           :disabled="!!selectionBlock || !courtAlly || sheet.props.usedBoosts?.includes('court')" @click="store.handleEmpressBoost('court')">
-          {{ !courtAlly ? '需朝臣交情 ≥ 65' : sheet.props.usedBoosts?.includes('court') ? '前朝保举已用' : '前朝暗盟保举 -100两 (+16筹)' }}
+          {{ !courtAlly ? '需朝臣交情 ≥ 650' : sheet.props.usedBoosts?.includes('court') ? '前朝保举已用' : '前朝暗盟保举 -100两 (+16筹)' }}
         </button>
         <button class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-50"
           :disabled="!!selectionBlock || sheet.props.usedBoosts?.includes('dowager')" @click="store.handleEmpressBoost('dowager')">

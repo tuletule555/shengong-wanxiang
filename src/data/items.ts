@@ -23,49 +23,49 @@ export const RANKS: RankConfig[] = [
     "level": 2,
     "name": "常在",
     "salary": 40,
-    "req": "圣宠≥20 或 威望≥15",
+    "req": "8月 · 圣宠295 · 威望190",
     "power": "贴身宫人扩招至 2 人"
   },
   {
     "level": 3,
     "name": "贵人",
     "salary": 80,
-    "req": "圣宠≥35 且 威望≥25",
+    "req": "11月 · 圣宠395 · 威望280",
     "power": "解锁寝宫药圃与御宠领养"
   },
   {
     "level": 4,
     "name": "嫔",
     "salary": 150,
-    "req": "圣宠≥50 且 威望≥40",
+    "req": "15月 · 圣宠500 · 威望390",
     "power": "一宫主位：管辖同宫低位小主、装潢本宫"
   },
   {
     "level": 5,
     "name": "妃",
     "salary": 260,
-    "req": "圣宠≥65 且 威望≥55",
+    "req": "20月 · 圣宠610 · 威望520",
     "power": "参与三年大选秀掌眼、前朝递话渠道"
   },
   {
     "level": 6,
     "name": "贵妃",
     "salary": 400,
-    "req": "圣宠≥75 且 威望≥70",
+    "req": "27月 · 圣宠730 · 威望675",
     "power": "协理六宫权，介入慎刑司裁决"
   },
   {
     "level": 7,
     "name": "皇贵妃",
     "salary": 600,
-    "req": "威望≥85 且(圣宠≥80/势力≥70)",
+    "req": "36月 · 圣宠835 · 威望800",
     "power": "副后实权，可发起废后/立储议案"
   },
   {
     "level": 8,
     "name": "皇后",
     "salary": 1000,
-    "req": "中宫空缺 + 威望≥90",
+    "req": "皇贵妃满12月 · 中宫空缺 · 威望900",
     "power": "执掌凤印：批阅六宫账本、裁决选秀留撂牌子"
   },
   {
@@ -84,12 +84,12 @@ export const RANKS: RankConfig[] = [
  */
 export const PROMO_RULES: PromoRule[] = [
   { favor: 0, prestige: 0, months: 0 },   // 0 答应
-  { favor: 26, prestige: 18, months: 2 }, // 1 常在
-  { favor: 43, prestige: 30, months: 3 }, // 2 贵人
-  { favor: 57, prestige: 42, months: 4 }, // 3 嫔
-  { favor: 68, prestige: 54, months: 8 }, // 4 妃
-  { favor: 78, prestige: 66, months: 12 }, // 5 贵妃
-  { favor: 86, prestige: 76, months: 18 }  // 6 皇贵妃（常规封顶）
+  { favor: 295, prestige: 190, months: 8 }, // 1 常在
+  { favor: 395, prestige: 280, months: 11 }, // 2 贵人
+  { favor: 500, prestige: 390, months: 15 }, // 3 嫔
+  { favor: 610, prestige: 520, months: 20 }, // 4 妃
+  { favor: 730, prestige: 675, months: 27 }, // 5 贵妃
+  { favor: 835, prestige: 800, months: 36 }  // 6 皇贵妃（常规封顶）
 ];
 
 export const MASKS: MaskConfig[] = [
@@ -151,7 +151,7 @@ export const OUTFITS: OutfitItem[] = [
     "id": "outfit_plain_white",
     "name": "月白素绫",
     "cat": "日常素雅",
-    "bonus": "心境 +3 · 降敌意",
+    "bonus": "心境 +30 · 降敌意",
     "lookHint": "hero_f1",
     "owned": true
   },
@@ -159,7 +159,7 @@ export const OUTFITS: OutfitItem[] = [
     "id": "outfit_bamboo",
     "name": "竹青襦裙",
     "cat": "日常素雅",
-    "bonus": "才艺 +4 · 书香气韵",
+    "bonus": "才艺提升 · 书香气韵",
     "lookHint": "hero_f3",
     "owned": true
   },
@@ -167,7 +167,7 @@ export const OUTFITS: OutfitItem[] = [
     "id": "outfit_lotus",
     "name": "烟雨荷纱",
     "cat": "日常素雅",
-    "bonus": "容貌 +4 · 温婉柔美",
+    "bonus": "容貌提升 · 温婉柔美",
     "lookHint": "hero_f8",
     "owned": true
   },
@@ -175,7 +175,7 @@ export const OUTFITS: OutfitItem[] = [
     "id": "outfit_peony",
     "name": "牡丹织金",
     "cat": "华贵宫装",
-    "bonus": "威望 +6 · 容貌 +5",
+    "bonus": "威望提升 · 容貌提升",
     "lookHint": "hero_f_mature",
     "owned": true
   },
@@ -183,7 +183,7 @@ export const OUTFITS: OutfitItem[] = [
     "id": "outfit_crimson",
     "name": "朱砂锦缎",
     "cat": "华贵宫装",
-    "bonus": "圣宠 +6 · 艳压群芳",
+    "bonus": "圣宠提升 · 艳压群芳",
     "lookHint": "hero_f4",
     "owned": true
   },
@@ -191,7 +191,7 @@ export const OUTFITS: OutfitItem[] = [
     "id": "outfit_phoenix_sim",
     "name": "翟衣仿制",
     "cat": "华贵宫装",
-    "bonus": "威望 +12（高危越制！）",
+    "bonus": "威望提升（高危越制！）",
     "lookHint": "hero_f_empress",
     "owned": false
   },
@@ -255,7 +255,7 @@ export const OUTFITS: OutfitItem[] = [
     "id": "outfit_empress",
     "name": "皇后朝服",
     "cat": "凤主礼服",
-    "bonus": "威望 +25 · 六宫臣服",
+    "bonus": "威望提升 · 六宫臣服",
     "lookHint": "hero_f_empress",
     "owned": false
   },
@@ -273,7 +273,7 @@ export const PETS: PetItem[] = [
   {
     "id": "pet_cat",
     "name": "御猫 · 雪团",
-    "desc": "每日撸猫心境 +8，偶遇皇帝时触发萌宠破冰",
+    "desc": "每日撸猫心境 +80，偶遇皇帝时触发萌宠破冰",
     "icon": "cat",
     "owned": true
   },
@@ -294,7 +294,7 @@ export const PETS: PetItem[] = [
   {
     "id": "pet_thrush",
     "name": "画眉 · 翠羽",
-    "desc": "才艺 +3，偶能学舌泄露出宫人窃窃私语",
+    "desc": "才艺提升，偶能学舌泄露出宫人窃窃私语",
     "icon": "music",
     "owned": false
   }
@@ -307,7 +307,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "调香养颜",
     "price": 35,
     "qty": 1,
-    "desc": "心境 +12，夜寝安神降郁结",
+    "desc": "心境 +120，夜寝安神降郁结",
     "fx": {
       "mood": 12
     }
@@ -338,7 +338,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "调香养颜",
     "price": 95,
     "qty": 0,
-    "desc": "宫廷名香，容貌 +4、心境 +6",
+    "desc": "宫廷名香，容貌提升、心境 +60",
     "fx": {
       "beauty": 4,
       "mood": 6
@@ -350,7 +350,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "调香养颜",
     "price": 65,
     "qty": 0,
-    "desc": "容貌 +5，润肤驻颜",
+    "desc": "容貌提升，润肤驻颜",
     "fx": {
       "beauty": 5
     }
@@ -361,7 +361,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "调香养颜",
     "price": 40,
     "qty": 0,
-    "desc": "容貌 +3、心境 +5",
+    "desc": "容貌提升、心境 +50",
     "fx": {
       "beauty": 3,
       "mood": 5
@@ -373,7 +373,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "调香养颜",
     "price": 50,
     "qty": 1,
-    "desc": "容貌 +4，亦是极佳姐妹赠礼",
+    "desc": "容貌提升，亦是极佳姐妹赠礼",
     "fx": {
       "beauty": 4
     }
@@ -384,7 +384,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "调香养颜",
     "price": 30,
     "qty": 0,
-    "desc": "容貌 +2、心境 +4",
+    "desc": "容貌提升、心境 +40",
     "fx": {
       "beauty": 2,
       "mood": 4
@@ -396,7 +396,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "医理子嗣",
     "price": 45,
     "qty": 0,
-    "desc": "规避当月受孕风险，体质 -2",
+    "desc": "规避当月受孕风险，体质 -20",
     "fx": {
       "health": -2
     }
@@ -429,7 +429,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "医理子嗣",
     "price": 120,
     "qty": 0,
-    "desc": "体质 +12，大病初愈回血神药",
+    "desc": "体质 +120，大病初愈回血神药",
     "fx": {
       "health": 12
     }
@@ -440,7 +440,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "医理子嗣",
     "price": 85,
     "qty": 0,
-    "desc": "体质 +6、容貌 +3",
+    "desc": "体质 +60、容貌提升",
     "fx": {
       "health": 6,
       "beauty": 3
@@ -452,7 +452,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "医理子嗣",
     "price": 220,
     "qty": 0,
-    "desc": "体质 +20，危急关头续命奇珍",
+    "desc": "体质 +200，危急关头续命奇珍",
     "fx": {
       "health": 20
     }
@@ -574,7 +574,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "解药急救",
     "price": 65,
     "qty": 1,
-    "desc": "化解常规失眠散、花粉等轻毒，体质 +5",
+    "desc": "化解常规失眠散、花粉等轻毒，体质 +50",
     "fx": {
       "health": 5
     }
@@ -585,7 +585,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "解药急救",
     "price": 120,
     "qty": 0,
-    "desc": "专解寒麝香与红花残留寒毒，体质 +8",
+    "desc": "专解寒麝香与红花残留寒毒，体质 +80",
     "fx": {
       "health": 8
     }
@@ -618,7 +618,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "解药急救",
     "price": 45,
     "qty": 0,
-    "desc": "心境 +16，迅速驱散深宫郁结",
+    "desc": "心境 +160，迅速驱散深宫郁结",
     "fx": {
       "mood": 16
     }
@@ -629,7 +629,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "解药急救",
     "price": 25,
     "qty": 0,
-    "desc": "宫宴献殷勤利器，体质 +3、圣宠 +3",
+    "desc": "宫宴献殷勤利器，体质 +30、圣宠提升",
     "fx": {
       "health": 3,
       "favor": 3
@@ -641,7 +641,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "礼品教具",
     "price": 40,
     "qty": 0,
-    "desc": "雅致清茶，赠予文臣/清高妃嫔好感 +8",
+    "desc": "雅致清茶，赠予文臣/清高妃嫔好感提升",
     "fx": {
       "mood": 4
     }
@@ -686,7 +686,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "礼品教具",
     "price": 130,
     "qty": 0,
-    "desc": "贵重定情与拉拢厚礼，威望 +4",
+    "desc": "贵重定情与拉拢厚礼，威望提升",
     "fx": {
       "prestige": 4
     }
@@ -719,7 +719,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "礼品教具",
     "price": 150,
     "qty": 0,
-    "desc": "皇嗣教具：才学 +12、骄纵度 -15（防猪队友！）",
+    "desc": "皇嗣教具：才学提升、骄纵度 -15（防猪队友！）",
     "fx": {
       "talent": 5
     }
@@ -752,7 +752,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "做局嫁祸",
     "price": 140,
     "qty": 0,
-    "desc": "嫁祸/扳倒协理六宫者利器，威望 +4",
+    "desc": "嫁祸/扳倒协理六宫者利器，威望提升",
     "fx": {
       "cunning": 4
     }
@@ -818,7 +818,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "情报出宫",
     "price": 90,
     "qty": 0,
-    "desc": "随机揭晓 1 条各宫隐藏把柄，心计 +4",
+    "desc": "随机揭晓 1 条各宫隐藏把柄，心计提升",
     "fx": {
       "cunning": 4
     }
@@ -873,7 +873,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "情报出宫",
     "price": 95,
     "qty": 0,
-    "desc": "洞察前朝政局，养心殿策论分忧加成，民望 +4",
+    "desc": "洞察前朝政局，养心殿策论分忧加成，民望提升",
     "fx": {
       "popularity": 4,
       "cunning": 3
@@ -885,7 +885,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "绝版终局",
     "price": 520,
     "qty": 0,
-    "desc": "起死回生级奇珍，体质 +35 或救治濒危皇嗣",
+    "desc": "起死回生级奇珍，体质 +350 或救治濒危皇嗣",
     "fx": {
       "health": 35
     }
@@ -896,7 +896,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "绝版终局",
     "price": 680,
     "qty": 0,
-    "desc": "宫禁兵权 +25，发动铁血逼宫核心信物",
+    "desc": "宫禁兵权提升，发动铁血逼宫核心信物",
     "fx": {
       "military": 25
     }
@@ -918,7 +918,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "绝版终局",
     "price": 420,
     "qty": 0,
-    "desc": "才艺 +18，万寿献艺绝杀曲谱",
+    "desc": "才艺提升，万寿献艺绝杀曲谱",
     "fx": {
       "talent": 18
     }
@@ -962,7 +962,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "绝版终局",
     "price": 720,
     "qty": 0,
-    "desc": "宫禁兵权 +20、狠辣度 +15，三日宫变终极杀器",
+    "desc": "宫禁兵权提升、狠辣度提升，三日宫变终极杀器",
     "fx": {
       "military": 20,
       "ruthless": 15
@@ -971,16 +971,16 @@ export const ITEMS_60: GameItem[] = [
 ];
 
 export const DEFAULT_PALACE_DECORS: PalaceDecor[] = [
-  { id: 'decor_bamboo', name: '素雅竹轩', cost: 0, owned: true, bonus: '心境 +3 · 雅致清幽' },
-  { id: 'decor_incense', name: '沉香暖阁', cost: 180, owned: false, bonus: '体质 +5 · 冬日防寒防暗算' },
-  { id: 'decor_gold', name: '金玉满堂', cost: 320, owned: false, bonus: '威望 +8 · 震慑同宫小主' },
-  { id: 'decor_plum', name: '梅雪幽居', cost: 240, owned: false, bonus: '圣宠 +6 · 文青帝王最爱' }
+  { id: 'decor_bamboo', name: '素雅竹轩', cost: 0, owned: true, bonus: '心境 +30 · 雅致清幽' },
+  { id: 'decor_incense', name: '沉香暖阁', cost: 180, owned: false, bonus: '体质 +50 · 冬日防寒防暗算' },
+  { id: 'decor_gold', name: '金玉满堂', cost: 320, owned: false, bonus: '威望提升 · 震慑同宫小主' },
+  { id: 'decor_plum', name: '梅雪幽居', cost: 240, owned: false, bonus: '圣宠提升 · 文青帝王最爱' }
 ];
 
 export const CRAFT_RECIPES = [
-  { id: 'incense_calm', cost: 20, desc: '心境 +12 · 冷层零行动点消耗' },
-  { id: 'beauty_jade_cream', cost: 35, desc: '容貌 +5 · 润肤驻颜' },
-  { id: 'anti_basic', cost: 35, desc: '化解常规轻毒 · 体质 +5' },
+  { id: 'incense_calm', cost: 20, desc: '心境 +120 · 冷层零行动点消耗' },
+  { id: 'beauty_jade_cream', cost: 35, desc: '容貌提升 · 润肤驻颜' },
+  { id: 'anti_basic', cost: 35, desc: '化解常规轻毒 · 体质 +50' },
   { id: 'med_fetal_tonic', cost: 60, desc: '十月护胎 · 抵御暗算' },
   { id: 'poison_insomnia', cost: 45, desc: '做局秘药 · 令目标失眠' }
 ] as const;

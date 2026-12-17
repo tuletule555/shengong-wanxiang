@@ -72,7 +72,7 @@ function creationPool(state: GameState): CourtBirth[] {
   return rivals.map((npc, index) => {
     const highRank = visibleRank(npc.title) > 3;
     const origin = highRank ? ORIGINS[(index + 1) % ORIGINS.length] : pick(ORIGINS, rng);
-    const hostile = state.emp.tyranny >= 60 || npc.hostility >= 45;
+    const hostile = state.emp.tyranny >= 60 || npc.hostility >= 450;
     const personality = hostile ? pick(PC_PERSONALITIES.filter((entry) => entry.id !== state.pc.persId), rng) : pick(PC_PERSONALITIES, rng);
     const first = pick(TRAITS, rng);
     return {
@@ -82,7 +82,7 @@ function creationPool(state: GameState): CourtBirth[] {
       traits: [first.id, pick(TRAITS.filter((trait) => trait.id !== first.id), rng).id],
       mask: pick(MASKS, rng).id,
       official: state.courtOfficials[index % state.courtOfficials.length]?.id || '',
-      tilt: bounded(Math.round((npc.bond - npc.hostility) / 8), -8, 8),
+      tilt: bounded(Math.round((npc.bond - npc.hostility) / 80), -8, 8),
       secret: npc.secret
     };
   });
@@ -96,7 +96,7 @@ function addActors(state: GameState, births: CourtBirth[]) {
     const origin = ORIGINS.find((entry) => entry.id === birth.origin) || ORIGINS[0];
     const base = 45 + rank * 4;
     const rng = rngFor(state.court.id + birth.actor);
-    const attribute = (adj = 0) => bounded(base + adj + Math.floor(rng() * 13) - 6, 20, 84);
+    const attribute = (adj = 0) => 10 * bounded(base + adj + Math.floor(rng() * 13) - 6, 20, 84);
     const primary = rank >= 4 ? 'scheme_doll' : 'gift_tea';
     const extra = ITEMS_60.filter((item) => item.price >= 10 && item.price <= 35 &&
       ![primary, 'gift_sachet', 'poison_slow'].includes(item.id));
@@ -104,13 +104,13 @@ function addActors(state: GameState, births: CourtBirth[]) {
     const inventory = Object.fromEntries(supplies.slice(0, 2 + Math.floor(rng() * 3)).map((id) => [id, 1]));
     const actor: CourtActor = {
       profile: {
-        ...state.pc, name: npc.name, gender: npc.gender ?? 'female', age: npc.age, lookId: npc.sprite,
+        ...state.pc, lastMaskTurn: undefined, merit: false, name: npc.name, gender: npc.gender ?? 'female', age: npc.age, lookId: npc.sprite,
         rankIdx: rank, monthsInRank: 0, originId: origin.id, persId: birth.personality,
         traitIds: [...birth.traits], maskId: birth.mask, maskCrack: bounded(18 - birth.tilt, 8, 30),
         beauty: attribute(), cunning: attribute(birth.tilt), talent: attribute(), health: attribute(15),
         luck: attribute(), prestige: attribute(-10), ruthless: attribute(-16), mood: attribute(10),
         silver: bounded(origin.silver + rank * 30 + birth.tilt * 3, 80, 480),
-        family: bounded(origin.family + rank * 2, 10, 72), military: attribute(-34),
+        family: 10 * bounded(origin.family + rank * 2, 10, 72), military: attribute(-34),
         popularity: attribute(-22), favor: attribute(birth.tilt - 5), suspicion: attribute(-23)
       },
       status: 'active', ap: 3, inventory, debt: 0, shops: {}, allies: { [birth.official]: rank > 3 ? 42 : 28 },
@@ -151,7 +151,7 @@ export function admitDraft(state: GameState) {
       id: 'court_consort_' + state.year + '_' + person.id, name: person.name, gender: 'female',
       orientation: rollPalaceOrientation('female', rng), age: 18 + Math.floor(rng() * 5),
       sprite: person.look, group: 'harem', title: pick(['答应', '常在', '贵人'], rng),
-      loc: 'loc_concubines', unlocked: false, bond: 15 + Math.floor(rng() * 18), hostility: Math.floor(rng() * 24),
+      loc: 'loc_concubines', unlocked: false, bond: 150 + Math.floor(rng() * 180), hostility: Math.floor(rng() * 240),
       personality: pick(['沉静持重', '利落爽直', '工于辞令'], rng),
       bio: person.origin + '出身，第' + state.year + '年春入宫。',
       secret: pick(['家中隐下了旧年亏空。', '曾替同乡藏过落榜的试卷。', '与京中票号另有一笔旧账。'], rng)
@@ -207,7 +207,7 @@ export function makeCourtPackage(state: GameState, year: number): CourtPackage {
   const plots = rivals.map(([id, actor], i) => {
     const rival = rivals.find(([other]) => other !== id && scored[i]?.actor === other);
     const nextRival = rivals[(i + 1) % rivals.length]?.[0];
-    const target = rival?.[0] || (i % 3 === 0 || actor.profile.ruthless > 55 ? 'pc' : nextRival || 'pc');
+    const target = rival?.[0] || (i % 3 === 0 || actor.profile.ruthless > 550 ? 'pc' : nextRival || 'pc');
     const ally = rivals.find(([other]) => other !== id && other !== target)?.[0] || '';
     const steps = plotPatterns[(i + Math.floor(rng() * plotPatterns.length)) % plotPatterns.length];
     return { id: 'y' + year + '-' + id, actor: id, target, ally, steps: [...steps] as [string, string, string],
@@ -239,8 +239,8 @@ export function makeCourtPackage(state: GameState, year: number): CourtPackage {
   const weights = Object.fromEntries(rivals.map(([id, actor]) => [id, Object.fromEntries(
     Object.entries(COURT_ACTIONS).map(([key, action]) => {
       const profile = actor.profile;
-      const boost = action.hostile ? (profile.ruthless - 30) / 9 : (profile.mood - 46) / 12;
-      const special = key === 'leverage' ? profile.cunning / 15 : key === 'gift' && state.dowager.persId.includes('kind') ? 3 : 0;
+      const boost = action.hostile ? (profile.ruthless - 300) / 90 : (profile.mood - 460) / 120;
+      const special = key === 'leverage' ? profile.cunning / 150 : key === 'gift' && state.dowager.persId.includes('kind') ? 3 : 0;
       return [key, bounded(Math.round(4 + boost + special), 1, 12)];
     })
   )]));

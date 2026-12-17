@@ -39,8 +39,8 @@ export function crisisEvidence(state: GameState) {
 export function crisisBacker(state: GameState) {
   const serious = state.crisis.source === 'coup' || state.crisis.source === 'pregnancy';
   const backer = state.npcs.find((npc) => ['dowager', 'queen', 'lu'].includes(npc.id) && canSocializeWithNpc(state, npc) &&
-    npc.hostility < 30 && npc.bond >= (serious ? 85 : 72));
-  return backer ?? state.courtOfficials.find((official) => official.bond >= (serious ? 88 : 78));
+    npc.hostility < 300 && npc.bond >= (serious ? 850 : 720));
+  return backer ?? state.courtOfficials.find((official) => official.bond >= (serious ? 880 : 780));
 }
 
 export function crisisActionBlock(state: GameState, kind: CrisisActionKind): string {
@@ -69,7 +69,7 @@ export function resolveCrisisAction(state: GameState, kind: CrisisActionKind, rn
   let hit = true;
   const pressure = crisis.pressure ?? 76;
   if (kind === 'debate') {
-    const rate = Math.min(76, 25 + state.pc.cunning * 0.35 + state.pc.talent * 0.17 +
+    const rate = Math.min(76, 25 + state.pc.cunning * 0.035 + state.pc.talent * 0.017 +
       (state.pc.traitIds.includes('trait_silver_tongue') ? 9 : 0) - Math.max(0, pressure - 65) * 0.35);
     hit = rng() * 100 < rate;
     change = hit ? -19 : 10;
@@ -84,13 +84,13 @@ export function resolveCrisisAction(state: GameState, kind: CrisisActionKind, rn
     const note = state.items.find((item) => item.id === 'scheme_confess_note' && item.qty > 0);
     if (note) note.qty--;
     else state.pc.silver -= 160;
-    hit = rng() * 100 < (note ? 78 : 42) + state.pc.cunning * 0.1;
+    hit = rng() * 100 < (note ? 78 : 42) + state.pc.cunning * 0.01;
     change = hit ? (note ? -23 : -16) : 11;
     message = hit ? '慎刑司复核了口供。' : '疏通走漏风声，反留下把柄。';
     if (!hit) applyFx(state, { suspicion: 5 });
   } else if (kind === 'call_backer') {
     const backer = crisisBacker(state)!;
-    backer.bond -= 12;
+    backer.bond -= 60;
     change = -25;
     message = backer.name + '在庭上替你作保。';
   } else {

@@ -13,9 +13,10 @@ export function initializePalaceFamily(state: GameState, rng: () => number) {
   const candidates = state.npcs.filter((npc) => npc.group === 'harem' || npc.id === 'rom_concubine');
   for (const npc of candidates) {
     npc.age = 19 + Math.floor(rng() * Math.min(16, Math.max(3, state.emp.age - 15)));
-    npc.bond = 16 + Math.floor(rng() * 26);
-    const rivalry = npc.id === 'hua' ? 20 : npc.id === 'rom_concubine' ? 0 : 6;
-    npc.hostility = rivalry + Math.floor(rng() * (state.emp.tyranny >= 60 ? 32 : 18));
+    npc.bond = 160 + Math.floor(rng() * 260);
+    const rivalry = (npc.id === 'hua' ? 20 : npc.id === 'rom_concubine' ? 0 : 6) +
+      (state.pc.originId === 'origin_prime' && ['hua', 'queen'].includes(npc.id) ? 15 : 0);
+    npc.hostility = rivalry * 10 + Math.floor(rng() * (state.emp.tyranny >= 60 ? 320 : 180));
   }
 
   const names = ['谢临川', '孟云策', '陆怀瑾', '江听鹤', '裴望舒', '叶鸣珂'];
@@ -29,7 +30,7 @@ export function initializePalaceFamily(state: GameState, rng: () => number) {
       id: 'court_consort_' + i, name: choose(list.filter((name) => !state.npcs.some((person) => person.name === name))),
       title: gender === 'male' ? choose(['男妃 · 贵人', '男妃 · 常在', '男妃 · 嫔']) : choose(['常在', '贵人', '嫔']),
       gender, orientation: rollPalaceOrientation(gender, rng), group: 'harem', age: 19 + Math.floor(rng() * 13),
-      unlocked: false, bond: 14 + Math.floor(rng() * 22), hostility: Math.floor(rng() * 30),
+      unlocked: false, bond: 140 + Math.floor(rng() * 220), hostility: Math.floor(rng() * 300),
       personality: choose(['沉静持重', '疏朗直率', '精于人情']), sprite: gender === 'male' ? 'hero_m' + (1 + i) : 'hero_f' + (1 + i),
       loc: 'loc_concubines', secret: '曾替母族保管一册内容有疑的边库旧账。',
       bio: '早年奉选入宫，熟知六宫份例和往年的恩怨。'
@@ -52,8 +53,8 @@ export function initializePalaceFamily(state: GameState, rng: () => number) {
       title: gender === 'male' ? '皇子' : '公主', gender, age, orientation: age >= 18 ? rollPalaceOrientation(gender, rng) : 'unset',
       motherName: mother?.name ?? '已故生母', motherNpcId: mother?.id ?? '',
       sprite: age >= 18 ? gender === 'male' ? 'hero_m6' : 'hero_f14' : gender === 'male' ? 'child_boy' : 'child_girl',
-      talent: 34 + Math.floor(rng() * 32), favor: 28 + Math.floor(rng() * 42), support: 24 + Math.floor(rng() * 38),
-      bond: 10 + Math.floor(rng() * 14), personality: choose(['寡言好学', '开朗重诺', '谨慎守礼']),
+      talent: 340 + Math.floor(rng() * 320), favor: 280 + Math.floor(rng() * 420), support: 240 + Math.floor(rng() * 380),
+      bond: 100 + Math.floor(rng() * 140), personality: choose(['寡言好学', '开朗重诺', '谨慎守礼']),
       adoptable: age < 15 && !mother, bio: mother ? '幼时或长于亲宫，或随宗室师傅开蒙。' : '生母早逝，由宗室与内廷照看起居。'
     };
   }).sort((a, b) => b.age - a.age) as GameState['otherHeirs'];

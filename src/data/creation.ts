@@ -420,7 +420,7 @@ export const ORIGINS: OriginConfig[] = [
     "rankIdx": 1,
     "silver": 150,
     "family": 30,
-    "desc": "才艺 +15，太后初始好感 +10",
+    "desc": "才艺提升，太后初始好感提升",
     "fx": {
       "talent": 15
     }
@@ -456,7 +456,7 @@ export const ORIGINS: OriginConfig[] = [
     "rankIdx": 2,
     "silver": 260,
     "family": 60,
-    "desc": "体质 +15，兵权亲和度高，帝王初始忌惮 +15",
+    "desc": "体质 +150，兵权亲和度高，帝王初始忌惮 +150",
     "fx": {
       "health": 15,
       "military": 15,
@@ -470,7 +470,7 @@ export const ORIGINS: OriginConfig[] = [
     "rankIdx": 2,
     "silver": 350,
     "family": 70,
-    "desc": "威望 +20，高位妃嫔初始敌意 +15",
+    "desc": "威望提升，高位妃嫔初始敌意 +150",
     "fx": {
       "prestige": 20
     }
@@ -524,7 +524,7 @@ export const TRAITS: TraitConfig[] = [
   {
     "id": "trait_beauty",
     "name": "倾国倾城",
-    "desc": "容貌 +20，侍寝与偶遇圣宠获取 +20%"
+    "desc": "容貌提升，侍寝与偶遇圣宠获取 +20%"
   },
   {
     "id": "trait_herbal",
@@ -534,22 +534,22 @@ export const TRAITS: TraitConfig[] = [
   {
     "id": "trait_weak",
     "name": "体弱畏寒",
-    "desc": "体质上限 -15，但「病弱小白花」假面效果翻倍"
+    "desc": "初始体质 -120，但「病弱小白花」假面效果翻倍"
   },
   {
     "id": "trait_sharp",
     "name": "过目不忘",
-    "desc": "心计 +15，御前举证与飞花令胜率加成"
+    "desc": "心计提升，御前举证与飞花令胜率加成"
   },
   {
     "id": "trait_lucky",
     "name": "福泽深厚",
-    "desc": "福缘 +20，遭遇随机暗算时易触发贵人解围"
+    "desc": "福缘提升，遭遇随机暗算时易触发贵人解围"
   },
   {
     "id": "trait_silver_tongue",
     "name": "巧舌如簧",
-    "desc": "自由嘴炮与造谣可信度基础修正 +15%"
+    "desc": "擅长言辞周旋与散播流言"
   },
   {
     "id": "trait_wealthy",
@@ -569,7 +569,7 @@ export const TRAITS: TraitConfig[] = [
   {
     "id": "trait_occult",
     "name": "通晓星象",
-    "desc": "佛理玄学绝活效率翻倍，国师/太后好感 +10"
+    "desc": "佛理玄学绝活效率翻倍，国师/太后好感提升"
   },
   {
     "id": "trait_artisan",
@@ -579,7 +579,7 @@ export const TRAITS: TraitConfig[] = [
   {
     "id": "trait_rebirth",
     "name": "前世残梦",
-    "desc": "心计 +20，开局直接揭晓 1 名高位妃嫔隐藏把柄"
+    "desc": "心计提升，开局直接揭晓 1 名高位妃嫔隐藏把柄"
   }
 ];
 
@@ -592,7 +592,7 @@ export const EMP_PERSONALITIES: PersonalityConfig[] = [
   {
     "id": "emp_playboy",
     "name": "风流薄情",
-    "desc": "圣宠月衰减加倍，极爱新鲜才艺、异域风情与华服"
+    "desc": "圣宠易衰，近两月伴驾或办好御前差事可缓解"
   },
   {
     "id": "emp_obsessive",

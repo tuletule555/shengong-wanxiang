@@ -23,15 +23,16 @@ const seasonInfo = computed(() => store.getMonthSeason());
 const herbGardenUnlocked = computed(() => canUseHerbGarden(store.state));
 
 const dailyActions: { id: string; name: string; sub: string; fx: FxRecord }[] = [
-  { id: 'mirror', name: '对镜习仪', sub: '容貌+3 · 降破绽', fx: { beauty: 3, maskCrack: -4 } },
-  { id: 'study', name: '闭门研卷', sub: '心计+3 · 才艺+2', fx: { cunning: 3, talent: 2 } },
-  { id: 'incense', name: '熏香调养', sub: '体质+4 · 心境+6', fx: { health: 4, mood: 6 } },
-  { id: 'garden_herb', name: '药圃采药', sub: '休养生息 · 体质+2 银两+35', fx: { health: 2, silver: 35 } }
+  { id: 'mirror', name: '对镜习仪', sub: '容貌提升 · 降破绽', fx: { beauty: 3, maskCrack: -4 } },
+  { id: 'study', name: '闭门研卷', sub: '心计提升 · 才艺提升', fx: { cunning: 3, talent: 2 } },
+  { id: 'incense', name: '熏香调养', sub: '体质+40 · 心境+60', fx: { health: 4, mood: 6 } },
+  { id: 'garden_herb', name: '药圃采药', sub: '休养生息 · 体质+20 银两+35', fx: { health: 2, silver: 35 } }
 ];
 
 const consortLabel = computed(() => {
   if (store.state.pregnancy.active && store.state.pregnancy.discovered) return '护胎';
   if (store.state.consort.summoned) return store.state.consort.source === '御前留宿' ? '留宿' : '翻牌';
+  if (store.state.consort.tabletId && store.state.consort.tabletId !== 'pc' && !store.state.consort.tabletReply) return '截宠';
   return '承恩';
 });
 

@@ -1,12 +1,14 @@
 <script setup lang="ts">
+import { maskWait, maskTrade, changeMask } from '@/engine/appearances';
+import { answerTablet, tabletRival } from '@/engine/imperialAudience';
 import { monthlyAllowance } from '@/engine/economy';
-import { seniorRankSupport } from '@/engine/palaceAccess';
+import { promotionRequirements, seniorRankSupport } from '@/engine/palaceAccess';
 import { computed, ref } from 'vue';
 import { X } from 'lucide-vue-next';
 import { getHeadUrl } from '@/data/assets';
 import { EMP_PERSONALITIES, LOOKS, ORIGINS, PC_PERSONALITIES, TRAITS } from '@/data/creation';
 import { POETRY_QUIZ_POOL, type PoetryQuestion } from '@/data/flavor';
-import { MASKS, MASK_EFFECTS, PROMO_RULES, RANKS } from '@/data/items';
+import { MASKS, MASK_EFFECTS, RANKS } from '@/data/items';
 import { actionOnCooldown } from '@/engine/actionLimits';
 import { imperialBribeBlock } from '@/engine/socialRules';
 import { calcGreenTabletRate, consortBlock, matchesEmperor } from '@/engine/imperialAudience';
@@ -51,9 +53,7 @@ const availableLooks = computed(() =>
 );
 
 // 修复 off-by-one：rankIdx < 6 才显示下一常规考核（6=皇贵妃封顶，7=皇后须走立后大议）
-const nextPromoRule = computed(() =>
-  store.state.pc.rankIdx < 6 ? PROMO_RULES[store.state.pc.rankIdx + 1] : null
-);
+const nextPromoRule = computed(() => promotionRequirements(store.state));
 const nextRankLabel = computed(() =>
   store.state.pc.rankIdx < 6
     ? RANKS[store.state.pc.rankIdx + 1].name
@@ -63,10 +63,10 @@ const nextRankLabel = computed(() =>
 );
 
 const dailyList: { id: string; name: string; sub: string; fx: FxRecord }[] = [
-  { id: 'mirror', name: '对镜习仪', sub: '容貌+3 · 降破绽', fx: { beauty: 3, maskCrack: -4 } },
-  { id: 'study', name: '闭门研卷', sub: '心计+3 · 才艺+2', fx: { cunning: 3, talent: 2 } },
-  { id: 'incense', name: '熏香调养', sub: '体质+4 · 心境+6', fx: { health: 4, mood: 6 } },
-  { id: 'garden_herb', name: '药圃采药', sub: '休养生息 · 体质+2 银两+35', fx: { health: 2, silver: 35 } }
+  { id: 'mirror', name: '对镜习仪', sub: '容貌提升 · 降破绽', fx: { beauty: 3, maskCrack: -4 } },
+  { id: 'study', name: '闭门研卷', sub: '心计提升 · 才艺提升', fx: { cunning: 3, talent: 2 } },
+  { id: 'incense', name: '熏香调养', sub: '体质+40 · 心境+60', fx: { health: 4, mood: 6 } },
+  { id: 'garden_herb', name: '药圃采药', sub: '休养生息 · 体质+20 银两+35', fx: { health: 2, silver: 35 } }
 ];
 
 function doDaily(a: { id: string; name: string; fx: FxRecord }) {
@@ -191,7 +191,7 @@ function curePregnancyPoison() {
 }
 
 function equipMask(id: string) {
-  store.state.pc.maskId = id;
+  if (!changeMask(store.state, id)) return;
   store.sfx('click');
   store.showToast(`已切换社交假面为「${MASKS.find((m) => m.id === id)?.name}」`);
 }
@@ -342,6 +342,21 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
               `未得召幸 · 下旬翻牌约 ${greenTabletRate.toFixed(1)}%` }}
           </span>
         </div>
+        <section v-if="store.state.consort.tabletHistory?.length" class="rounded-xl bg-[#996625]/10 p-3 space-y-2">
+          <div class="font-bold sheet-jade">敬事房 · {{ store.state.consort.tabletHistory[0] }}</div>
+          <template v-if="tabletRival(store.state)">
+            <p class="sheet-muted">御辇尚未到殿。截驾会添破绽，若被察觉还会结怨。每次需 1 行动点，也可静观其变。</p>
+            <div class="flex flex-wrap gap-2">
+              <button v-for="(label, key) in { music: '隔水献曲', petition: '急呈宫务', cover: '替人遮掩' }" :key="key"
+                class="rounded-full px-3 py-2 bg-[#1E423A] text-[#FBF4E4] disabled:opacity-50" :disabled="store.state.ap < 1"
+                @click="store.showToast(answerTablet(store.state, key))">{{ label }}</button>
+            </div>
+          </template>
+          <details v-if="store.state.consort.tabletHistory.length > 1" class="sheet-muted text-[11px]">
+            <summary class="cursor-pointer">翻阅近旬起居注</summary>
+            <div v-for="(line, i) in store.state.consort.tabletHistory.slice(1)" :key="i" class="mt-1">{{ line }}</div>
+          </details>
+        </section>
         <div class="text-[10.5px] sheet-muted">
           圣宠 {{ store.state.pc.favor }} · 忌惮 {{ store.state.pc.suspicion }} · 避子汤状态：{{
             store.state.consort.avoidConceive ? '已服（本月避孕）' : '未服'
@@ -462,9 +477,9 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
             当前位分：{{ store.currentRank.name }}（月例净入 {{ monthlyAllowance(store.state.pc.rankIdx).sal }} 两 · 在位 {{ store.state.pc.monthsInRank }} 月）
           </div>
           <div class="sheet-muted">当前特权：{{ store.currentRank.power }}</div>
-          <p v-if="seniorRankSupport(store.state)" class="sheet-muted">{{ seniorRankSupport(store.state) }}。交情70且敌意低于30的知己、交情65且无宿仇的朝臣各计一份，民望70另计一份。</p>
+          <p v-if="seniorRankSupport(store.state)" class="sheet-muted">{{ seniorRankSupport(store.state) }}。交情700且敌意低于300的知己、交情650且无宿仇的朝臣各计一份，民望700另计一份。</p>
           <div v-if="nextPromoRule" class="pt-1 text-[11px]">
-            下一级【{{ nextRankLabel }}】门槛：资历 ≥ {{ nextPromoRule.months }} 月 · 圣宠 ≥ {{ nextPromoRule.favor }} · 威望 ≥ {{ nextPromoRule.prestige }}（子嗣与礼部交情可减免，疑心须 &lt; 55）
+            圣宠 {{ store.state.pc.favor }} · 威望 {{ store.state.pc.prestige }} · 忌惮 {{ store.state.pc.suspicion }}<br />下一级【{{ nextRankLabel }}】门槛：资历 ≥ {{ nextPromoRule.months }} 月 · 圣宠 ≥ {{ nextPromoRule.favor }} · 威望 ≥ {{ nextPromoRule.prestige }}（已计子嗣、礼部与记功减免，忌惮须 &lt; 550）
           </div>
           <div v-else class="pt-1 text-[11px] font-bold sheet-gold">
             常规晋升已达封顶，中宫皇后须前往「中宫与立后」经由立后大议晋封！
@@ -489,7 +504,7 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
             当前中宫状态：{{ store.state.queenState.status === 'vacant' ? '【中宫空悬！】' : store.state.queenState.holderName }}
           </div>
           <div class="sheet-muted">
-            帝王暴戾 {{ store.state.emp.tyranny }} · 中宫空悬、位至贵妃且威望达到 90 时，可参加立后大议。
+            帝王暴戾 {{ store.state.emp.tyranny }} · 中宫空悬、任皇贵妃满十二月且威望达到 900 时，可参加立后大议。
           </div>
         </div>
         <button
@@ -596,16 +611,19 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
           修复人设 (-1AP)
         </button>
       </div>
+      <p class="sheet-muted">{{ store.state.crisis.active ? '御前大案未结，暂不可换面。' : maskWait(store.state) ? '还须 ' + maskWait(store.state) + ' 旬方可换面' : '换面后须等一年（36 旬）才可再换。修复不受此限。' }}</p>
       <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
         <button
           v-for="m in MASKS"
           :key="m.id"
           class="parchment-subcard rounded-2xl p-3 text-left transition"
           :class="store.state.pc.maskId === m.id ? 'ring-2 ring-[#1E423A]' : ''"
+          :disabled="store.state.crisis.active || store.state.pc.maskId === m.id || maskWait(store.state) > 0"
           @click="equipMask(m.id)"
         >
           <div class="font-bold">{{ m.name }}</div>
           <div class="text-[10.5px] sheet-muted mt-0.5">{{ MASK_EFFECTS[m.id]?.label || m.desc }}</div>
+          <div class="text-[10.5px] sheet-jade mt-1">{{ maskTrade(m.id) }}</div>
         </button>
       </div>
     </div>

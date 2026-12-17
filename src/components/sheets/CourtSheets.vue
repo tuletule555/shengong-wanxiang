@@ -17,7 +17,7 @@ const tips = computed(() => world.value.current?.macro.flatMap((row) => {
   const macro = MACRO_TEMPLATES[row.template];
   const distance = ((store.state.year - 1) * 12 + row.month - 1) * 3 - courtTurn(store.state);
   if (!macro || distance <= 0 || distance > 2) return [];
-  return store.state.courtOfficials.some((official) => official.faction === macro.faction && official.bond >= 55)
+  return store.state.courtOfficials.some((official) => official.faction === macro.faction && official.bond >= 550)
     ? [{ name: macro.label, distance }] : [];
 }) || []);
 

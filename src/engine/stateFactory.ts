@@ -1,3 +1,4 @@
+import { migrateScores } from './scores';
 import { createCrisisState } from './crisis';
 import { createConsortState } from './imperialAudience';
 import { DEFAULT_PALACE_DECORS, ITEMS_60, OUTFITS, PETS, RANKS } from '@/data/items';
@@ -11,7 +12,7 @@ import type { GameSettings, GameState, SaveSnapshot } from '@/types/game';
 
 import { courtTurn, emptyCourt } from './courtPlan';
 
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 export function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
@@ -96,10 +97,10 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
       debt: 0,
       shops: [
         { id: 'silk', name: '江南绸缎庄', owned: true, status: 'open', minY: 18, maxY: 34, cost: 450, riskRate: 4, auditAdd: 1, perk: '稳健商号 · 约18月回本，极少倒闭' },
-        { id: 'teahouse', name: '听雨茶楼', owned: false, status: 'open', minY: 24, maxY: 44, cost: 600, riskRate: 8, auditAdd: 2, perk: '稳健情报 · 约18月回本，月结心计+2' },
+        { id: 'teahouse', name: '听雨茶楼', owned: false, status: 'open', minY: 24, maxY: 44, cost: 600, riskRate: 8, auditAdd: 2, perk: '稳健情报 · 约18月回本，月结心计提升' },
         { id: 'herb', name: '鬼市药材行', owned: false, status: 'open', minY: 45, maxY: 92, cost: 950, riskRate: 16, auditAdd: 6, perk: '高利高危 · 约14月回本，16%遇查扣净亏' },
         { id: 'casino', name: '聚宝暗赌坊', owned: false, status: 'open', minY: 75, maxY: 165, cost: 1400, riskRate: 22, auditAdd: 10, perk: '暴利抽水 · 约12月回本，22%翻盘或查封' },
-        { id: 'brothel', name: '醉月画舫（风月楼）', owned: false, status: 'open', minY: 85, maxY: 185, cost: 1650, riskRate: 18, auditAdd: 9, perk: '销金情报窟 · 约12月回本，心计+3势力+2' }
+        { id: 'brothel', name: '醉月画舫（风月楼）', owned: false, status: 'open', minY: 85, maxY: 185, cost: 1650, riskRate: 18, auditAdd: 9, perk: '销金情报窟 · 约12月回本，心计提升势力提升' }
       ],
       ledger: [{ date: '乾元1年·2月', text: '江南绸缎庄明账结算，净入私库 +48 两' }]
     },
@@ -199,30 +200,30 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
       traitIds: ['trait_sharp', 'trait_herbal'],
       maskId: 'mask_innocent',
       maskCrack: 18,
-      beauty: 78,
-      cunning: 74,
-      talent: 80,
-      health: 84,
-      luck: 68,
-      prestige: 32,
-      ruthless: 22,
-      mood: 82,
+      beauty: 480,
+      cunning: 460,
+      talent: 480,
+      health: 840,
+      luck: 450,
+      prestige: 155,
+      ruthless: 220,
+      mood: 820,
       silver: 450,
-      family: 35,
-      popularity: 22,
-      military: 15,
-      favor: 58,
-      suspicion: 24
+      family: 350,
+      popularity: 220,
+      military: 150,
+      favor: 580,
+      suspicion: 240
     },
-    emp: { name: '萧景琰', age: 24, orientation: 'both', persId: 'emp_suspicious', tyranny: 64 },
+    emp: { health: 780, reserve: 50, taste: 50, name: '萧景琰', age: 24, orientation: 'both', persId: 'emp_suspicious', tyranny: 64 },
     dowager: { name: '周太后', age: 46, sprite: 'dowager', persId: 'dowager_iron' },
     npcs: deepClone(NPCS_INIT),
     items: deepClone(ITEMS_60),
     outfits: deepClone(OUTFITS),
     pets: deepClone(PETS),
     children: [
-      { id: 'c1', name: '萧承安', title: '大皇子', gender: 'male', age: 6, birthYear: 1, orientation: 'unset', health: 86, talent: 72, virtue: 68, recklessness: 24, ambition: 35, support: 48, nurseSafe: 90, titled: false, spouse: '' },
-      { id: 'c2', name: '萧令仪', title: '长乐公主', gender: 'female', age: 4, birthYear: 1, orientation: 'unset', health: 90, talent: 64, virtue: 80, recklessness: 14, ambition: 18, support: 32, nurseSafe: 94, titled: false, spouse: '' }
+      { id: 'c1', name: '萧承安', title: '大皇子', gender: 'male', age: 6, birthYear: 1, orientation: 'unset', health: 860, talent: 720, virtue: 680, recklessness: 24, ambition: 35, support: 480, nurseSafe: 90, titled: false, spouse: '' },
+      { id: 'c2', name: '萧令仪', title: '长乐公主', gender: 'female', age: 4, birthYear: 1, orientation: 'unset', health: 900, talent: 640, virtue: 800, recklessness: 14, ambition: 18, support: 320, nurseSafe: 94, titled: false, spouse: '' }
     ],
     settingsTab: 'saves',
     settingsLevel: 1,
@@ -381,6 +382,16 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
     pc?: Partial<GameState['pc']> & { vigilance?: number; power?: number; traits?: string[] };
   };
 
+  const legacy = (p.schemaVersion ?? snap.schemaVersion ?? 0) < 5;
+  if (legacy) {
+    for (const list of [p.npcs, p.courtOfficials, p.otherHeirs, p.children]) {
+      if (Array.isArray(list)) list.forEach(migrateScores);
+    }
+    for (const actor of Object.values(p.court?.actors ?? {})) {
+      if (actor?.profile) migrateScores(actor.profile);
+    }
+  }
+
   if (p.era) state.era = p.era;
   if (typeof p.year === 'number') state.year = p.year;
   if (typeof p.month === 'number') state.month = p.month;
@@ -402,12 +413,13 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
     if (Array.isArray(p.pc.traits) && !Array.isArray(p.pc.traitIds)) {
       p.pc.traitIds = p.pc.traits;
     }
+    if (legacy) migrateScores(p.pc);
     state.pc = { ...state.pc, ...p.pc };
     // 防御旧档 off-by-one rankIdx 越界
     state.pc.rankIdx = Math.max(0, Math.min(RANKS.length - 1, state.pc.rankIdx));
   }
 
-  if (p.emp) state.emp = { ...state.emp, ...p.emp };
+  if (p.emp) state.emp = { ...state.emp, ...p.emp, health: p.emp.health ?? 780, reserve: p.emp.reserve ?? 50, taste: p.emp.taste ?? 50 };
   if (p.dowager) state.dowager = { ...state.dowager, ...p.dowager };
   if (p.queenState) state.queenState = { ...state.queenState, ...p.queenState };
   state.crisis = { ...createCrisisState(), ...p.crisis };

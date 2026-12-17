@@ -12,7 +12,7 @@ export interface MonthSeasonInfo {
 
 export const MONTH_SEASONS: MonthSeasonInfo[] = [
   { month: 1, elegantName: '孟春 · 正月', season: 'spring', seasonLabel: '初春', atmosphere: '宫灯未撤，残雪初融，太液池冰面渐开，处处可见新岁红梅。', bonusHint: '新春气象：请安与结交好感微增' },
-  { month: 2, elegantName: '仲春 · 杏月', season: 'spring', seasonLabel: '仲春', atmosphere: '杏雨微寒，御花园桃李含苞，各宫皆忙着裁制春衫。', bonusHint: '春衫试新：妆造与对镜习仪容貌+1' },
+  { month: 2, elegantName: '仲春 · 杏月', season: 'spring', seasonLabel: '仲春', atmosphere: '杏雨微寒，御花园桃李含苞，各宫皆忙着裁制春衫。', bonusHint: '春衫试新：妆造与对镜习仪容貌提升' },
   { month: 3, elegantName: '季春 · 桃月', season: 'spring', seasonLabel: '暮春', atmosphere: '落英缤纷，飞絮满庭，紫禁城最易在花间偶遇故人。', bonusHint: '踏青好时节：御花园与西苑偶遇频发' },
   { month: 4, elegantName: '孟夏 · 槐月', season: 'summer', seasonLabel: '初夏', atmosphere: '绿树阴浓，御药房新采草药入库，空气里浮着淡淡药香。', bonusHint: '百草初成：药圃采药与制药效率更佳' },
   { month: 5, elegantName: '仲夏 · 榴月', season: 'summer', seasonLabel: '仲夏', atmosphere: '榴花照眼，艾草悬门，太液池龙舟鼓声渐近。', bonusHint: '端午时节：宫宴献艺与龙舟风波渐起' },
@@ -35,7 +35,7 @@ export const DAILY_FLAVOR_LOGS: Record<string, { text: string; bonusFx?: FxRecor
     { text: '菱花铜镜前你试了三支点翠步摇，最终择了最素雅的一枚白玉簪，眉梢眼角竟平添三分楚楚风韵。' },
     { text: '青黛替你匀开江南新贡的蔷薇脂，又细细演练了御前请安的屈膝礼，举手投足无懈可击。' },
     { text: '窗外日光斜照妆台，你对着铜镜反复揣摩「笑不露齿、眼含秋水」的分寸，假面言行愈发浑然天成。' },
-    { text: '正对镜描眉时，窗棂外飞来一只衔梅雀儿，青黛笑道这是喜兆，你心头微松，气色也红润不少。', bonusFx: { mood: 2 }, bonusHint: '偶得佳兆（心境+2）' },
+    { text: '正对镜描眉时，窗棂外飞来一只衔梅雀儿，青黛笑道这是喜兆，你心头微松，气色也红润不少。', bonusFx: { mood: 2 }, bonusHint: '偶得佳兆（心境+20）' },
     { text: '你刻意将眉峰画淡半寸，又换了件月白暗纹中衣，镜中人清雅如画，纵是老辣嬷嬷也挑不出半分越制。' }
   ],
   study: [
@@ -49,13 +49,13 @@ export const DAILY_FLAVOR_LOGS: Record<string, { text: string; bonusFx?: FxRecor
     { text: '博山炉里青烟袅袅，沉水香混着一丝陈皮雪梨的暖甜，紧绷数日的神经终于松弛下来。' },
     { text: '你亲手调配了一味安神合香，又饮了半盏温热的红枣枸杞茶，寒气散尽，夜里难得一夜无梦。' },
     { text: '小顺子新烧了上好银霜炭，暖阁内春意融融，你倚在美人榻上听风看雪，偷得浮生半日闲。' },
-    { text: '静坐调息时忽听廊下宫女碎语，你不动声色记在心底，竟顺带摸清了内务府近来的采办风向。', bonusFx: { cunning: 2 }, bonusHint: '静中听风（心计+2）' },
+    { text: '静坐调息时忽听廊下宫女碎语，你不动声色记在心底，竟顺带摸清了内务府近来的采办风向。', bonusFx: { cunning: 2 }, bonusHint: '静中听风（心计提升）' },
     { text: '一炉鹅梨帐中香燃过半炷，满室清雅，连连日来因宫斗积攒的郁气都消散了大半。' }
   ],
   garden_herb: [
     { text: '后院药圃晨露未干，你亲手剪下几枝益母草与薄荷晒干入匣，又将多余的润肤花露托人换了些私房银两。' },
     { text: '你在药畦角落翻土除草，竟挖出一株年份颇足的野生黄精，既补元气又值不少体己银子。', bonusFx: { silver: 20 }, bonusHint: '偶得良药（银两再+20）' },
-    { text: '指尖沾着清苦的草药香，你一边晾晒驱寒艾叶，一边细细辨识寒麝与红花的气味，防人之心更密。', bonusFx: { cunning: 1 }, bonusHint: '精进识毒（心计+1）' },
+    { text: '指尖沾着清苦的草药香，你一边晾晒驱寒艾叶，一边细细辨识寒麝与红花的气味，防人之心更密。', bonusFx: { cunning: 1 }, bonusHint: '精进识毒（心计提升）' },
     { text: '暖阳晒得药圃草木葱茏，亲手照料花草令你眉宇舒展，顺手制的几包香囊也让宫外暗铺卖出了好价钱。' }
   ]
 };

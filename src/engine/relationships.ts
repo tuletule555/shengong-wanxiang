@@ -9,16 +9,16 @@ import { matchesEmperor } from './imperialAudience';
 
 export const NPC_BUSINESSES: Record<string, { label: string; detail: string; bond?: number }> = {
   wen: { label: '请温太医诊脉', detail: '太医院平安脉与护胎' },
-  lu: { label: '托陆统领安排宫门护送', detail: '交情达到 55 可申请本旬通行', bond: 55 },
-  rom_concubine: { label: '与苏婉清交换宫中消息', detail: '可查探尚未掌握的六宫把柄', bond: 42 },
-  rom_prince: { label: '请靖安王照看暗庄', detail: '有营业商号时可疏通查账', bond: 50 },
-  rom_minister: { label: '请裴清晏引荐清流', detail: '为寒门出资，积累民望', bond: 45 },
-  rom_hostage: { label: '向赫连烬问边关行情', detail: '可打听下一批行市风向', bond: 42 },
-  rom_master: { label: '请国师观星祈福', detail: '拂去些许假面破绽', bond: 40 },
-  rom_actor: { label: '向柳惊鸿学易容', detail: '花银习曲与易容', bond: 40 }
+  lu: { label: '托陆统领安排宫门护送', detail: '交情达到 550 可申请本旬通行', bond: 550 },
+  rom_concubine: { label: '与苏婉清交换宫中消息', detail: '可查探尚未掌握的六宫把柄', bond: 420 },
+  rom_prince: { label: '请靖安王照看暗庄', detail: '有营业商号时可疏通查账', bond: 500 },
+  rom_minister: { label: '请裴清晏引荐清流', detail: '为寒门出资，积累民望', bond: 450 },
+  rom_hostage: { label: '向赫连烬问边关行情', detail: '可打听下一批行市风向', bond: 420 },
+  rom_master: { label: '请国师观星祈福', detail: '拂去些许假面破绽', bond: 400 },
+  rom_actor: { label: '向柳惊鸿学易容', detail: '花银习曲与易容', bond: 400 }
 };
 
-const stageBond = [60, 72, 84, 92];
+const stageBond = [600, 720, 840, 920];
 const stageTrust = [2, 4, 6, 8];
 
 export function deepenTrust(state: GameState, id: string) {
@@ -30,7 +30,7 @@ export function nextRelationshipChapter(state: GameState, npc: NpcState) {
   const chapters = ROMANCE_STAGE_CHAPTERS[npc.id];
   if (!chapters || state.crisis.active || state.pc.age < 18) return undefined;
   const emperor = npc.id === 'emperor';
-  if (emperor ? !matchesEmperor(state) || state.pc.rankIdx >= 8 : !canSocializeWithNpc(state, npc) || npc.hostility >= 35) return undefined;
+  if (emperor ? !matchesEmperor(state) || state.pc.rankIdx >= 8 : !canSocializeWithNpc(state, npc) || npc.hostility >= 350) return undefined;
   const progress = state.relationships[npc.id];
   const stage = progress?.stage ?? 0;
   if (stage >= chapters.length || (emperor ? state.pc.favor : npc.bond) < stageBond[stage] ||
@@ -61,19 +61,19 @@ export function relationshipEndings(state: GameState) {
     if (special) return [special];
     const route = ROMANCE_ROUTES[npcId];
     if (!npc || !route || !progress.committed || (npcId === 'emperor' ? !matchesEmperor(state) : !canSocializeWithNpc(state, npc))) return [];
-    if (progress.trust < 8 || state.pc.suspicion >= 45 || state.crisis.active || state.pc.rankIdx >= 8 ||
-      (npcId !== 'emperor' && (npc.bond < 90 || npc.hostility >= 20))) return [];
+    if (progress.trust < 8 || state.pc.suspicion >= 450 || state.crisis.active || state.pc.rankIdx >= 8 ||
+      (npcId !== 'emperor' && (npc.bond < 900 || npc.hostility >= 200))) return [];
     const promise = state.storyHistory['promise_' + npcId];
     if (!promise && currentTurn(state) - progress.lastChapterTurn < 36) return [];
     const item = (id: string) => hasEndingItem(state, id);
-    if (npcId === 'emperor' && (state.pc.favor < 95 || state.pc.suspicion > 25 || !state.storyHistory.quiet_chamber)) return [];
+    if (npcId === 'emperor' && (state.pc.favor < 950 || state.pc.suspicion > 250 || !state.storyHistory.quiet_chamber)) return [];
     if (npcId === 'wen' && (!item('anti_fakedeath') || state.pc.silver < 550 || !state.storyHistory.wen_records)) return [];
     if (npcId === 'lu' && (!item('rare_map_escape') || state.pc.silver < 650 || !state.storyHistory.lu_gate)) return [];
     if (npcId === 'rom_concubine' && (state.queenState.holderNpcId !== 'pc' || !npc.allied ||
       trustedOfficials(state) < 2 || !state.storyHistory.su_winter)) return [];
     if (npcId === 'rom_hostage' && (!item('rare_foreign_seal') || !state.storyHistory.hostage_trade || state.pc.silver < 850)) return [];
-    if (npcId === 'rom_master' && (!state.storyHistory.master_clock || state.pc.mood < 85 || !item('rare_map_escape'))) return [];
-    if (npcId === 'rom_actor' && (!state.storyHistory.actor_understudy || state.pc.talent < 75 || !item('rare_map_escape'))) return [];
+    if (npcId === 'rom_master' && (!state.storyHistory.master_clock || state.pc.mood < 850 || !item('rare_map_escape'))) return [];
+    if (npcId === 'rom_actor' && (!state.storyHistory.actor_understudy || state.pc.talent < 750 || !item('rare_map_escape'))) return [];
     // The prince and minister provide support. The actual court transition is decided at the palace coup.
     if (npcId === 'rom_prince' || npcId === 'rom_minister') return [];
     const id = npcId === 'rom_hostage' ? 'end_steppe_queen' : route.endId;

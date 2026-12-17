@@ -42,7 +42,7 @@ import {
   counterCourtPlot, findCourtEvent, runCourtTurn, settleCourtEvent, tradeCourtMarket, useCourtEvidence, witnessCourtIntent, yearlyCourtReview
 } from '@/engine/court';
 import { acceptCourtPlan, initCourt, makeCourtPackage } from '@/engine/courtPlan';
-import { canUseHerbGarden, coupBlock, empressSelectionBlock, hasCourtAlly, isCourtDraftActive, isCourtDraftMonth } from '@/engine/palaceAccess';
+import { vacateThrone, canUseHerbGarden, coupBlock, empressSelectionBlock, hasCourtAlly, isCourtDraftActive, isCourtDraftMonth } from '@/engine/palaceAccess';
 import {
   borrowLoan,
   buyOrReopenShop,
@@ -517,7 +517,7 @@ export const useGameStore = defineStore('game', () => {
     const cost = office === 'tablet' ? 80 : viaSteward ? 30 : 50;
     if (state.pc.silver < cost) return showToast(`须备银 ${cost} 两。`);
     if (!startTimedAction(`imperial-office:${office}`, 2, 0)) return;
-    const rate = Math.min(90, 55 + (attendant?.bribe ?? 0) * 0.4 - state.pc.suspicion * 0.36);
+    const rate = Math.min(90, 55 + (attendant?.bribe ?? 0) * 0.4 - state.pc.suspicion * 0.036);
     if (Math.random() * 100 >= rate) {
       applyPcFx({ suspicion: 3 });
       return showToast('对方退回银两，内廷已经有人留意到来意。');
@@ -556,15 +556,15 @@ export const useGameStore = defineStore('game', () => {
 
   function replyToEmperor(reply: AudienceReply) {
     if (activeSheet.value?.name !== 'imperial_audience' || !hasOpenAudience()) return;
-    const trusted = state.pc.suspicion < 45;
-    const favor = state.pc.favor < 70 ? 2 : 1;
+    const trusted = state.pc.suspicion < 450;
+    const favor = state.pc.favor < 700 ? 2 : 1;
     let message: string;
     if (reply === 'tea') {
       applyPcFx({ favor: trusted ? favor : 0, suspicion: -2, mood: 2 });
       message = trusted ? '天子接过茶盏，神色略缓。' : '天子只命内侍接茶，未多言。';
     } else if (reply === 'counsel') {
-      const skill = state.pc.cunning * 0.65 + state.pc.talent * 0.35;
-      const hit = Math.random() * 100 < Math.min(85, 28 + skill * 0.65 - state.pc.suspicion * 0.2
+      const skill = state.pc.cunning * 0.065 + state.pc.talent * 0.035;
+      const hit = Math.random() * 100 < Math.min(85, 28 + skill * 0.65 - state.pc.suspicion * 0.02
         + (state.emp.persId === 'emp_literary' ? 8 : 0));
       applyPcFx(hit ? { favor, prestige: 2 } : { suspicion: 2 });
       message = hit ? '奏对切合时务，天子点头嘉许。' : '奏对未合圣意，天子将折子搁下。';
@@ -776,7 +776,7 @@ export const useGameStore = defineStore('game', () => {
     state.triggeredFixedEvents = [];
     state.recentSpecialIds = [];
     state.pc = {
-      ...state.pc,
+      ...state.pc, lastMaskTurn: undefined, merit: false,
       name: d.pcName || '沈清辞',
       gender: d.gender,
       age: d.pcAge,
@@ -785,16 +785,18 @@ export const useGameStore = defineStore('game', () => {
       persId: d.persId,
       traitIds: [...d.traitIds],
       rankIdx: og.rankIdx,
-      favor: 32 + og.rankIdx * 4,
+      favor: 240 + og.rankIdx * 35,
       monthsInRank: 0,
       silver: og.silver,
-      family: og.family
+      family: og.family * 10
     };
     state.emp = {
       name: d.empName || '萧景琰',
       age: d.empAge,
       orientation: d.empOrientation,
       persId: d.empPersId,
+      health: (d.empPersId === 'emp_weak' ? 460 : 810) + Math.floor(Math.random() * 110),
+      reserve: Math.floor(Math.random() * 101), taste: Math.floor(Math.random() * 101),
       tyranny: getDefaultTyranny(d.empPersId)
     };
     state.dowager = {
@@ -830,16 +832,16 @@ export const useGameStore = defineStore('game', () => {
         desc: `${state.emp.name}因前朝奏折逆鳞大怒，当庭摔碎青玉镇纸，殿内太监宫女跪倒一片、噤若寒蝉。圣上冷眼扫向你，问你对此事作何看法。`,
         choices: [
           {
-            label: '冒死柔声进谏，婉言安抚圣怒（需心计≥65）',
+            label: '冒死柔声进谏，婉言安抚圣怒（需心计≥650）',
             fn: () => {
-              if (state.pc.cunning >= 65) {
+              if (state.pc.cunning >= 650) {
                 state.emp.tyranny = Math.max(0, state.emp.tyranny - 10);
                 applyPcFx({ favor: 14, prestige: 10, suspicion: -8 });
-                addChronicle(state, `御前雷霆震怒之际巧言安抚圣心，大获天子偏爱（暴戾-10、圣宠+14）。`, '伴君化解圣怒');
-                return '圣上长叹一声竟收敛怒意，赞你独具慧心（圣宠+14、威望+10、暴戾-10）！';
+                addChronicle(state, `御前雷霆震怒之际巧言安抚圣心，大获天子偏爱（暴戾-10、圣宠提升）。`, '伴君化解圣怒');
+                return '圣上长叹一声竟收敛怒意，赞你独具慧心（圣宠提升、威望提升、暴戾-10）！';
               }
               applyPcFx({ favor: -12, health: -10, suspicion: 12 });
-              return '触怒龙颜被罚跪御阶半个时辰（圣宠-12、体质-10、疑心+12）！';
+              return '触怒龙颜被罚跪御阶半个时辰（圣宠降低、体质-100、疑心+120）！';
             }
           },
           {
@@ -847,17 +849,17 @@ export const useGameStore = defineStore('game', () => {
             fn: () => {
               state.emp.tyranny = Math.min(100, state.emp.tyranny + 6);
               applyPcFx({ favor: 10, ruthless: 10, suspicion: -4 });
-              const foe = state.npcs.find((n) => n.group === 'harem' && n.unlocked && n.hostility >= 50);
-              if (foe) foe.hostility = Math.min(100, foe.hostility + 15);
+              const foe = state.npcs.find((n) => n.group === 'harem' && n.unlocked && n.hostility >= 500);
+              if (foe) foe.hostility = Math.min(1000, foe.hostility + 150);
               addChronicle(state, `趁${state.emp.name}大怒顺势递刀打压政敌，反得暴君欢心。`, '顺意递刀');
-              return '暴君冷笑称善，当即重罚政敌母族并赏你绸缎（圣宠+10、狠辣+10）！';
+              return '暴君冷笑称善，当即重罚政敌母族并赏你绸缎（圣宠提升、狠辣提升）！';
             }
           },
           {
             label: '奉上安神清茶，低眉顺眼转移怒火',
             fn: () => {
               applyPcFx({ mood: -4, suspicion: -6, favor: 4 });
-              return '明哲保身躲过雷霆之怒，还换来圣上几分温和（圣宠+4、疑心-6）。';
+              return '明哲保身躲过雷霆之怒，还换来圣上几分温和（圣宠提升、疑心-60）。';
             }
           }
         ]
@@ -868,15 +870,18 @@ export const useGameStore = defineStore('game', () => {
         desc: `${state.emp.name}疑心后宫与前朝暗通款曲，突命慎刑司联合内务府彻查六宫私库与密信往来，人人自危！`,
         choices: [
           {
-            label: '坦然打开私库主动呈账（疑心<45 得重赏）',
+            label: '坦然打开私库主动呈账（疑心<450 得重赏）',
             fn: () => {
-              if ((state.pc.suspicion || 0) < 45) {
+              if ((state.pc.suspicion ?? 0) < 450) {
                 applyPcFx({ silver: 220, prestige: 10, favor: 8, suspicion: -10 });
                 addChronicle(state, '暴君突查六宫私库，你坦然自证清白反获御赐赏银 220 两！', '清查获赏');
-                return '账目清白深合圣心，龙颜大悦重赏 220 两并嘉奖六宫（威望+10）！';
+                return '账目清白深合圣心，龙颜大悦重赏 220 两并嘉奖六宫（威望提升）！';
               }
               const oldRank = state.pc.rankIdx;
-              state.pc.rankIdx = Math.max(0, state.pc.rankIdx - 1);
+              if (state.queenState.holderNpcId === 'pc') vacateThrone(state);
+              else state.pc.rankIdx = Math.max(0, state.pc.rankIdx - 1);
+              state.pc.monthsInRank = 0;
+              state.pc.merit = false;
               applyPcFx({ silver: -100, prestige: -12, suspicion: 8 });
               addChronicle(state, `清查中被揪出往来痕迹，遭暴君震怒罚银百两${oldRank > 0 ? '并降位一级' : ''}！`, '清查降位');
               return `慎刑司查出暗账端倪，遭罚银 100 两${oldRank > 0 ? '并降为「' + RANKS[state.pc.rankIdx].name + '」' : ''}！`;
@@ -887,11 +892,11 @@ export const useGameStore = defineStore('game', () => {
             fn: () => {
               if (state.pc.silver < 80) {
                 applyPcFx({ suspicion: 12, prestige: -6 });
-                return '银两不足疏通失败，被记了一笔疑账（疑心+12）！';
+                return '银两不足疏通失败，被记了一笔疑账（疑心+120）！';
               }
               state.pc.silver -= 80;
               applyPcFx({ cunning: 4, suspicion: -4 });
-              return '重金打点生效，慎刑司走个过场便匆匆离去（银-80、心计+4）。';
+              return '重金打点生效，慎刑司走个过场便匆匆离去（银-80、心计提升）。';
             }
           }
         ]
@@ -902,25 +907,25 @@ export const useGameStore = defineStore('game', () => {
         desc: `钦天监星官连夜密奏「天象有异，主后宫阴气太盛」，${state.emp.name}杀气腾腾召集高位主位至乾清宫问话，殿外刀斧手林立！`,
         choices: [
           {
-            label: '借古喻今引《尚书》解星象为祥瑞（需才艺≥68 或 通晓星象）',
+            label: '借古喻今引《尚书》解星象为祥瑞（需才艺≥680 或 通晓星象）',
             fn: () => {
-              if (state.pc.talent >= 68 || (state.pc.traitIds || []).includes('trait_occult')) {
+              if (state.pc.talent >= 680 || (state.pc.traitIds || []).includes('trait_occult')) {
                 state.emp.tyranny = Math.max(0, state.emp.tyranny - 8);
                 applyPcFx({ favor: 12, prestige: 12, popularity: 6 });
                 addChronicle(state, '乾清宫妙解星象化凶为吉，稳住帝心且救六宫免遭牵连。', '妙解天象');
-                return '一番典籍推演令天子转怒为喜，大赞你乃天佑福星（圣宠+12 · 威望+12）！';
+                return '一番典籍推演令天子转怒为喜，大赞你乃天佑福星（圣宠提升 · 威望提升）！';
               }
               applyPcFx({ suspicion: 10, prestige: -6 });
-              return '释义略显牵强，虽未获罪却引来天子冷眼打量（忌惮+10）';
+              return '释义略显牵强，虽未获罪却引来天子冷眼打量（忌惮+100）';
             }
           },
           {
             label: '主动请命替陛下往慈宁佛堂茹素祈福七日',
             fn: () => {
               const dw = state.npcs.find((n) => n.id === 'dowager');
-              if (dw) dw.bond = Math.min(100, dw.bond + 10);
+              if (dw) dw.bond = Math.min(1000, dw.bond + 40);
               applyPcFx({ health: -4, suspicion: -10, prestige: 6 });
-              return '周太后出言力保，圣上颔首准奏（忌惮-10 · 太后好感+10）';
+              return '周太后出言力保，圣上颔首准奏（忌惮-100 · 太后好感提升）';
             }
           }
         ]
@@ -935,25 +940,25 @@ export const useGameStore = defineStore('game', () => {
             fn: () => {
               applyPcFx({ favor: 14, prestige: 6, suspicion: -6 });
               addChronicle(state, `御园寒夜伴醉帝，一番胆魄之言令${state.emp.name}动容。`, '伴醉得宠');
-              return '暴君大笑三声将披风裹在你肩头（圣宠+14 · 威望+6 · 忌惮-6）！';
+              return '暴君大笑三声将披风裹在你肩头（圣宠提升 · 威望提升 · 忌惮-60）！';
             }
           },
           {
             label: '借醒酒汤与笑语化险为夷，绝不接谋逆话茬',
             fn: () => {
               applyPcFx({ cunning: 5, suspicion: -8, favor: 5 });
-              return '四两拨千斤转移了杀机，天子睡去后赏了一对玉镯（忌惮-8 · 心计+5）';
+              return '四两拨千斤转移了杀机，天子睡去后赏了一对玉镯（忌惮-80 · 心计提升）';
             }
           },
           {
             label: '趁他酒醉暗记龙案边一份密折内容（极高风险！）',
             fn: () => {
-              if (state.pc.cunning >= 75) {
+              if (state.pc.cunning >= 750) {
                 applyPcFx({ cunning: 10, military: 8, suspicion: 6 });
-                return '你悄无声息记下京营换防密令，收获极大（兵权+8 · 心计+10）！';
+                return '你悄无声息记下京营换防密令，收获极大（兵权提升 · 心计提升）！';
               }
               applyPcFx({ suspicion: 18, favor: -10 });
-              return '天子假醉试探骤然睁眼，寒意彻骨（忌惮+18 · 圣宠-10）！';
+              return '天子假醉试探骤然睁眼，寒意彻骨（忌惮+180 · 圣宠降低）！';
             }
           }
         ]
@@ -968,22 +973,22 @@ export const useGameStore = defineStore('game', () => {
             fn: () => {
               if (state.pc.silver < 120) {
                 applyPcFx({ prestige: 4, favor: 4 });
-                return '虽囊中羞涩只捐出首饰，仍换得圣上一句贤淑赞誉（圣宠+4）';
+                return '虽囊中羞涩只捐出首饰，仍换得圣上一句贤淑赞誉（圣宠提升）';
               }
               state.pc.silver -= 120;
               state.emp.tyranny = Math.max(0, state.emp.tyranny - 6);
               applyPcFx({ favor: 12, prestige: 12, popularity: 10, suspicion: -8 });
               addChronicle(state, '边军急缺粮饷之际率先捐银百二十两充饷，满朝交口称贤！', '捐银助饷');
-              return '满朝文武皆赞你深明大义，天子亲笔嘉奖（威望+12 · 民望+10 · 圣宠+12）！';
+              return '满朝文武皆赞你深明大义，天子亲笔嘉奖（威望提升 · 民望提升 · 圣宠提升）！';
             }
           },
           {
             label: '顺水推舟检举某宫私建暖阁铺张浪费',
             fn: () => {
               const foe = state.npcs.find((n) => n.group === 'harem' && n.unlocked);
-              if (foe) foe.hostility = Math.min(100, foe.hostility + 18);
+              if (foe) foe.hostility = Math.min(1000, foe.hostility + 180);
               applyPcFx({ favor: 8, ruthless: 8, silver: 60 });
-              return '政敌遭罚抄私库，你反领了一笔清廉赏银（银+60 · 狠辣+8 · 圣宠+8）';
+              return '政敌遭罚抄私库，你反领了一笔清廉赏银（银+60 · 狠辣提升 · 圣宠提升）';
             }
           }
         ]
@@ -994,22 +999,22 @@ export const useGameStore = defineStore('game', () => {
         desc: `三更鼓响，养心殿忽传急旨令你即刻觐见。御案上摊着一封匿名密信，竟称你母族与前朝某位重臣过从甚密！`,
         choices: [
           {
-            label: '沉着逐条拆解笔迹与时日破绽，反证密信伪造（需心计≥72）',
+            label: '沉着逐条拆解笔迹与时日破绽，反证密信伪造（需心计≥720）',
             fn: () => {
-              if (state.pc.cunning >= 72) {
+              if (state.pc.cunning >= 720) {
                 applyPcFx({ prestige: 10, cunning: 6, suspicion: -14, favor: 8 });
                 addChronicle(state, '三更奉召面圣，抽丝剥茧当庭拆穿匿名诬告信，反获天子重信。', '拆穿密诬');
-                return '你一针见血点破伪造破绽，暴君当即下令严查投书之人（忌惮-14 · 威望+10）！';
+                return '你一针见血点破伪造破绽，暴君当即下令严查投书之人（忌惮-140 · 威望提升）！';
               }
               applyPcFx({ suspicion: 12, family: -6 });
-              return '辩白未能彻底消解圣疑，母族被御史台盯梢一月（忌惮+12 · 势力-6）';
+              return '辩白未能彻底消解圣疑，母族被御史台盯梢一月（忌惮+120 · 势力降低）';
             }
           },
           {
             label: '果断自请暂避风头，交出家书由圣上亲自拆阅以明心志',
             fn: () => {
               applyPcFx({ suspicion: -10, family: -4, favor: 6 });
-              return '坦荡态度令暴君暂歇雷霆之怒（忌惮-10 · 圣宠+6）';
+              return '坦荡态度令暴君暂歇雷霆之怒（忌惮-100 · 圣宠提升）';
             }
           }
         ]
@@ -1097,11 +1102,11 @@ export const useGameStore = defineStore('game', () => {
     }
     if (ch.npcBond) {
       const t = state.npcs.find((n) => n.id === ch.npcBond!.id);
-      if (t) t.bond = Math.min(100, (t.bond ?? 40) + ch.npcBond.delta);
+      if (t) t.bond = Math.min(1000, (t.bond ?? 400) + ch.npcBond.delta * 4);
     }
     if (ch.npcHostility) {
       const t = state.npcs.find((n) => n.id === ch.npcHostility!.id);
-      if (t) t.hostility = Math.max(0, Math.min(100, (t.hostility ?? 30) + ch.npcHostility.delta));
+      if (t) t.hostility = Math.max(0, Math.min(1000, (t.hostility ?? 300) + ch.npcHostility.delta * 10));
     }
     if (ch.giveItem && ch.giveItem.length) {
       const pickId = ch.giveItem[Math.floor(Math.random() * ch.giveItem.length)];
@@ -1227,7 +1232,7 @@ export const useGameStore = defineStore('game', () => {
     sfx(res.sfx);
     res.floats.forEach((f) => floatMsg(f));
     res.toasts.forEach((t) => showToast(t));
-    if (res.tabletToast && state.consort.summoned) showToast(res.tabletToast);
+    if (res.tabletToast) showToast(state.consort.tabletReply || res.tabletToast);
     if (res.autoSaveLabel) saveToSlot('auto', res.autoSaveLabel);
     if (!wasCrisis && state.xun === 0) {
       for (const step of legacySteps(state).filter(x => x.due)) {
@@ -1375,7 +1380,7 @@ export const useGameStore = defineStore('game', () => {
       progress.lastChapterTurn = currentTurn(state);
       if (idx === 0 || (idx === 2 && stage < 3)) {
         progress.stage = stage;
-        person.bond = Math.min(100, person.bond + 3);
+        person.bond = Math.min(1000, person.bond + 12);
         deepenTrust(state, id);
         if (stage === 3) {
           progress.committed = true;
@@ -1423,9 +1428,9 @@ export const useGameStore = defineStore('game', () => {
     if (c.npcDelta) {
       const tn = state.npcs.find((n) => n.id === c.npcDelta!.id);
       if (tn) {
-        if (c.npcDelta.bond) tn.bond = Math.max(0, Math.min(100, (tn.bond ?? 40) + c.npcDelta.bond));
+        if (c.npcDelta.bond) tn.bond = Math.max(0, Math.min(1000, (tn.bond ?? 400) + c.npcDelta.bond * 4));
         if (c.npcDelta.hostility) {
-          tn.hostility = Math.max(0, Math.min(100, (tn.hostility || 0) + c.npcDelta.hostility));
+          tn.hostility = Math.max(0, Math.min(1000, (tn.hostility ?? 0) + c.npcDelta.hostility * 10));
         }
       }
     }
@@ -1551,17 +1556,17 @@ export const useGameStore = defineStore('game', () => {
 
     const choices: EncounterChoice[] = disposition === 'feud' || disposition === 'guarded'
       ? [
-          { label: '以退为进，笑里藏刀试探虚实（心计+4 · 敌意-4）', fx: { cunning: 4 }, npcDelta: { hostility: -4 }, msg: `你言语机敏化解了与${npc.name}的针锋相对` },
-          { label: '针锋相对，当众立威不落下风（威望+5 · 敌意+6）', fx: { prestige: 5, ruthless: 2 }, npcDelta: { hostility: 6 }, msg: `你在${subName}气势压过${npc.name}，旁人暗暗侧目` },
-          { label: '借故退步，暗中记下随行宫人动向（破绽-3 · 心计+3）', fx: { maskCrack: -3, cunning: 3 }, msg: `你悄然记下了${npc.name}在${subName}的行踪细节` }
+          { label: '以退为进，笑里藏刀试探虚实（心计提升 · 敌意-40）', fx: { cunning: 4 }, npcDelta: { hostility: -4 }, msg: `你言语机敏化解了与${npc.name}的针锋相对` },
+          { label: '针锋相对，当众立威不落下风（威望提升 · 敌意+60）', fx: { prestige: 5, ruthless: 2 }, npcDelta: { hostility: 6 }, msg: `你在${subName}气势压过${npc.name}，旁人暗暗侧目` },
+          { label: '借故退步，暗中记下随行宫人动向（破绽-3 · 心计提升）', fx: { maskCrack: -3, cunning: 3 }, msg: `你悄然记下了${npc.name}在${subName}的行踪细节` }
         ]
       : disposition === 'trusted' ? [
           { label: '请对方屏退左右，私下相谈', fx: { mood: 3 }, npcDelta: { bond: 2 }, msg: '你们各留下一句只说给对方听的话。' },
           { label: '提起此前一起办过的事', fx: { prestige: 1 }, npcDelta: { hostility: -3 }, msg: '这份旧日的人情又被提起。' }
         ] : [
           { label: '就眼前的事叙话' , fx: { mood: 2 }, npcDelta: { bond: 3 }, msg: `与${npc.name}在${subName}叙了会儿话。` },
-          { label: '不动声色打探宫中暗流（心计+4 · 好感+3）', fx: { cunning: 4 }, npcDelta: { bond: 3 }, msg: `从${npc.name}口中探得些许紧要风声` },
-          { label: '借景赠诗/展示才艺留佳印象（才艺+3 · 容貌+2）', fx: { talent: 3, beauty: 2 }, npcDelta: { bond: 5 }, msg: `${npc.name}对你气韵才情颇为赞赏` }
+          { label: '不动声色打探宫中暗流（心计提升 · 好感提升）', fx: { cunning: 4 }, npcDelta: { bond: 3 }, msg: `从${npc.name}口中探得些许紧要风声` },
+          { label: '借景赠诗/展示才艺留佳印象（才艺提升 · 容貌提升）', fx: { talent: 3, beauty: 2 }, npcDelta: { bond: 5 }, msg: `${npc.name}对你气韵才情颇为赞赏` }
         ];
 
     activeEncounter.value = {
@@ -1593,9 +1598,9 @@ export const useGameStore = defineStore('game', () => {
       lockAction(state, key, 3);
       applyPcFx(ch.fx);
       if (ch.npcDelta) {
-        if (ch.npcDelta.bond) npc.bond = Math.max(0, Math.min(100, (npc.bond ?? 40) + ch.npcDelta.bond));
+        if (ch.npcDelta.bond) npc.bond = Math.max(0, Math.min(1000, (npc.bond ?? 400) + ch.npcDelta.bond * 4));
         if (ch.npcDelta.hostility) {
-          npc.hostility = Math.max(0, Math.min(100, (npc.hostility || 0) + ch.npcDelta.hostility));
+          npc.hostility = Math.max(0, Math.min(1000, (npc.hostility ?? 0) + ch.npcDelta.hostility * 10));
         }
       }
       sfx('reward');
@@ -1642,8 +1647,8 @@ export const useGameStore = defineStore('game', () => {
       state.theaterOpen = true;
       return;
     }
-    const ease = state.pc.persId === 'pc_romantic' && npc.bond < 70 ? 1 : 0;
-    npc.bond = Math.min(100, npc.bond + (npc.hostility >= 35 ? 1 : npc.bond >= 70 ? 2 : 4 + ease));
+    const ease = state.pc.persId === 'pc_romantic' && npc.bond < 700 ? 1 : 0;
+    npc.bond = Math.min(1000, npc.bond + (npc.hostility >= 350 ? 4 : npc.bond >= 700 ? 9 : 18 + ease));
     const dialogue = nextNpcLine(npc, '', 'visit');
     closeSheet();
     state.vn = {
@@ -1672,7 +1677,7 @@ export const useGameStore = defineStore('game', () => {
     const person = royalCompanion(state, id);
     if (!person || !startTimedAction(`royal-trust:${id}`, 6)) return;
     deepenTrust(state, id);
-    person.bond = Math.min(100, person.bond + (person.bond < 75 ? 5 : 3));
+    person.bond = Math.min(1000, person.bond + (person.bond < 750 ? 22 : 14));
     speakWithSupportingCharacter(id);
   }
 
@@ -1706,7 +1711,7 @@ export const useGameStore = defineStore('game', () => {
     const action = goodwillAction(npc);
     if (!action || state.pc[action.skill] < action.min) return showToast('对方眼下尚未开口邀你合办此事。');
     if (!startTimedAction(`npc-goodwill:${id}`, 6)) return;
-    npc.bond = Math.min(100, npc.bond + 4);
+    npc.bond = Math.min(1000, npc.bond + 16);
     deepenTrust(state, id);
     showToast(npc.name + '领了你这份心意。');
   }
@@ -1759,7 +1764,7 @@ export const useGameStore = defineStore('game', () => {
     const npc = state.npcs.find((entry) => entry.id === npcId);
     const business = NPC_BUSINESSES[npcId];
     if (!npc || !business || !canSocializeWithNpc(state, npc) || state.crisis.active) return;
-    if (npc.bond < (business.bond ?? 0) || npc.hostility >= 45) return showToast('交情尚浅，对方暂不便相助。');
+    if (npc.bond < (business.bond ?? 0) || npc.hostility >= 450) return showToast('交情尚浅，对方暂不便相助。');
     const cost = npcId === 'rom_minister' ? 60 : npcId === 'rom_actor' ? 20 : 0;
     if (state.pc.silver < cost) return showToast(`须备银 ${cost} 两。`);
     const unknown = state.npcs.find((other) => other.id !== npcId && isActiveConsort(state, other) && !other.dirtHeld);
@@ -1770,7 +1775,7 @@ export const useGameStore = defineStore('game', () => {
     if (!startTimedAction(`npc-business:${npcId}`, 6, 1, '此事近两个月已托付过。')) return;
     state.pc.silver -= cost;
     deepenTrust(state, npcId);
-    npc.bond = Math.min(100, npc.bond + 3);
+    npc.bond = Math.min(1000, npc.bond + 12);
     let message = business.label + '，对方已应下。';
     if (npcId === 'wen') {
       if (state.pregnancy.active && (!state.pregnancy.isAffair || state.pregnancy.empCoverOk)) {
@@ -1947,20 +1952,20 @@ export const useGameStore = defineStore('game', () => {
     // 十二月令应景微加成
     const m = state.month;
     if (m === 2 && actionId === 'mirror') {
-      mergedFx.beauty = (mergedFx.beauty || 0) + 1;
-      extraTags.push('杏月春衫（容貌+1）');
+      mergedFx.beauty = (mergedFx.beauty ?? 0) + 1;
+      extraTags.push('杏月春衫（容貌提升）');
     } else if (m === 4 && actionId === 'garden_herb') {
       mergedFx.silver = (mergedFx.silver || 0) + 15;
       extraTags.push('槐月百草（银两+15）');
     } else if (m === 6 && actionId === 'incense') {
-      mergedFx.mood = (mergedFx.mood || 0) + 2;
-      extraTags.push('荷月避暑（心境+2）');
+      mergedFx.mood = (mergedFx.mood ?? 0) + 2;
+      extraTags.push('荷月避暑（心境+20）');
     } else if (m === 7 && actionId === 'study') {
-      mergedFx.talent = (mergedFx.talent || 0) + 1;
-      extraTags.push('巧月雅集（才艺+1）');
+      mergedFx.talent = (mergedFx.talent ?? 0) + 1;
+      extraTags.push('巧月雅集（才艺提升）');
     } else if (m === 11 && actionId === 'study') {
-      mergedFx.cunning = (mergedFx.cunning || 0) + 1;
-      extraTags.push('冬月围炉（心计+1）');
+      mergedFx.cunning = (mergedFx.cunning ?? 0) + 1;
+      extraTags.push('冬月围炉（心计提升）');
     }
 
     sfx('reward');
@@ -2144,7 +2149,7 @@ export const useGameStore = defineStore('game', () => {
     if (sheet?.name !== 'empress_selection') return;
     const block = empressSelectionBlock(state);
     if (block) return showToast(block);
-    if (kind === 'court' && !hasCourtAlly(state)) return showToast('须有交情达到 65 的朝臣保举。');
+    if (kind === 'court' && !hasCourtAlly(state)) return showToast('须有交情达到 650 的朝臣保举。');
     const used: string[] = sheet.props.usedBoosts || [];
     if (used.includes(kind)) return showToast('本次立后大议已请过这方保举。');
     const cost = kind === 'court' ? 100 : 120;
@@ -2199,7 +2204,7 @@ export const useGameStore = defineStore('game', () => {
       if (state.terminal || state.crisis.active || state.theaterOpen || state.playerPoison || activeSheet.value || activeEdict.value) break;
     }
     if (ensureLife() && passed > 0) {
-      applyPcFx({ health: Math.min(20, passed * 3, 100 - oldHealth), mood: Math.min(20, passed * 3) });
+      applyPcFx({ health: Math.min(20, passed * 3, (1000 - oldHealth) / 10), mood: Math.min(20, passed * 3) });
       showToast('蛰伏期间各宫照常运转，已休养 ' + passed + ' 个月。');
     }
   }

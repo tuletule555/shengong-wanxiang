@@ -13,7 +13,7 @@ interface Chapter {
 }
 interface Legacy { name: string; chapters: Chapter[]; endings: [string, string] }
 const friend = (s: GameState, id: string, min: number) =>
-  s.npcs.some(n => n.id === id && canSocializeWithNpc(s, n) && n.hostility < 30 && n.bond >= min);
+  s.npcs.some(n => n.id === id && canSocializeWithNpc(s, n) && n.hostility < 300 && n.bond >= min);
 const shops = (s: GameState) => s.estate.shops.filter(shop => shop.owned && shop.status === 'open').length;
 const works: Record<string, Legacy> = {
   school: {
@@ -34,8 +34,8 @@ const works: Record<string, Legacy> = {
         ] },
       { wait: 5, month: 3, place: 'loc_garden', title: '桃树下的先生',
         text: '旧学生领着新学生来谢师。最初那张桌子已经补过三次，她却还在用，桌角压着两张不同的聘书。',
-        need: (s, path) => s.pc.popularity >= (path[1] === '1' ? 48 : 58) && s.pc.talent >= 85 ? '' :
-          '才艺85，民望' + (path[1] === '1' ? 48 : 58),
+        need: (s, path) => s.pc.popularity >= (path[1] === '1' ? 480 : 580) && s.pc.talent >= 850 ? '' :
+          '才艺850，民望' + (path[1] === '1' ? 480 : 580),
         choices: [
           ['把田契交给乡塾', '她在旧桌上刻了四个字，来者皆师。', { silver: -1600, popularity: 8 }],
           ['请她入京主持新科阅卷', '她只求往后卷首一律糊名。你替她把这句话写进了新章。', { prestige: 8, suspicion: 7 }]
@@ -61,16 +61,16 @@ const works: Record<string, Legacy> = {
         ] },
       { wait: 6, month: 4, place: 'loc_villa', title: '改道',
         text: '官道要过旧渡。巡河使把图纸铺上石阶，红线恰好穿过当年的系船桩。',
-        need: (s, path) => trustedOfficials(s) >= (path[1] === '1' ? 1 : 2) && s.pc.prestige >= 75 ? '' :
-          '威望75，' + (path[1] === '1' ? '一' : '两') + '位交情达72的朝臣支持',
+        need: (s, path) => trustedOfficials(s) >= (path[1] === '1' ? 1 : 2) && s.pc.prestige >= 750 ? '' :
+          '威望750，' + (path[1] === '1' ? '一' : '两') + '位交情达72的朝臣支持',
         choices: [
           ['把官道引上新桥，留下义渡', '桥下第一趟船依旧不收钱。', { silver: -3600, popularity: 9 }],
           ['让商队包下这段河，按年纳税', '第一枚税印落下，旧渡终于有了自己的名字。', { silver: 1500, family: 6, suspicion: 8 }]
         ] },
       { wait: 6, month: 8, place: 'loc_teahouse', title: '最后一笔船钱',
         text: '掌柜已两鬓斑白，来交最后一笔租钱。一屋子船家等着分契，窗外响起二十年前的船歌。',
-        need: (s, path) => !s.estate.debt && shops(s) >= 3 && s.pc.suspicion <= (path[2] === '0' ? 45 : 28) ? '' :
-          '三间商号营业、清偿欠款、忌惮不高于' + (path[2] === '0' ? 45 : 28),
+        need: (s, path) => !s.estate.debt && shops(s) >= 3 && s.pc.suspicion <= (path[2] === '0' ? 450 : 280) ? '' :
+          '三间商号营业、清偿欠款、忌惮不高于' + (path[2] === '0' ? 450 : 280),
         choices: [
           ['买断渡税，把渡口还给两岸', '渡口从此不问船钱。', { silver: -8000, popularity: 12 }],
           ['合股造海船，给每户船家一份契', '那根旧桩被削成船舵，随头一班海船出了港。', { silver: -12000, prestige: 10 }]
@@ -88,22 +88,22 @@ const works: Record<string, Legacy> = {
         ] },
       { wait: 7, month: 1, place: 'loc_hospital', title: '脉案背面',
         text: '一叠旧脉案该销了。背面写着宫人家乡的路，墨色和你手里那张纸一模一样。',
-        need: (s, path) => friend(s, 'wen', path[0] === '0' ? 65 : 78) ? '' : '温太医交情' + (path[0] === '0' ? 65 : 78) + '，敌意低于30',
+        need: (s, path) => friend(s, 'wen', path[0] === '0' ? 650 : 780) ? '' : '温太医交情' + (path[0] === '0' ? 650 : 780) + '，敌意低于300',
         choices: [
           ['征得家属同意再誊录', '回信从各州寄来。有人只按了指印，有人寄来了一整本家谱。', { silver: -880, popularity: 7 }],
           ['只誊地名，另存一册暗索', '你把索引一分为二，一半藏在药匣里。', { maskCrack: 8, cunning: 5 }]
         ] },
       { wait: 8, month: 7, place: 'loc_observatory', title: '失火的值房',
         text: '值房烧去一角。有人趁乱索要底册，肯用一纸免罪诏换取其中一页。',
-        need: (s, path) => s.pc.cunning >= (path[1] === '1' ? 92 : 82) && s.pc.prestige >= 70 ? '' :
-          '心计' + (path[1] === '1' ? 92 : 82) + '、威望70',
+        need: (s, path) => s.pc.cunning >= (path[1] === '1' ? 920 : 820) && s.pc.prestige >= 700 ? '' :
+          '心计' + (path[1] === '1' ? 920 : 820) + '、威望700',
         choices: [
           ['当众核对残页，拒绝交易', '这一夜，见过底册的人都成了证人。', { suspicion: 10, prestige: 7 }],
           ['连夜刻印副本，分藏三地', '三架马车各走一门，天亮时只剩一盒木屑。', { silver: -3200, suspicion: -5 }]
         ] },
       { wait: 10, month: 12, place: 'loc_garden', title: '梅开三十度',
         text: '当年绣娘的外孙女来了。她说，想在志书里看看外祖母的名字。你打开最后一只木匣。',
-        need: (s, path) => s.pc.suspicion <= 30 && trustedOfficials(s) >= (path[2] === '0' ? 1 : 2) &&
+        need: (s, path) => s.pc.suspicion <= 300 && trustedOfficials(s) >= (path[2] === '0' ? 1 : 2) &&
           Object.values(s.relationships).some(r => r.trust >= 8) ? '' :
           '忌惮不高于30，至少一位深交知己，' + (path[2] === '0' ? '一' : '两') + '位交情达72的朝臣作保',
         choices: [

@@ -17,7 +17,7 @@ const paths: Record<string, Scene[]> = {
 
 function eligible(s: GameState, n: NpcState) {
   return !!paths[n.id] && !s.terminal && !s.crisis.active && s.pc.health > 0 && s.pc.rankIdx < 8 &&
-    s.pc.age >= 18 && n.age >= 18 && canSocializeWithNpc(s, n) && n.hostility < 25 &&
+    s.pc.age >= 18 && n.age >= 18 && canSocializeWithNpc(s, n) && n.hostility < 250 &&
     (!n.orientation || n.orientation === 'both' || n.orientation === 'unset' || n.orientation === s.pc.gender);
 }
 
@@ -26,9 +26,9 @@ export function secretInvitation(s: GameState, id: string) {
   const p = s.relationships[id];
   const stage = p?.stage ?? 0;
   if (!n || !eligible(s, n) || p?.committed || stage > 2 || actionOnCooldown(s, 'relationship:' + id) ||
-    n.bond < [60, 76, 92][stage] || (p?.trust ?? 0) < stage ||
+    n.bond < [600, 760, 920][stage] || (p?.trust ?? 0) < stage ||
     (p && currentTurn(s) - p.lastChapterTurn < 9) || (stage === 2 && !n.allied)) return;
-  if (id === 'concubine_shen' ? s.pc.talent < 80 : s.pc.mood < 68) return;
+  if (id === 'concubine_shen' ? s.pc.talent < 800 : s.pc.mood < 680) return;
   return { n, stage, scene: paths[id][stage] };
 }
 
@@ -56,25 +56,25 @@ export function resolveSecret(s: GameState, id: string, stage: number, index: nu
   s.storyHistory['private:' + id + ':' + stage] = { result: String(index), turn: currentTurn(s) };
   p.stage++;
   p.trust = Math.min(12, p.trust + 1);
-  n.bond = Math.min(100, n.bond + 3);
-  n.hostility = Math.max(0, n.hostility - 4);
+  n.bond = Math.min(1000, n.bond + 12);
+  n.hostility = Math.max(0, n.hostility - 40);
   if (stage === 2) {
     p.committed = true;
-    return id === 'concubine_shen' ? '她把你的名字刻进书版，约好来年起逢春在你的茶楼刊诗。待才艺达到92，忌惮不高于30，可在功成身退时赴约。' :
+    return id === 'concubine_shen' ? '她把你的名字刻进书版，约好来年起逢春在你的茶楼刊诗。待才艺达到920，忌惮不高于30，可在功成身退时赴约。' :
       '她将红线绕在你腕上，约好来年起逢秋携密道图和1800两赴江南。待忌惮不高于30，可在功成身退时赴约。';
   }
   if (index === 0) {
-    s.pc.popularity = Math.min(100, s.pc.popularity + 4);
-    s.pc.suspicion = Math.min(100, s.pc.suspicion + 3);
-  } else s.pc.suspicion = Math.max(0, s.pc.suspicion - 3);
+    s.pc.popularity = Math.min(1000, s.pc.popularity + 4);
+    s.pc.suspicion = Math.min(1000, s.pc.suspicion + 30);
+  } else s.pc.suspicion = Math.max(0, s.pc.suspicion - 30);
   return paths[id][stage][index + 2] + '。' + (index ? '这件事只有你们知道。' : '西苑传起了你们的故事。');
 }
 
 export function secretEnding(s: GameState, n: NpcState) {
   const p = s.relationships[n.id];
-  if (!p?.committed || !eligible(s, n) || n.bond < 92 || !n.allied || s.pc.suspicion > 30 ||
+  if (!p?.committed || !eligible(s, n) || n.bond < 920 || !n.allied || s.pc.suspicion > 300 ||
     currentTurn(s) - p.lastChapterTurn < 9 || s.year <= Math.floor(p.lastChapterTurn / 36) + 1) return;
-  if (n.id === 'concubine_shen' && [2,3,4].includes(s.month) && s.pc.talent >= 92 &&
+  if (n.id === 'concubine_shen' && [2,3,4].includes(s.month) && s.pc.talent >= 920 &&
     s.estate.shops.some(shop => shop.id === 'teahouse' && shop.owned && shop.status === 'open'))
     return { npcId: n.id, id: 'end_twin_ink', note: '你和沈知微将茶楼上层改作书坊，第一部合刊署着两个人的名字。' };
   if (n.id === 'concubine_liu' && [7,8,9].includes(s.month) && s.pc.silver >= 1800 &&

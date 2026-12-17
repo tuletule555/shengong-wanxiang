@@ -22,9 +22,9 @@ describe('六宫推演', () => {
       expect(Object.keys(actor.inventory).length).toBeGreaterThanOrEqual(2);
       expect(Object.keys(actor.inventory).length).toBeLessThanOrEqual(4);
     }
-    state.pc.health = 100;
+    state.pc.health = 1000;
     for (let turn = 0; turn < 36 * 8; turn++) {
-      state.pc.health = 100;
+      state.pc.health = 1000;
       state.pc.suspicion = 0;
       state.crisis.active = false;
       const result = advanceXun(state, () => 0.99);
@@ -83,7 +83,7 @@ describe('六宫推演', () => {
 
     state.emp.tyranny = 95;
     const actor = state.court.actors[first.actor];
-    actor.profile.military = 95;
+    actor.profile.military = 950;
     actor.profile.silver = 500;
     first.stage = 0;
     first.status = 'active';
@@ -94,7 +94,7 @@ describe('六宫推演', () => {
     expect(state.servants[0].bribedBy).toBe(third.actor);
     expect(state.court.pending.some((intent) => intent.action === 'coup')).toBe(false);
 
-    state.pc.suspicion = 60;
+    state.pc.suspicion = 600;
     actor.profile.rankIdx = 4;
     for (const officer of state.courtOfficials.slice(0, 2)) actor.allies[officer.id] = 70;
     first.stage = 2;

@@ -161,17 +161,17 @@ function hospitalAction(doctor: 'wen' | 'zhang' | 'lin' | 'chen') {
       store.state.pregnancy.protected = true;
       store.applyPcFx({ health: 6 });
       store.sfx('reward');
-      store.showToast('张院正权威诊脉并开具官方保胎医案，护胎稳固（体质+6）！');
+      store.showToast('张院正权威诊脉并开具官方保胎医案，护胎稳固（体质+60）！');
     } else {
       store.applyPcFx({ health: 8, mood: 4 });
       store.sfx('reward');
-      store.showToast('张院正为你调理平安脉并开具温补方（体质+8 · 心境+4）');
+      store.showToast('张院正为你调理平安脉并开具温补方（体质+80 · 心境+40）');
     }
     return;
   }
   if (doctor === 'lin') {
-    if (store.state.pc.cunning < 45 || store.state.pc.suspicion >= 70) {
-      return store.showToast('林太医不肯担这桩风险。须有 45 心计，且御前忌惮低于 70。');
+    if (store.state.pc.cunning < 450 || store.state.pc.suspicion >= 700) {
+      return store.showToast('林太医不肯担这桩风险。须有 450 心计，且御前忌惮低于 700。');
     }
     if (store.state.pc.silver < 60) return store.showToast('银两不足（林太医伪造脉案需 60 两）');
     if (store.state.pregnancy.active && store.state.pregnancy.isAffair && store.state.pregnancy.empCoverOk) {
@@ -187,24 +187,29 @@ function hospitalAction(doctor: 'wen' | 'zhang' | 'lin' | 'chen') {
     } else {
       store.applyPcFx({ cunning: 3, suspicion: -6 });
       store.sfx('reward');
-      store.showToast('林太医收银 60 两为你开具病假休养医案，顺利避过一轮风波（忌惮-6）');
+      store.showToast('林太医收银 60 两为你开具病假休养医案，顺利避过一轮风波（忌惮-60）');
     }
     return;
   }
   // chen
-  if (store.state.pc.suspicion >= 65) return store.showToast('近来有人盯着药房，陈药童不肯收银。');
+  if (store.state.pc.suspicion >= 650) return store.showToast('近来有人盯着药房，陈药童不肯收银。');
   if (store.state.pc.silver < 25) return store.showToast('银两不足（打探各宫抓药情报需 25 两）');
   const hidden = store.state.npcs.find((npc) => isActiveConsort(store.state, npc) && !npc.dirtHeld);
-  if (!hidden) return store.showToast('最近没有新的抓药情报。');
   if (!store.startTimedAction('medical-intel', 3)) return;
   store.state.pc.silver -= 25;
+  for (const n of store.state.npcs) {
+    if (n.id === 'emperor' || isActiveConsort(store.state, n)) {
+      store.state.storyHistory['pulse-' + n.id] = { turn: store.currentTurn(), result: 'checked' };
+    }
+  }
+  store.addChronicle('陈药童递来脉案摘记。今旬可在群芳对照气色与脉象。', '太医院抄档');
   if (hidden && Math.random() < 0.6) {
     hidden.dirtHeld = true;
     store.applyPcFx({ cunning: 2 });
     store.sfx('reward');
     store.showToast(`陈药童悄声递来抓药单！你握住了「${hidden.name}」的隐秘把柄！`);
   } else {
-    store.showToast('陈药童手中只有往常的抓药单，这次未找到把柄。');
+    store.showToast('未得新把柄。今旬可在群芳对照脉象与气色。');
   }
 }
 
@@ -217,20 +222,20 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
   if (!store.startTimedAction(kind === 'pray' ? 'cining-pray' : 'cining-sutra', 3)) return;
   const dw = store.state.npcs.find((n) => n.id === 'dowager');
   if (kind === 'pray') {
-    if (dw) dw.bond = Math.min(100, dw.bond + 3);
-    if (store.state.month >= 10 && dw && dw.bond >= 65) {
+    if (dw) dw.bond = Math.min(1000, dw.bond + 12);
+    if (store.state.month >= 10 && dw && dw.bond >= 650) {
       store.state.storyHistory[`cining-vow-${store.state.year}`] = { result: 'prayer', turn: store.currentTurn() };
     }
     store.applyPcFx({ mood: 5, maskCrack: -3, prestige: 1 });
     store.sfx('reward');
-    store.showToast('在慈宁佛堂焚香祈福，周太后颇感欣慰（太后好感+3 · 破绽-3）');
+    store.showToast('在慈宁佛堂焚香祈福，周太后颇感欣慰（太后好感提升 · 破绽-3）');
   } else {
     const it = store.state.items.find((x) => x.id === 'gift_sutra');
     if (it) it.qty++;
-    if (dw) dw.bond = Math.min(100, dw.bond + 2);
+    if (dw) dw.bond = Math.min(1000, dw.bond + 8);
     store.applyPcFx({ talent: 3, mood: 5 });
     store.sfx('reward');
-    store.showToast('静心抄完一卷「手抄佛经」（已收入行囊，太后好感+2）');
+    store.showToast('静心抄完一卷「手抄佛经」（已收入行囊，太后好感提升）');
   }
 }
 </script>
@@ -285,7 +290,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
 
       <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">陈药童 · 抓药暗线</div>
-        <div class="text-[11px] opacity-80">耗银 25 两可打探各宫近日暗抓药方情报，提前发现政敌有喜或购毒把柄。</div>
+        <div class="text-[11px] opacity-80">可查今旬帝妃脉象，回群芳与气色对照。另有机会查到把柄。</div>
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="hospitalAction('chen')">
           打点陈药童探查药单 (-1 AP · 25两)
         </button>
@@ -304,7 +309,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
       </div>
       <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">焚香礼佛祈福</div>
-        <div class="text-[11px] opacity-80">心境+8、破绽-6、威望+3、太后好感+6，最适合修复人设破绽。</div>
+        <div class="text-[11px] opacity-80">心境+80、破绽-6、威望提升、太后好感提升，最适合修复人设破绽。</div>
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="ciningAction('pray')">
           焚香祈福 (-1 AP)
         </button>

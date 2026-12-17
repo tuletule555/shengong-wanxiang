@@ -110,14 +110,14 @@ describe('御前与可重复收益', () => {
     const rival = state.npcs.find((npc) => npc.id === 'hua')!;
     const actor = state.court.actors[rival.id];
     state.emp.persId = 'emp_suspicious';
-    state.pc.cunning = 45;
-    state.pc.suspicion = 10;
-    actor.profile.favor = 65;
+    state.pc.cunning = 450;
+    state.pc.suspicion = 100;
+    actor.profile.favor = 650;
     rival.dirtHeld = true;
     expect(accuseConsort(state, rival, false, () => 0.5)?.hit).toBe(true);
-    expect(actor.profile.favor).toBe(55);
+    expect(actor.profile.favor).toBe(550);
     expect(accuseConsort(state, rival, false, () => 0.5)?.hit).toBe(false);
-    expect(actor.profile.favor).toBe(55);
+    expect(actor.profile.favor).toBe(550);
     actor.status = 'exiled';
     expect(accuseConsort(state, rival, false, () => 0)).toBeNull();
   });
@@ -150,7 +150,7 @@ describe('御前与可重复收益', () => {
     setActivePinia(createPinia());
     const store = useGameStore();
     store.state.pc.age = 21;
-    store.state.pc.favor = 100;
+    store.state.pc.favor = 1000;
     store.state.pc.age = 22;
     store.openSheet('appease', { npcId: 'emperor' });
     expect(store.activeSheet).toBeNull();

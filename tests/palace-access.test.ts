@@ -40,13 +40,13 @@ describe('宫务行动权限', () => {
 
   it('皇贵妃和朝臣支持缺一不可，参劾命中的是现任中宫', () => {
     const state = createInitialGameState();
-    state.courtOfficials[0].bond = 65;
+    state.courtOfficials[0].bond = 650;
     expect(attemptDeposeQueen(state, () => 0).ok).toBe(false);
     state.pc.rankIdx = 6;
-    state.courtOfficials[0].bond = 64;
+    state.courtOfficials[0].bond = 640;
     expect(attemptDeposeQueen(state, () => 0).ok).toBe(false);
     expect(state.ap).toBe(3);
-    state.courtOfficials[0].bond = 65;
+    state.courtOfficials[0].bond = 650;
     state.queenState.holderNpcId = 'hua';
     expect(attemptDeposeQueen(state, () => 0).success).toBe(true);
     expect(state.ap).toBe(2);
@@ -57,23 +57,24 @@ describe('宫务行动权限', () => {
   it('威望不足或中宫有主时无法跳过立后资格，保举来源各可用一次', () => {
     setActivePinia(createPinia());
     const store = useGameStore();
-    store.state.pc.prestige = 89;
+    store.state.pc.prestige = 890;
     store.state.pc.silver = 999;
     store.state.queenState.status = 'vacant';
     expect(settleEmpressSelection(store.state, 100).winnerId).toBe('');
     store.openSheet('empress_selection');
     expect(store.activeSheet).toBeNull();
-    store.state.pc.prestige = 90;
+    store.state.pc.prestige = 900;
     store.openSheet('empress_selection');
     expect(store.activeSheet).toBeNull();
-    store.state.pc.rankIdx = 5;
+    store.state.pc.rankIdx = 6;
+    store.state.pc.monthsInRank = 12;
     store.state.queenState.status = 'active';
     expect(settleEmpressSelection(store.state, 100).winnerId).toBe('');
     store.state.queenState.status = 'vacant';
     store.openSheet('empress_selection');
     store.handleEmpressBoost('court');
     expect(store.state.pc.silver).toBe(999);
-    store.state.courtOfficials[0].bond = 65;
+    store.state.courtOfficials[0].bond = 650;
     store.handleEmpressBoost('court');
     store.handleEmpressBoost('court');
     store.handleEmpressBoost('dowager');
@@ -88,16 +89,16 @@ describe('宫务行动权限', () => {
     store.state.pc.rankIdx = 1;
     store.performDailyAction('garden_herb', { silver: 35 }, '药圃采药');
     expect(store.state.ap).toBe(3);
-    store.state.pc.military = 60;
-    store.state.pc.popularity = 49;
+    store.state.pc.military = 600;
+    store.state.pc.popularity = 490;
     store.openSheet('coup_prep');
     store.openSheet('coup_battle');
     expect(store.activeSheet).toBeNull();
-    store.state.pc.popularity = 50;
-    store.state.pc.military = 59;
+    store.state.pc.popularity = 500;
+    store.state.pc.military = 590;
     store.openSheet('coup_prep');
     expect(store.activeSheet).toBeNull();
-    store.state.pc.military = 60;
+    store.state.pc.military = 600;
     store.openSheet('coup_prep');
     expect(store.activeSheet?.name).toBe('coup_prep');
     store.openSheet('casino');

@@ -1,6 +1,7 @@
 import type { ConsortState, FxRecord, GameState, NpcState, PregnancyState } from '@/types/game';
 import { currentTurn, isActiveConsort } from './actionLimits';
-import { getMaskMods } from './formulas';
+import { masks } from './appearances';
+import { addMaskCrack, applyFx, getMaskMods } from './formulas';
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
@@ -51,32 +52,34 @@ function imperialInterest(state: GameState, turn: number): number {
   const tyrannyFactor = 1 - state.emp.tyranny * 0.005;
   const month = Math.floor(turn / 3) % 12 + 1;
   const festivalFactor = [1, 2, 8].includes(month) ? 1.14 : 1;
-  const weakenedFactor = state.coup.empWeakened ? 0.7 : 1;
+  const weakenedFactor = (state.coup.empWeakened ? 0.7 : 1) * clamp(state.emp.health / 750, 0.2, 1)
+    * (1.1 - state.emp.reserve / 500);
   return clamp(base * ageFactor * tyrannyFactor * festivalFactor * weakenedFactor, 0, 93);
 }
 
-function tabletWeight(favor: number, beauty: number, rank: number, suspicion: number) {
-  return clamp(18 + favor * 0.68 + beauty * 0.19 + rank * 2 - suspicion * 0.43, 5, 125);
+function tabletWeight(s: GameState, p: GameState['pc']) {
+  const taste = s.emp.taste / 100;
+  const appeal = p.beauty * taste + p.talent * (1 - taste);
+  return clamp(18 + p.favor * 0.068 + appeal * 0.019 + p.rankIdx * 2 - p.suspicion * 0.043, 5, 125);
 }
 
-function tabletShare(state: GameState): number {
+function competitors(s: GameState) {
+  return s.npcs.flatMap(n => {
+    const p = s.court.actors[n.id]?.profile;
+    if (!isActiveConsort(s, n, true) || n.age < 18 || !matchesEmperor(s, p?.gender ?? n.gender ?? 'female')) return [];
+    return [{ npc: n, weight: p ? tabletWeight(s, p) * (p.health < 300 ? 0.5 : 1) : 46 }];
+  });
+}
+
+function tabletShare(state: GameState, others = competitors(state)) {
   const pc = state.pc;
-  let weight = tabletWeight(pc.favor, pc.beauty, pc.rankIdx, pc.suspicion);
+  let weight = tabletWeight(state, pc);
   if (state.consort.bribed) weight += 15;
   if (state.consort.incenseBoost) weight += 8;
-  if (state.servants.some((servant) => servant.id === 'sv_fuan' && servant.loyalty >= 60)) weight += 6;
-  if (state.emp.persId === 'emp_obsessive' && pc.favor >= 75) weight *= 1.55;
+  if (state.servants.some(s => s.id === 'sv_fuan' && s.loyalty >= 60)) weight += 6;
+  if (state.emp.persId === 'emp_obsessive' && pc.favor >= 750) weight *= 1.55;
   weight = Math.max(1, weight + getMaskMods(state).tablet);
-
-  let competition = 0;
-  for (const npc of state.npcs.filter((person) => isActiveConsort(state, person, true))) {
-    const profile = state.court.actors[npc.id]?.profile;
-    if (!matchesEmperor(state, profile?.gender ?? 'female')) continue;
-    competition += profile
-      ? tabletWeight(profile.favor, profile.beauty, profile.rankIdx, profile.suspicion)
-      : tabletWeight(npc.bond, 45, 3, 20);
-  }
-  return weight / (weight + competition);
+  return weight / (weight + others.reduce((sum, row) => sum + row.weight, 0));
 }
 
 export function calcGreenTabletRate(state: GameState, ahead = 0): number {
@@ -94,21 +97,92 @@ function quietAfterSummoning(state: GameState, turn: number, rng: () => number) 
 export function rollGreenTablet(state: GameState, rng: () => number = Math.random) {
   const consort = state.consort;
   const turn = currentTurn(state);
+  const previous = state.court.actors[consort.tabletId ?? ''];
+  if (previous?.status === 'active') previous.profile.favor = Math.min(1000, previous.profile.favor + 4);
   const interest = imperialInterest(state, turn);
   const eligible = canAttend(state, turn);
-  const share = eligible ? tabletShare(state) : 0;
-  const hasOtherConsorts = state.npcs.some((npc) => isActiveConsort(state, npc, true) &&
-    matchesEmperor(state, state.court.actors[npc.id]?.profile.gender ?? 'female'));
-  const callsSomeone = (eligible || hasOtherConsorts) && interest > 0 && rng() * 100 < interest;
+  const others = competitors(state);
+  const share = eligible ? tabletShare(state, others) : 0;
+  const callsSomeone = state.emp.age >= 18 && (eligible || others.length > 0) && interest > 0 && rng() * 100 < interest;
   const summoned = callsSomeone && share > 0 && rng() < share;
-  if (callsSomeone) quietAfterSummoning(state, turn, rng);
-
+  consort.tabletReply = '';
+  consort.tabletId = summoned ? 'pc' : '';
+  let line = summoned ? '翻了你的牌子' : '御前静养，未翻牌';
+  if (callsSomeone) {
+    quietAfterSummoning(state, turn, rng);
+    if (!summoned && others.length) {
+      let roll = rng() * others.reduce((sum, entry) => sum + entry.weight, 0);
+      const chosen = (others.find(row => (roll -= row.weight) < 0) ?? others[0]).npc;
+      consort.tabletId = chosen.id;
+      line = '翻了' + chosen.title + '·' + chosen.name + '的牌子';
+    }
+  }
+  const strain = callsSomeone ? -14 : 6;
+  state.emp.health = clamp(state.emp.health + strain - Number(state.emp.age > 55), 120, state.emp.persId === 'emp_weak' ? 630 : 955);
   consort.summoned = summoned;
   consort.source = summoned ? '敬事房翻牌' : '';
   consort.bribed = false;
   consort.incenseBoost = false;
   consort.yangxinBribed = false;
-  return { summoned, toast: summoned ? '敬事房传旨：圣上今旬翻了你的绿头牌，可前往寝殿承恩。' : undefined };
+  recordTablet(state, line);
+  return { summoned, toast: callsSomeone ? '敬事房传旨 · ' + line : undefined };
+}
+
+export function recordTablet(s: GameState, line: string) {
+  const stamp = s.year + '年' + s.month + '月' + ['上','中','下'][s.xun] + '旬';
+  const history = s.consort.tabletHistory ?? [];
+  if (history[0]?.startsWith(stamp + ' · ')) history[0] += '。' + line;
+  else history.unshift(stamp + ' · ' + line);
+  s.consort.tabletHistory = history.slice(0, 12);
+}
+
+export function tabletRival(s: GameState) {
+  const c = s.consort;
+  if (s.pc.health <= 0 || c.tabletReply || c.summoned || s.terminal || s.crisis.active || s.pc.rankIdx >= 8) return;
+  return competitors(s).find(row => row.npc.id === c.tabletId)?.npc;
+}
+
+export function answerTablet(s: GameState, move: 'music' | 'petition' | 'cover', rng = Math.random) {
+  const n = tabletRival(s);
+  if (!n || s.ap < 1) return '本旬没有可办的差事，或行动点不足。';
+  if (move !== 'cover' && !canAttend(s, currentTurn(s))) return '今上无意召你伴寝，仍可替人解围。';
+  const c = s.consort;
+  const p = s.court.actors[n.id]?.profile;
+  s.ap--;
+  if (move === 'cover') {
+    n.bond = Math.min(1000, n.bond + 18);
+    n.hostility = Math.max(0, n.hostility - 30);
+    n.unlocked = true;
+    c.tabletReply = '你替' + n.name + '拦下问话的宫人，对方记下了这份人情。';
+  } else {
+    const music = move === 'music';
+    const skill = music ? s.pc.talent : s.pc.cunning;
+    const suited = music ? s.emp.persId === 'emp_literary' : s.emp.persId === 'emp_miser';
+    const mask = s.pc.maskCrack < 85 ? masks[s.pc.maskId] : undefined;
+    const chance = clamp(34 + (skill - (p?.cunning ?? 480)) * 0.035 +
+      (s.pc.favor - (p?.favor ?? 400)) * 0.04 + ((p?.health ?? 600) < 350 ? 12 : 0) - s.pc.suspicion * 0.035 -
+      s.emp.reserve * 0.13 + (suited ? 15 : 0) + (mask?.intercept ?? 0) +
+      (music ? 100 - s.emp.taste : s.emp.taste) * 0.12 - (s.emp.persId === 'emp_suspicious' ? 12 : 0), 4, 82);
+    const won = rng() * 100 < chance;
+    const seen = rng() * 100 < clamp(22 + (p?.cunning ?? 400) * 0.04 + n.hostility * 0.025 +
+      (won ? 22 : 0) + (music ? 8 : -6) - s.pc.cunning * 0.03, 8, 98);
+    addMaskCrack(s, mask?.cost ?? 10, '半途截驾');
+    if (seen) {
+      n.hostility = Math.min(1000, n.hostility + (won ? 130 : 70));
+      n.bond = Math.max(0, n.bond - 30);
+      if (n.hostility >= 420) n.allied = false;
+    }
+    applyFx(s, { suspicion: (won ? 1 : 4) + (seen ? 3 : 0), favor: won ? 0 : -3 });
+    if (won) {
+      c.summoned = true;
+      c.source = '半途截驾';
+      c.tabletId = 'pc';
+    }
+    c.tabletReply = (won ? '御辇转向你的寝殿，可奉召伴驾。' : '御辇未停，圣上已生疑。') +
+      (seen ? n.name + '察觉是你安排，记下了这笔账。' : '暂未走漏风声。');
+  }
+  recordTablet(s, c.tabletReply);
+  return c.tabletReply;
 }
 
 export type AudienceReply = 'tea' | 'counsel' | 'family';
@@ -120,12 +194,14 @@ export function offerAudienceStay(state: GameState, reply: AudienceReply, rng: (
   if (state.consort.summoned || !canAttend(state, turn)) return false;
   const interest = imperialInterest(state, turn);
   const pc = state.pc;
-  const affinity = clamp(0.13 + pc.favor * 0.006 + pc.beauty * 0.002
+  const affinity = clamp(0.13 + pc.favor * 0.0006 + pc.beauty * 0.0002
     + (reply === 'tea' ? 0.1 : 0) + (reply === 'counsel' && state.emp.persId === 'emp_literary' ? 0.1 : 0)
-    - pc.suspicion * 0.006 - (reply === 'family' ? 0.16 : 0) - (pc.health < 35 ? 0.17 : 0), 0, 0.82);
+    - pc.suspicion * 0.0006 - (reply === 'family' ? 0.16 : 0) - (pc.health < 350 ? 0.17 : 0), 0, 0.82);
   if (interest <= 0 || rng() * 100 >= interest * affinity) return false;
   state.consort.summoned = true;
   state.consort.source = '御前留宿';
+  state.consort.tabletId = 'pc';
+  recordTablet(state, '御前留你伴驾');
   quietAfterSummoning(state, turn, rng);
   return true;
 }
@@ -141,14 +217,14 @@ export function resolveConsortStay(state: GameState, rng: () => number = Math.ra
   state.consort.source = '';
 
   const fx: FxRecord = {
-    favor: Math.max(1, 5 - (state.pc.favor >= 75 ? 2 : 0) - (repeatedThisMonth ? 2 : 0)),
+    favor: Math.max(1, 5 - (state.pc.favor >= 750 ? 2 : 0) - (repeatedThisMonth ? 2 : 0)),
     prestige: repeatedThisMonth ? 0 : 2,
     mood: 4
   };
   if (state.pc.gender === 'female' && !state.pregnancy.active && !state.consort.avoidConceive) {
     const tea = state.items.find((item) => item.id === 'med_fertility_tea' && item.qty > 0);
     if (tea) tea.qty--;
-    const chance = clamp(0.08 + state.pc.health * 0.002 + (tea ? 0.16 : 0) - Math.max(0, state.emp.age - 42) * 0.004, 0.04, 0.45);
+    const chance = clamp(0.08 + state.pc.health * 0.0002 + (tea ? 0.16 : 0) - Math.max(0, state.emp.age - 42) * 0.004, 0.04, 0.45);
     if (rng() < chance) {
       const pregnancy: PregnancyState = {
         active: true, discovered: false, month: 0, protected: false, risk: 0, symptomHinted: false,
@@ -169,20 +245,20 @@ export function accuseConsort(state: GameState, npc: NpcState, throughEunuch: bo
   const evidence = !!fact || !!unusedDirt;
   const emperorPenalty = state.emp.persId === 'emp_suspicious' ? (evidence ? 0 : 18) :
     state.emp.persId === 'emp_kind' && !evidence ? 9 : 0;
-  const rate = clamp(36 + state.pc.cunning * 0.43 - state.pc.suspicion * 0.27
-    - (actor?.profile.favor ?? npc.bond) * 0.24 + (evidence ? 29 : 0)
+  const rate = clamp(36 + state.pc.cunning * 0.043 - state.pc.suspicion * 0.027
+    - (actor?.profile.favor ?? npc.bond) * 0.024 + (evidence ? 29 : 0)
     - emperorPenalty - (throughEunuch ? 10 : 0), 5, evidence ? 88 : 62);
   if (fact) state.court.usedEvidence.push(fact.id);
   else if (unusedDirt) state.consort.reportedDirt.push(npc.id);
   const hit = rng() * 100 < rate;
   if (hit) {
-    const loss = evidence ? 10 : 5;
+    const loss = evidence ? 100 : 50;
     if (actor) {
       actor.profile.favor = Math.max(0, actor.profile.favor - loss);
-      actor.profile.suspicion = Math.min(100, actor.profile.suspicion + (evidence ? 7 : 3));
+      actor.profile.suspicion = Math.min(1000, actor.profile.suspicion + (evidence ? 70 : 30));
     }
     npc.bond = Math.max(0, npc.bond - loss);
-    npc.hostility = Math.min(100, npc.hostility + (evidence ? 9 : 14));
+    npc.hostility = Math.min(1000, npc.hostility + (evidence ? 90 : 140));
   }
   const fx: FxRecord = hit
     ? { suspicion: evidence ? 1 : 3 }

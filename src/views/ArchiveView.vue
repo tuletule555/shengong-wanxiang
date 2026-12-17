@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appearance } from '@/engine/appearances';
 import { computed, ref } from 'vue';
 import { ChevronRight } from 'lucide-vue-next';
 import { getHeadUrl, getSpriteUrl } from '@/data/assets';
@@ -75,34 +76,34 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
   if (act === 'title' && (ch.age < 15 || ch.titled)) {
     return store.showToast(ch.titled ? '此皇嗣已经受封。' : '皇嗣须满 15 岁方可请封。');
   }
-  if (act === 'support' && ch.support >= 100) return store.showToast('该皇嗣的储望已无须再造势。');
+  if (act === 'support' && ch.support >= 1000) return store.showToast('该皇嗣的储望已无须再造势。');
   if (!store.startTimedAction(`heir-care:${ch.id}:${act}`, act === 'support' ? 3 : 1)) return;
   if (act === 'study') {
-    ch.talent = Math.min(100, (ch.talent || 40) + 7);
+    ch.talent = Math.min(1000, (ch.talent ?? 400) + 21);
     ch.recklessness = Math.max(0, (ch.recklessness || 10) - 4);
     store.sfx('reward');
-    store.showToast(`${ch.name}入上书房勤学，才学+7、骄纵-4`);
+    store.showToast(`${ch.name}入上书房勤学，才学提升、骄纵-4`);
   } else if (act === 'virtue') {
-    ch.virtue = Math.min(100, (ch.virtue || 50) + 8);
+    ch.virtue = Math.min(1000, (ch.virtue ?? 500) + 24);
     ch.recklessness = Math.max(0, (ch.recklessness || 10) - 8);
     store.sfx('reward');
-    store.showToast(`亲自教导${ch.name}规矩礼仪，德行+8、骄纵-8（防猪队友！）`);
+    store.showToast(`亲自教导${ch.name}规矩礼仪，德行提升、骄纵-8（防猪队友！）`);
   } else if (act === 'nurse') {
-    ch.health = Math.min(100, (ch.health || 75) + 8);
+    ch.health = Math.min(1000, (ch.health ?? 750) + 80);
     ch.nurseSafe = Math.min(100, (ch.nurseSafe || 80) + 10);
     store.sfx('reward');
     store.showToast(`严查乳母膳食与贴身起居，${ch.name}健康+8、防毒稳固`);
   } else if (act === 'support') {
-    ch.support = Math.min(100, (ch.support || 30) + 10);
+    ch.support = Math.min(1000, (ch.support ?? 300) + 30);
     store.applyPcFx({ prestige: 3 });
     store.sfx('reward');
-    store.showToast(`在帝后与前朝重臣前替${ch.name}造势，储望+10`);
+    store.showToast(`在帝后与前朝重臣前替${ch.name}造势，储望提升`);
   } else if (act === 'title') {
     ch.titled = true;
-    ch.support = Math.min(100, (ch.support || 30) + 16);
+    ch.support = Math.min(1000, (ch.support ?? 300) + 48);
     store.applyPcFx({ prestige: 8 });
     store.sfx('reward');
-    store.showToast(`圣上恩准为${ch.name}赐封爵位，储望暴涨+16！`);
+    store.showToast(`圣上恩准为${ch.name}赐封爵位，储望大涨！`);
   }
 }
 </script>
@@ -178,6 +179,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
                 <div>
                   <div class="font-bold">{{ n.name }} · {{ n.title }}</div>
                   <div class="text-[10.5px] opacity-75">{{ n.id === 'emperor' ? `圣宠 ${store.state.pc.favor} · 忌惮 ${store.state.pc.suspicion}` : `好感 ${n.bond} · 敌意 ${n.hostility}` }}</div>
+                  <div class="text-[10.5px] opacity-80">{{ appearance(store.state, n) }}</div>
                 </div>
               </div>
               <button class="px-2.5 py-1 rounded-full cream-card text-[10.5px] font-bold" @click="store.openSheet('npc_detail', { npcId: n.id })">
@@ -213,6 +215,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
               <div class="truncate text-[11px] opacity-80">
                 {{ n.personality }} · {{ n.age }}岁 · {{ n.id === 'emperor' ? `圣宠 ${store.state.pc.favor}` : `好感 ${n.bond} · 敌意 ${n.hostility}` }}
               </div>
+              <div class="text-[10.5px] opacity-80">{{ appearance(store.state, n) }}</div>
             </div>
             <span v-else class="text-white/50">未识之人</span>
             <ChevronRight v-if="n.unlocked" class="w-4 h-4 opacity-60 shrink-0" />
@@ -228,6 +231,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
             </div>
             <div class="min-w-0 text-xs space-y-1.5">
               <h2 class="font-serif-cn font-bold text-lg text-[#F5DC9F]">{{ selectedNpc.name }}</h2>
+              <p class="text-xs">{{ appearance(store.state, selectedNpc) }}</p>
               <p class="opacity-85">{{ selectedNpc.title }} · {{ selectedNpc.age }}岁 · {{ selectedNpc.personality }}</p>
               <div class="flex flex-wrap gap-1.5">
                 <span class="px-2 py-1 rounded-xl bg-white/15">{{ selectedNpc.id === 'emperor' ? `圣宠 ${store.state.pc.favor}` : `好感 ${selectedNpc.bond}` }}</span>
@@ -276,7 +280,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
             </div>
             <div class="text-[10.5px] text-[#F5DC9F] truncate">{{ o.title }}（{{ o.rank }}）· {{ o.faction }}</div>
             <div class="flex items-center gap-2 text-[10.5px]">
-              <span class="text-[#7CE3CC]">交情 {{ o.bond }}</span>
+              <span class="text-[#7CE3CC]">交情 {{ o.bond }} · {{ appearance(store.state, o) }}</span>
               <span class="opacity-75">权重 {{ o.power }}</span>
               <span v-if="o.dirtFound" class="text-amber-300 font-bold">已握把柄</span>
             </div>
@@ -321,7 +325,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
               </span>
             </div>
             <div class="text-[10.5px] text-[#F5DC9F] truncate">{{ s.title }} · {{ s.group }}</div>
-            <div class="text-[10.5px] opacity-80">收买度 {{ s.bribe }} / 100 · {{ s.perkLabel }}</div>
+            <div class="text-[10.5px] opacity-80">{{ appearance(store.state, s) }} · 收买度 {{ s.bribe }} / 100 · {{ s.perkLabel }}</div>
           </div>
         </button>
       </div>
@@ -371,7 +375,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
 
             <div class="@md:col-span-8 space-y-2">
               <div class="grid grid-cols-3 @sm:grid-cols-6 gap-1.5 text-center text-[10.5px]">
-                <div class="p-1.5 rounded-xl bg-black/25">健康<br /><b>{{ selectedChild.health }}</b></div>
+                <div class="p-1.5 rounded-xl bg-black/25"><b>{{ appearance(store.state, selectedChild) }}</b></div>
                 <div class="p-1.5 rounded-xl bg-black/25">才学<br /><b>{{ selectedChild.talent }}</b></div>
                 <div class="p-1.5 rounded-xl bg-black/25">德行<br /><b>{{ selectedChild.virtue }}</b></div>
                 <div class="p-1.5 rounded-xl bg-black/25">骄纵<br /><b class="text-rose-300">{{ selectedChild.recklessness }}</b></div>
@@ -414,7 +418,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
                 </span>
               </div>
               <div class="text-[10px] text-[#F5DC9F] truncate">{{ h.title }} · {{ h.motherName }}</div>
-              <div class="text-[10px] opacity-80">才学 {{ h.talent }} · 储望 {{ h.support }} · 亲近 {{ h.bond }}</div>
+              <div class="text-[10px] opacity-80">才学 {{ h.talent }} · 储望 {{ h.support }} · 亲近 {{ h.bond }} · {{ appearance(store.state, h) }}</div>
             </div>
           </button>
         </div>

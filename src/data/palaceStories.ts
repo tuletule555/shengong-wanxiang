@@ -25,7 +25,7 @@ const vows: Record<string, [string, string, string, string, string, string]> = {
 
 const promises: Record<string, StoryDefinition> = Object.fromEntries(Object.entries(vows).map(([id, [title, text, a, first, b, second]]) =>
   ['promise_' + id, {
-    title, label: title, kind: id === 'emperor' ? 'audience' : 'personal', bond: 90, cast: [id],
+    title, label: title, kind: id === 'emperor' ? 'audience' : 'personal', bond: 900, cast: [id],
     bg: id === 'emperor' ? 'palace_hall' : 'garden',
     nodes: { start: { speaker: 0, text, choices: [
       { label: a, result: 'shared', text: first }, { label: b, result: 'secret', text: second }
@@ -43,7 +43,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
       "maid_qingdai"
     ],
     "kind": "audience",
-    "bond": 28,
+    "bond": 280,
     "nodes": {
       "start": {
         "speaker": 0,
@@ -101,7 +101,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
       "emperor"
     ],
     "kind": "audience",
-    "bond": 60,
+    "bond": 600,
     "nodes": {
       "start": {
         "speaker": 0,
@@ -219,7 +219,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
       "maid_qingdai"
     ],
     "kind": "audience",
-    "bond": 45,
+    "bond": 450,
     "requires": [
       "grain_petition",
       "proof"
@@ -281,7 +281,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
       "wen"
     ],
     "kind": "personal",
-    "bond": 40,
+    "bond": 400,
     "nodes": {
       "start": {
         "speaker": 0,
@@ -339,7 +339,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
       "lu"
     ],
     "kind": "personal",
-    "bond": 44,
+    "bond": 440,
     "nodes": {
       "start": {
         "speaker": 0,
@@ -397,7 +397,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
       "rom_concubine"
     ],
     "kind": "personal",
-    "bond": 42,
+    "bond": 420,
     "nodes": {
       "start": {
         "speaker": 0,
@@ -455,7 +455,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
       "rom_prince"
     ],
     "kind": "personal",
-    "bond": 50,
+    "bond": 500,
     "nodes": {
       "start": {
         "speaker": 0,
@@ -513,7 +513,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
       "rom_minister"
     ],
     "kind": "personal",
-    "bond": 46,
+    "bond": 460,
     "nodes": {
       "start": {
         "speaker": 0,
@@ -571,7 +571,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
       "rom_hostage"
     ],
     "kind": "personal",
-    "bond": 46,
+    "bond": 460,
     "nodes": {
       "start": {
         "speaker": 0,
@@ -629,7 +629,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
       "rom_master"
     ],
     "kind": "personal",
-    "bond": 40,
+    "bond": 400,
     "nodes": {
       "start": {
         "speaker": 0,
@@ -687,7 +687,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
       "rom_actor"
     ],
     "kind": "personal",
-    "bond": 42,
+    "bond": 420,
     "nodes": {
       "start": {
         "speaker": 0,
@@ -982,7 +982,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
       "maid_qingdai"
     ],
     "kind": "personal",
-    "bond": 60,
+    "bond": 600,
     "requires": [
       "su_winter",
       "merit"
@@ -1039,7 +1039,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
 ,
   imperial_lanterns: {
     title: '宫灯名册', label: '应下夜巡之后的问话', bg: 'submap_palace',
-    cast: ['emperor', 'lu'], kind: 'audience', bond: 42,
+    cast: ['emperor', 'lu'], kind: 'audience', bond: 420,
     nodes: {
       start: { speaker: 0, text: '宫门禁夜后，皇帝发现名册上替他守了半年的老更卒竟列在新来的名字下面。', choices: [
         { label: '先问陆统领换值缘由', to: 'guard' },
@@ -1057,7 +1057,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
   },
   imperial_reply: {
     title: '退回的封签', label: '为御前续核先前的值簿', bg: 'palace_hall',
-    cast: ['emperor', 'maid_qingdai'], kind: 'audience', bond: 30, requires: ['night_questions', 'proof'],
+    cast: ['emperor', 'maid_qingdai'], kind: 'audience', bond: 300, requires: ['night_questions', 'proof'],
     nodes: {
       start: { speaker: 0, text: '养心殿命你拆开先前封存的那份口供。署名是假的，袖中递来真印的人却还在宫中。', choices: [
         { label: '请验当日先后两枚印', to: 'letter' },
@@ -1076,7 +1076,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
 ,
   physician_witness: {
     title: '无名脉案', label: '陪温太医复核那张旧签', bg: 'hospital',
-    cast: ['wen', 'maid_qingdai'], kind: 'personal', bond: 55, requires: ['wen_records', 'proof'],
+    cast: ['wen', 'maid_qingdai'], kind: 'personal', bond: 550, requires: ['wen_records', 'proof'],
     nodes: {
       start: { speaker: 0, text: '那枚旧签又被送回太医院。温叙白认得上面的印，署名却是另一人的。', choices: [
         { label: '让青黛先问病人是否愿意出面', to: 'consent' },
@@ -1094,7 +1094,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
   },
   night_roster_return: {
     title: '落锁后的回信', label: '随陆统领再见那名值夜门卒', bg: 'submap_palace',
-    cast: ['lu'], kind: 'personal', bond: 58, requires: ['lu_gate', 'ally'],
+    cast: ['lu'], kind: 'personal', bond: 580, requires: ['lu_gate', 'ally'],
     nodes: {
       start: { speaker: 0, text: '当日留下的值单终于送到了。陆沉舟说，新写的那一行是门卒自己的名字。', choices: [
         { label: '问他愿不愿当面认领', to: 'ask' },
@@ -1112,7 +1112,7 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
   },
   reprise_bill: {
     title: '补演那一折', label: '赴梨园看旧角补演', bg: 'submap_street',
-    cast: ['rom_actor'], kind: 'personal', bond: 62, requires: ['actor_understudy', 'ally'],
+    cast: ['rom_actor'], kind: 'personal', bond: 620, requires: ['actor_understudy', 'ally'],
     nodes: {
       start: { speaker: 0, text: '柳惊鸿把新戏单摊开。上回让出的那个名字就写在第一栏，他问你要不要替小徒弟也留一行。', choices: [
         { label: '问师徒愿不愿并列登台', to: 'duet' },

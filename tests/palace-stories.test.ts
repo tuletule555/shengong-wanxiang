@@ -28,7 +28,7 @@ describe('palace stories and endings', () => {
   it('uses the final choice, remembers a path, and gates a later imperial scene', () => {
     const store = makeStore();
     const state = store.state;
-    state.pc.favor = 67;
+    state.pc.favor = 670;
     state.pc.suspicion = 0;
     vi.spyOn(Math, 'random').mockReturnValue(0);
     store.tryImperialAudience();
@@ -75,10 +75,10 @@ describe('palace stories and endings', () => {
       expect(new Set(supportingDialogue(person.id)).size, person.name).toBeGreaterThanOrEqual(10);
     }
     const wen = state.npcs.find((npc) => npc.id === 'wen')!;
-    wen.bond = 95;
+    wen.bond = 950;
     expect(giftBlock(state, wen)).not.toBe('');
     expect(socialMood(wen)).toBe('trusted');
-    wen.hostility = 76;
+    wen.hostility = 760;
     expect(socialMood(wen)).toBe('feud');
     expect(officialGiftBlock(state.courtOfficials.find((person) => person.id === 'off_xie')!)).not.toBe('');
     expect(servantBribeBlock(state, state.palaceServants.find((person) => person.id === 'ps_lidequan')!)).not.toBe('');
@@ -120,7 +120,7 @@ describe('palace stories and endings', () => {
     const store = makeStore();
     const state = store.state;
     state.pc.maskCrack = 90;
-    state.pc.health = 23;
+    state.pc.health = 230;
     expect(startPlayerPoison(state, 'hua', () => 0.99)).toBe(true);
     const saved = createSnapshot(state, '病中');
     const loaded = createInitialGameState();
@@ -145,7 +145,7 @@ describe('palace stories and endings', () => {
     const store = makeStore();
     const state = store.state;
     state.year = 4;
-    Object.assign(state.pc, { suspicion: 20, popularity: 70, prestige: 75, silver: 700 });
+    Object.assign(state.pc, { suspicion: 200, popularity: 700, prestige: 750, silver: 700 });
     state.storyHistory.grain_petition = { result: 'proof', turn: 5 };
     expect(store.discoverHiddenEnding('loc_academy')).toBe(false);
     state.storyHistory.grain_hearing = { result: 'merit', turn: 18 };
@@ -190,7 +190,7 @@ describe('palace stories and endings', () => {
     const store = makeStore();
     const state = store.state;
     state.pc.rankIdx = 1;
-    state.pc.favor = 50;
+    state.pc.favor = 500;
     const silver = state.pc.silver;
     expect(imperialBribeBlock(state, 'tablet')).not.toBe('');
     store.bribeImperialOffice('audience');
@@ -223,7 +223,7 @@ describe('palace stories and endings', () => {
 
     const hidden = makeStore();
     hidden.state.year = 4;
-    Object.assign(hidden.state.pc, { suspicion: 20, popularity: 70, prestige: 75, silver: 700 });
+    Object.assign(hidden.state.pc, { suspicion: 200, popularity: 700, prestige: 750, silver: 700 });
     hidden.state.storyHistory.grain_petition = { result: 'proof', turn: 5 };
     hidden.state.storyHistory.grain_hearing = { result: 'merit', turn: 18 };
     expect(hidden.discoverHiddenEnding('loc_academy')).toBe(true);
@@ -235,13 +235,13 @@ describe('palace stories and endings', () => {
 
   it('a newborn and a prestige score cannot produce succession', () => {
     const state = createInitialGameState();
-    state.pc.prestige = 100;
+    state.pc.prestige = 1000;
     state.pc.rankIdx = 7;
     expect(evaluateQualifiedEndings(state).some((ending) => ending.id === 'end_dowager_peace')).toBe(false);
     state.year = 6;
     state.emp.age = 53;
-    state.courtOfficials.slice(0, 2).forEach((row) => { row.bond = 80; row.clanRel = 'ally'; });
-    Object.assign(state.children[0], { age: 16, virtue: 80, support: 90, titled: true });
+    state.courtOfficials.slice(0, 2).forEach((row) => { row.bond = 800; row.clanRel = 'ally'; });
+    Object.assign(state.children[0], { age: 16, virtue: 800, support: 900, titled: true });
     expect(evaluateQualifiedEndings(state).some((ending) => ending.id === 'end_dowager_peace')).toBe(true);
   });
 });

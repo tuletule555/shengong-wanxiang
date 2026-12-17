@@ -21,7 +21,7 @@ describe('情缘、危机与岁时礼仪', () => {
     const state = store.state;
     state.pc.age = 22;
     const wen = state.npcs.find((npc) => npc.id === 'wen')!;
-    wen.bond = 99;
+    wen.bond = 990;
     expect(nextRelationshipChapter(state, wen)).toBeUndefined();
     expect(evaluateQualifiedEndings(state).some((entry) => entry.id === 'end_elope_doc')).toBe(false);
     state.relationships.wen = { stage: 0, trust: 8, lastChapterTurn: -999 };
@@ -30,7 +30,7 @@ describe('情缘、危机与岁时礼仪', () => {
     state.relationships.wen.lastChapterTurn = 6;
     expect(nextRelationshipChapter(state, wen)).toBeUndefined();
     state.month = 5;
-    state.pc.health = 60;
+    state.pc.health = 600;
     store.romanceDate(wen.id);
     expect(state.vn?.relationshipStage).toBe(4);
     store.chooseTheaterOption(0);
@@ -67,9 +67,9 @@ describe('情缘、危机与岁时礼仪', () => {
     const state = createInitialGameState();
     initCourt(state, false, 'crisis-cooldown');
     const rival = state.npcs.find((npc) => npc.id === 'hua')!;
-    rival.hostility = 96;
-    state.pc.suspicion = 60;
-    state.pc.favor = 35;
+    rival.hostility = 960;
+    state.pc.suspicion = 600;
+    state.pc.favor = 350;
     checkMonthlyRankAndDanger(state, () => 0);
     expect(state.crisis.warning).toBeNull();
     state.court.actors.hua.evidence.push('pc');
@@ -97,7 +97,7 @@ describe('情缘、危机与岁时礼仪', () => {
       choices: [{ message: { content: JSON.stringify({ version: 1, year: 2, events: [{ template: 'audit' }] }) } }]
     }) });
     vi.stubGlobal('fetch', fetch);
-    state.pc.suspicion = 15;
+    state.pc.suspicion = 150;
     state.emp.tyranny = 0;
     state.month = 9;
     state.xun = 2;

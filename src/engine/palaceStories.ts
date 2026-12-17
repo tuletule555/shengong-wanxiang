@@ -28,8 +28,8 @@ export function availableStories(state: GameState, id: string, kind: 'personal' 
     if (story.requires && (state.storyHistory[story.requires[0]]?.result !== story.requires[1] ||
       currentTurn(state) - state.storyHistory[story.requires[0]].turn < 6)) return false;
     if (kind === 'audience') return state.pc.favor >= story.bond &&
-      (key === 'night_questions' ? state.pc.suspicion >= 48 : state.pc.suspicion < (key === 'quiet_chamber' ? 32 : 55));
-    return person.bond >= story.bond && person.hostility < 35 &&
+      (key === 'night_questions' ? state.pc.suspicion >= 480 : state.pc.suspicion < (key === 'quiet_chamber' ? 320 : 550));
+    return person.bond >= story.bond && person.hostility < 350 &&
       story.cast.every((npcId) => state.npcs.some((npc) => npc.id === npcId && npc.unlocked));
   }).map(([key, story]) => ({ id: key, label: story.label }));
 }
@@ -99,11 +99,11 @@ export function recordStoryOutcome(state: GameState, id: string, result: StoryRe
     if (result === 'ally' || result === 'shared' || result === 'secret') {
       deepenTrust(state, npcId);
       if (npcId !== 'emperor') {
-        npc.bond = Math.min(100, npc.bond + 3);
-        npc.hostility = Math.max(0, npc.hostility - 4);
+        npc.bond = Math.min(1000, npc.bond + 12);
+        npc.hostility = Math.max(0, npc.hostility - 40);
       }
     }
-    if (result === 'pressure' && npcId !== 'emperor') npc.hostility = Math.min(100, npc.hostility + 8);
+    if (result === 'pressure' && npcId !== 'emperor') npc.hostility = Math.min(1000, npc.hostility + 80);
     if (result === 'proof' && isActiveConsort(state, npc) && story.kind === 'group') npc.dirtHeld = true;
   }
   return true;
