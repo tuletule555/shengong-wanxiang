@@ -205,6 +205,7 @@ img {
 
     @media (max-width: 520px) {
       html body #app {
+        min-height: 100dvh;
         --frame-gutter: 0px;
         --frame-bottom: 0px;
         --game-bottom-inset: env(safe-area-inset-bottom, 0px);
@@ -236,7 +237,7 @@ img {
       grid-template-rows: minmax(0, 1fr);
     }
     @supports (-webkit-touch-callout: none) {
-      html.is-immersive body #app { min-height: var(--standalone-height, 100dvh); }
+      html.is-immersive body #app { min-height: max(100dvh, var(--standalone-height, 100dvh)); }
     }
     .is-immersive .app-shell {
       height: 100%;

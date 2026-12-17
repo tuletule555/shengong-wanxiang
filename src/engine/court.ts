@@ -175,7 +175,7 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
     case 'poison':
       if (target === 'pc') {
         const gotThrough = rng() < 0.68;
-        if (gotThrough) startPlayerPoison(state, id);
+        if (gotThrough) startPlayerPoison(state, id, rng);
       } else apply(state, target, { health: -8, mood: -4 });
       break;
     case 'frame': apply(state, target, { prestige: -7, suspicion: 8 }); break;

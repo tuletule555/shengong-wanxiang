@@ -5,7 +5,7 @@ import { getHeadUrl } from '@/data/assets';
 import { RECRUITABLE_SERVANTS } from '@/data/rosters';
 import { getPrincessMarriageFx } from '@/engine/formulas';
 import { actionOnCooldown, canSocializeWithNpc, isActiveConsort } from '@/engine/actionLimits';
-import { audienceBlock, matchesEmperor } from '@/engine/imperialAudience';
+import { matchesEmperor } from '@/engine/imperialAudience';
 import { canPetitionCourt } from '@/engine/palaceAccess';
 import { canOfferNpcFavor, giftBlock, giftChance, goodwillAction, officialGiftBlock, servantBribeBlock, socialMood } from '@/engine/socialRules';
 import { NPC_BUSINESSES } from '@/engine/relationships';
@@ -299,16 +299,7 @@ function palaceSvAction(act: 'bribe' | 'perk' | 'li_mood' | 'li_whisper') {
     store.sfx('reward');
     store.showToast(`暗桩「${s.name}」特权生效：${s.perkLabel}`);
   } else if (act === 'li_mood' && s.id === 'ps_lidequan') {
-    const block = audienceBlock(store.state);
-    if (block) return store.showToast(block);
-    if (store.state.consort.yangxinBribed) return store.showToast('本旬御前已打点。');
-    if (store.state.pc.silver < 30) return store.showToast('需银 30 两打点御前总管');
-    if (!store.startTimedAction('eunuch-mood', 3)) return;
-    store.state.pc.silver -= 30;
-    store.state.consort.yangxinBribed = true;
-    store.applyPcFx({ suspicion: -3 });
-    store.sfx('reward');
-    store.showToast('李德全愿帮忙通传，今旬求见更容易。');
+    store.bribeImperialOffice('audience', true);
   } else if (act === 'li_whisper' && s.id === 'ps_lidequan') {
     const foe = store.state.npcs.filter((npc) => isActiveConsort(store.state, npc))
       .sort((a, b) => b.hostility - a.hostility)[0];
@@ -538,7 +529,8 @@ function adoptOtherHeir() {
       <div class="parchment-subcard rounded-2xl p-3">
         当前直接登门重礼赔罪成功率估算：<b>{{ appeaseRate }}%</b>（受对方敌意、你之心计与假面加成影响）。
       </div>
-      <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="tryAppease('gift')">
+      <button v-if="npc.hostility < 72 && !['wen', 'rom_minister', 'rom_master', 'concubine_shen'].includes(npc.id)"
+        class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="tryAppease('gift')">
         备重礼 80 两登门赔罪（成功敌意-18 · -1 AP）
       </button>
       <button class="w-full py-2.5 rounded-full parchment-subcard font-bold" @click="tryAppease('elder')">
@@ -647,7 +639,7 @@ function adoptOtherHeir() {
       <div v-if="palaceSv.id === 'ps_lidequan'" class="parchment-subcard rounded-2xl p-3 space-y-2 border border-[#B68938]/50">
         <div class="font-bold sheet-gold">乾清宫大总管专属双机制</div>
         <button class="w-full py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="palaceSvAction('li_mood')">
-          探听圣意与龙颜喜怒 (-1AP · 30两 · 提高通传机会)
+          托李德全递话（熟识后 · 30 两）
         </button>
         <button class="w-full py-2 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="palaceSvAction('li_whisper')">
           御前巧言上眼药 (-1AP · 须收买度≥65，可能被御前驳回)

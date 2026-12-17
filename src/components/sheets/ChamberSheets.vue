@@ -6,6 +6,7 @@ import { EMP_PERSONALITIES, LOOKS, ORIGINS, PC_PERSONALITIES, TRAITS } from '@/d
 import { POETRY_QUIZ_POOL, type PoetryQuestion } from '@/data/flavor';
 import { MASKS, MASK_EFFECTS, PROMO_RULES, RANKS } from '@/data/items';
 import { actionOnCooldown } from '@/engine/actionLimits';
+import { imperialBribeBlock } from '@/engine/socialRules';
 import { calcGreenTabletRate, consortBlock, matchesEmperor } from '@/engine/imperialAudience';
 import {
   canManagePalace, canUseHerbGarden, courtDraftBlock, courtDraftVerdictBlock,
@@ -156,15 +157,7 @@ function interactPet(petId: string) {
   store.showToast(`与「${pet.name}」嬉戏互动，心境大好！`);
 }
 
-function bribeGreenTablet() {
-  if (!matchesEmperor(store.state) || store.state.pc.rankIdx >= 8) return store.showToast('此时打点敬事房无益。');
-  if (store.state.consort.bribed) return store.showToast('本旬已打点过敬事房');
-  if (store.state.pc.silver < 80) return store.showToast('打点敬事房需银 80 两');
-  store.state.pc.silver -= 80;
-  store.state.consort.bribed = true;
-  store.sfx('click');
-  store.showToast('已暗中打点敬事房。若圣上愿意召幸，下旬绿头牌更有机会被选中。');
-}
+const tabletBlock = computed(() => imperialBribeBlock(store.state, 'tablet'));
 
 function protectPregnancy() {
   if (!store.state.pregnancy.active || store.state.pregnancy.protected) return store.showToast('当前无须再设安胎防护。');
@@ -362,11 +355,12 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
             {{ stayOffered ? '应旨留宿' : '奉召伴驾（1 AP）' }}
           </button>
           <button class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold disabled:opacity-55"
-            :disabled="store.state.consort.bribed || !matchesEmperor(store.state) || store.state.pc.rankIdx >= 8"
-            @click="bribeGreenTablet">
+            :disabled="!!tabletBlock || store.state.consort.bribed || !matchesEmperor(store.state)"
+            @click="store.bribeImperialOffice('tablet')">
             {{ store.state.consort.bribed ? '已递牌待下旬' : '打点敬事房（80 两）' }}
           </button>
         </div>
+        <p v-if="tabletBlock" class="sheet-muted">{{ tabletBlock }}</p>
       </div>
 
       <div v-if="store.state.pregnancy.active" class="parchment-subcard rounded-2xl p-3 space-y-2 border-2 border-rose-700/35">

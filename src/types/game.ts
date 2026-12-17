@@ -618,7 +618,7 @@ export interface FixedAnnualEventConfig {
 export interface GameState {
   schemaVersion: number;
   court: CourtWorld;
-  terminal: { endId: string; epilogue: string; dead: boolean } | null;
+  terminal: { endId: string; epilogue: string; dead: boolean; theaterSeen?: boolean } | null;
   generation: number;
   dynastyNote: string;
   era: string;
@@ -648,6 +648,7 @@ export interface GameState {
   consort: ConsortState;
   actionReadyTurns: Record<string, number>;
   storyHistory: Record<string, { result: string; turn: number }>;
+  dialogueHistory: Record<string, string[]>;
   playerPoison: { culprit: string; nextTurn: number; stage: number; diagnosed: boolean } | null;
   relationships: Record<string, { trust: number; stage: number; lastChapterTurn: number; committed?: boolean }>;
   affair: { risk: number; lastPartnerName: string };

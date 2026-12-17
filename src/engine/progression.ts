@@ -1065,6 +1065,7 @@ export function launchSecondGen(
   state.consort = createConsortState();
   state.actionReadyTurns = {};
   state.storyHistory = {};
+  state.dialogueHistory = {};
   state.playerPoison = null;
   state.relationships = {};
   state.affair = { risk: 0, lastPartnerName: '' };

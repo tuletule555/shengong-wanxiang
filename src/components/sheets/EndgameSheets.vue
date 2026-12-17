@@ -257,7 +257,11 @@ const jsonText = ref('');
       </div>
       <div class="space-y-2">
         <button v-if="!store.state.terminal" class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.closeSheet()">
-          继续游历本周目（留恋红尘）
+          继续游历本周目
+        </button>
+        <button v-if="!store.state.terminal && store.state.storyHistory[`ending:${sheet.props.endId}`]"
+          class="w-full py-2.5 rounded-full parchment-subcard font-semibold" @click="store.settleDiscoveredEnding()">
+          以此结局结束本周目
         </button>
         <button class="w-full py-2.5 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="store.openSheet('ng_plus')">
           👑 开启第 {{ (store.state.generation || 1) + 1 }} 世二周目（真实王朝推演传承）

@@ -50,3 +50,17 @@ export function goodwillAction(npc: NpcState) {
   if (npc.id === 'concubine_shen') return { label: '相借未刊的诗稿', skill: 'talent', min: 42 } as const;
   return undefined;
 }
+
+export function imperialBribeBlock(state: GameState, office: 'audience' | 'tablet') {
+  if (state.terminal || state.crisis.active || state.pc.rankIdx >= 8) return '眼下不宜打点内廷。';
+  if (state.pc.suspicion >= 60) return '近日正在盘查内廷，没人肯收这笔银。';
+  const attendant = state.palaceServants.find((person) => person.id ===
+    (office === 'audience' ? 'ps_lidequan' : 'ps_zhanggong'));
+  if (office === 'audience' && (state.pc.rankIdx < 3 || state.pc.favor < 45)) {
+    return '御前总管只会为嫔位以上、圣宠达到 45 的人递话。';
+  }
+  if (office === 'tablet' && state.pc.rankIdx < 2 && (attendant?.bribe ?? 0) < 60) {
+    return '敬事房须有暗桩引荐，或晋至贵人后再谈。';
+  }
+  return '';
+}

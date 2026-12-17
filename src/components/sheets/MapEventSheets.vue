@@ -4,6 +4,7 @@ import { X } from 'lucide-vue-next';
 import { getBgUrl, getHeadUrl, getSpriteUrl } from '@/data/assets';
 import { MAP_LOCATIONS } from '@/data/map';
 import { actionOnCooldown, isActiveConsort } from '@/engine/actionLimits';
+import { imperialBribeBlock } from '@/engine/socialRules';
 import { audienceBlock } from '@/engine/imperialAudience';
 import { crisisActionBlock } from '@/engine/crisis';
 import { empressSelectionBlock, hasCourtAlly } from '@/engine/palaceAccess';
@@ -32,15 +33,7 @@ const courtRivals = computed(() => store.state.npcs.filter((npc) => isActiveCons
 const accusationTarget = ref('');
 const accusationCooling = computed(() => actionOnCooldown(store.state, 'imperial-accusation'));
 
-function bribeYangxin() {
-  if (yangxinBlock.value) return store.showToast(yangxinBlock.value);
-  if (store.state.consort.yangxinBribed) return store.showToast('本旬已打点过御前总管');
-  if (store.state.pc.silver < 50) return store.showToast('打点御前总管需银 50 两');
-  store.state.pc.silver -= 50;
-  store.state.consort.yangxinBribed = true;
-  store.sfx('click');
-  store.showToast('已打点御前总管，本旬通传机会提高。');
-}
+const audienceBribeBlock = computed(() => imperialBribeBlock(store.state, 'audience'));
 
 // --- 出宫门禁 ---
 const dowagerNpc = computed(() => store.state.npcs.find((n) => n.id === 'dowager'));
@@ -277,10 +270,12 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
       <button
         class="w-full py-2.5 rounded-full border border-[#1E423A]/35 font-bold"
         :class="store.state.consort.yangxinBribed ? 'opacity-50' : ''"
-        @click="bribeYangxin"
+        :disabled="!!audienceBribeBlock || store.state.consort.yangxinBribed"
+        @click="store.bribeImperialOffice('audience')"
       >
         {{ store.state.consort.yangxinBribed ? '本旬已打点总管' : '暗中打点御前总管（50 两）' }}
       </button>
+      <p v-if="audienceBribeBlock" class="sheet-muted">{{ audienceBribeBlock }}</p>
       </fieldset>
     </div>
   </template>

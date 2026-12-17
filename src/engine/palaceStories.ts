@@ -39,17 +39,40 @@ function present(state: GameState, id: string, location: string, sub?: number) {
     intent.turn === currentTurn(state) && intent.status !== 'stopped');
 }
 
+const gatherings: Record<string, { location: string; sub: number; xun: number; months?: number[] }> = {
+  winter_accounts: { location: 'loc_concubines', sub: 3, xun: 0, months: [1, 2, 10, 11, 12] },
+  clinic_patrol: { location: 'loc_hospital', sub: 1, xun: 1 },
+  opera_notice: { location: 'loc_teahouse', sub: 1, xun: 2 },
+  gate_and_fortune: { location: 'loc_observatory', sub: 0, xun: 1 }
+};
+
+function storyCast(state: GameState, id: string): string[] {
+  if (id !== 'winter_accounts') return PALACE_STORIES[id].cast;
+  const holder = state.queenState.holderNpcId;
+  const representative = state.queenState.status === 'active' && holder !== 'pc' && holder !== 'hua'
+    ? holder : 'rom_concubine';
+  return [representative || 'rom_concubine', 'hua'];
+}
+
+function attendsGathering(state: GameState, id: string, location: string, sub?: number) {
+  const gathering = gatherings[id];
+  return gathering && gathering.location === location && (sub === undefined || gathering.sub === sub) &&
+    gathering.xun === state.xun && (!gathering.months || gathering.months.includes(state.month)) &&
+    storyCast(state, id).every((npcId) => state.npcs.some((npc) => npc.id === npcId && canSocializeWithNpc(state, npc)));
+}
+
 export function groupStoryAt(state: GameState, location: string, sub?: number, rng = Math.random) {
-  if (state.terminal || state.crisis.active || actionOnCooldown(state, 'stories') || rng() >= 0.48) return undefined;
-  const candidates = Object.entries(PALACE_STORIES).filter(([id, story]) => story.kind === 'group' && !state.storyHistory[id] &&
-    story.cast.every((npcId) => present(state, npcId, location, sub)));
-  return candidates[Math.floor(rng() * candidates.length)]?.[0];
+  if (state.terminal || state.crisis.active || actionOnCooldown(state, 'stories')) return undefined;
+  const eligible = Object.entries(PALACE_STORIES).filter(([id, story]) => story.kind === 'group' && !state.storyHistory[id] &&
+    (attendsGathering(state, id, location, sub) || storyCast(state, id).every((npcId) => present(state, npcId, location, sub))));
+  if (!eligible.length || rng() >= 0.48) return undefined;
+  return eligible[Math.floor(rng() * eligible.length)]?.[0];
 }
 
 export function makeStoryNode(state: GameState, id: string, key: string, audience = false): TheaterState {
   const story = PALACE_STORIES[id];
   const node = story.nodes[key];
-  const cast = story.cast.flatMap((npcId) => {
+  const cast = storyCast(state, id).flatMap((npcId) => {
     const npc = state.npcs.find((person) => person.id === npcId);
     return npc ? [{ name: npcId === 'emperor' ? state.emp.name : npc.name, sprite: npc.sprite }] : [];
   });
@@ -66,7 +89,7 @@ export function recordStoryOutcome(state: GameState, id: string, result: StoryRe
   if (state.storyHistory[id]) return false;
   state.storyHistory[id] = { result, turn: currentTurn(state) };
   const story = PALACE_STORIES[id];
-  for (const npcId of story.cast) {
+  for (const npcId of storyCast(state, id)) {
     const npc = state.npcs.find((person) => person.id === npcId);
     if (!npc) continue;
     if (result === 'ally' || result === 'shared' || result === 'secret') {

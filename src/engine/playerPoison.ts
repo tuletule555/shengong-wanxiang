@@ -3,11 +3,12 @@ import { applyFx, getMaskMods } from './formulas';
 import { currentTurn } from './actionLimits';
 import { addChronicle } from './stateFactory';
 
-export function startPlayerPoison(state: GameState, culprit: string) {
+export function startPlayerPoison(state: GameState, culprit: string, rng = Math.random) {
   if (state.playerPoison || state.terminal || state.pc.health <= 0) return false;
-  const guarded = getMaskMods(state).poisonShield ||
-    state.servants.some((servant) => servant.id === 'sv_bitao' && servant.loyalty >= 65 && !servant.bribedBy);
-  if (guarded) {
+  const loyalAttendant = state.servants.some((servant) =>
+    servant.id === 'sv_bitao' && servant.loyalty >= 65 && !servant.bribedBy);
+  const noticeChance = 0.12 + (getMaskMods(state).poisonShield ? 0.23 : 0) + (loyalAttendant ? 0.3 : 0);
+  if (rng() < noticeChance) {
     addChronicle(state, '贴身宫人看出膳食有异，先换下了这一席。', '膳房异动');
     return false;
   }

@@ -118,6 +118,7 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
     consort: createConsortState(),
     actionReadyTurns: {},
     storyHistory: {},
+    dialogueHistory: {},
     playerPoison: null,
     relationships: {},
     affair: { risk: 0, lastPartnerName: '' },
@@ -340,6 +341,7 @@ export function createSnapshot(state: GameState, label: string, now: Date = new 
       consort: state.consort,
       actionReadyTurns: state.actionReadyTurns,
       storyHistory: state.storyHistory,
+      dialogueHistory: state.dialogueHistory,
       playerPoison: state.playerPoison,
       relationships: state.relationships,
       affair: state.affair,
@@ -412,6 +414,7 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   state.consort = { ...createConsortState(), ...p.consort };
   state.actionReadyTurns = { ...p.actionReadyTurns };
   state.storyHistory = { ...p.storyHistory };
+  state.dialogueHistory = { ...p.dialogueHistory };
   state.playerPoison = p.playerPoison || null;
   state.relationships = { ...p.relationships };
   if (!p.relationships && state.consort.romanceChapters.includes(4)) {

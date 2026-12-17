@@ -29,7 +29,7 @@ const seal = computed(() => [...(store.activeEdict?.seal ?? '')]);
           <span class="text-xs opacity-70 font-serif-cn">
             {{ store.state.era }}{{ store.state.year }}年 · {{ store.state.month }}月吉日
           </span>
-          <div class="imperial-seal anim-seal" role="img" :aria-label="store.activeEdict.seal">
+          <div class="imperial-seal anim-seal-stamp" role="img" :aria-label="store.activeEdict.seal">
             <div class="seal-script" aria-hidden="true">
               <span v-for="(glyph, index) in seal" :key="index">{{ glyph }}</span>
             </div>

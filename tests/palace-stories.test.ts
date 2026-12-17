@@ -1,10 +1,12 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { endingPresentation } from '@/data/endingScenes';
 import { CHARACTER_LINES } from '@/data/characterDialogue';
 import { RELATIONSHIP_DIALOGUE, supportingDialogue } from '@/data/relationshipDialogue';
 import { ENDINGS } from '@/data/events';
 import { availableStories, groupStoryAt } from '@/engine/palaceStories';
-import { giftBlock, officialGiftBlock, servantBribeBlock, socialMood } from '@/engine/socialRules';
+import { drawDialogue } from '@/engine/dialogue';
+import { giftBlock, imperialBribeBlock, officialGiftBlock, servantBribeBlock, socialMood } from '@/engine/socialRules';
 import { currentTurn } from '@/engine/actionLimits';
 import { initCourt } from '@/engine/courtPlan';
 import { evaluateQualifiedEndings, growChildrenOneYear } from '@/engine/progression';
@@ -119,7 +121,7 @@ describe('palace stories and endings', () => {
     const state = store.state;
     state.pc.maskCrack = 90;
     state.pc.health = 23;
-    expect(startPlayerPoison(state, 'hua')).toBe(true);
+    expect(startPlayerPoison(state, 'hua', () => 0.99)).toBe(true);
     const saved = createSnapshot(state, '病中');
     const loaded = createInitialGameState();
     restoreSnapshot(loaded, saved);
@@ -152,6 +154,83 @@ describe('palace stories and endings', () => {
     expect(ENDINGS.some((entry) => entry.id === state.lastEndingId)).toBe(false);
     expect(state.vn?.event).toBe('ending');
     expect(state.terminal).toBeNull();
+  });
+
+  it('rotates a complete dialogue pool around saves without truncating the repertoire', () => {
+    const state = createInitialGameState();
+    const pool = [...CHARACTER_LINES.rom_actor, ...RELATIONSHIP_DIALOGUE.rom_actor];
+    const first = Array.from({ length: 12 }, () => drawDialogue(state, 'actor', pool, () => 0));
+    const loaded = createInitialGameState();
+    restoreSnapshot(loaded, createSnapshot(state, '听戏'));
+    const remaining = Array.from({ length: pool.length - 12 }, () => drawDialogue(loaded, 'actor', pool, () => 0));
+    expect(new Set([...first, ...remaining]).size).toBe(pool.length);
+    expect(drawDialogue(loaded, 'actor', pool, () => 0)).not.toBe(remaining.at(-1));
+  });
+
+  it('a regular winter gathering remains playable after the protagonist takes the seal', () => {
+    const store = makeStore();
+    const state = store.state;
+    state.year = 4;
+    state.month = 11;
+    state.xun = 0;
+    state.queenState.holderNpcId = 'pc';
+    state.pc.rankIdx = 7;
+    expect(groupStoryAt(state, 'loc_concubines', 2, () => 0)).toBeUndefined();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    expect(store.tryGroupEncounter('loc_concubines', 3)).toBe(true);
+    expect(state.vn?.cast?.map((npc) => npc.sprite)).toEqual(['rom_concubine', 'hua']);
+    store.chooseTheaterOption(1);
+    store.chooseTheaterOption(0);
+    expect(state.storyHistory.winter_accounts.result).toBe('shared');
+    store.chooseTheaterOption(0);
+    expect(store.tryGroupEncounter('loc_concubines', 3)).toBe(false);
+  });
+
+  it('different imperial offices have separate prerequisites and a rejected bribe costs no silver', () => {
+    const store = makeStore();
+    const state = store.state;
+    state.pc.rankIdx = 1;
+    state.pc.favor = 50;
+    const silver = state.pc.silver;
+    expect(imperialBribeBlock(state, 'tablet')).not.toBe('');
+    store.bribeImperialOffice('audience');
+    expect(state.consort.yangxinBribed).toBe(false);
+    expect(state.pc.silver).toBe(silver);
+    state.pc.rankIdx = 3;
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    store.bribeImperialOffice('audience');
+    expect(state.consort.yangxinBribed).toBe(false);
+    expect(state.pc.silver).toBe(silver);
+    expect(state.pc.suspicion).toBeGreaterThan(24);
+  });
+
+  it('a saved terminal outcome restores its theater and a discovered ending can close the run', () => {
+    const store = makeStore();
+    store.state.terminal = { endId: 'end_murder', epilogue: '旧案无人作证。', dead: true, theaterSeen: false };
+    const snapshot = createSnapshot(store.state, '灾讯');
+    const loaded = makeStore();
+    expect(loaded.importSaveJson(JSON.stringify(snapshot))).toBe(true);
+    expect(loaded.state.vn?.ending?.endId).toBe('end_murder');
+    loaded.state.vn!.beatIdx = loaded.state.vn!.beats.length - 1;
+    loaded.chooseTheaterOption(0);
+    expect(loaded.state.terminal?.theaterSeen).toBe(true);
+    expect(loaded.activeSheet?.name).toBe('ending_settlement');
+    for (const item of ENDINGS) {
+      const theater = endingPresentation(loaded.state, item.id, '');
+      expect(theater.title).toBe(item.name);
+      expect(theater.beats.length).toBeGreaterThanOrEqual(3);
+    }
+
+    const hidden = makeStore();
+    hidden.state.year = 4;
+    Object.assign(hidden.state.pc, { suspicion: 20, popularity: 70, prestige: 75, silver: 700 });
+    hidden.state.storyHistory.grain_petition = { result: 'proof', turn: 5 };
+    hidden.state.storyHistory.grain_hearing = { result: 'merit', turn: 18 };
+    expect(hidden.discoverHiddenEnding('loc_academy')).toBe(true);
+    hidden.state.vn!.beatIdx = hidden.state.vn!.beats.length - 1;
+    hidden.chooseTheaterOption(0);
+    hidden.settleDiscoveredEnding();
+    expect(hidden.state.terminal?.endId).toBe('end_open_granary');
   });
 
   it('a newborn and a prestige score cannot produce succession', () => {

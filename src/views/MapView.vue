@@ -70,7 +70,7 @@ function enterSubLocation(sub: MapSubLocation, idx: number) {
     store.openSheet('palace_exit', { targetLocId: loc.id, returnToMap: true, subIndex: idx });
     return;
   }
-  if (sub.kind !== 'encounter' && store.exploreCourt(loc.id, idx)) return;
+  if (sub.kind !== 'encounter' && (store.tryGroupEncounter(loc.id, idx) || store.exploreCourt(loc.id, idx))) return;
   if (sub.kind === 'yangxin') {
     store.sfx('click');
     store.openSheet('yangxin_gate');
@@ -125,14 +125,13 @@ function blindExploreLoc() {
   }
   if (loc.id === 'loc_emperor') return store.openSheet('yangxin_gate');
   if (!store.consumeAp(1)) return;
-  if (store.discoverHiddenEnding(loc.id)) return;
-  if (store.exploreCourt(loc.id)) return;
+  if (store.discoverHiddenEnding(loc.id) || store.tryGroupEncounter(loc.id) || store.exploreCourt(loc.id)) return;
   const pool = LOC_THEATER_POOLS[loc.id] || (loc.theater ? [loc.theater] : []);
   if (pool.length && Math.random() < 0.5) {
     const pick = pool[Math.floor(Math.random() * pool.length)];
     store.triggerTheater(pick);
   } else {
-    store.triggerDynamicLocEncounter(loc, null);
+    store.triggerDynamicLocEncounter(loc, null, undefined, true);
   }
 }
 

@@ -1052,4 +1052,59 @@ export const PALACE_STORIES: Record<string, StoryDefinition> = {
       ] }
     }
   }
+,
+  physician_witness: {
+    title: '无名脉案', label: '陪温太医复核那张旧签', bg: 'hospital',
+    cast: ['wen', 'maid_qingdai'], kind: 'personal', bond: 55, requires: ['wen_records', 'proof'],
+    nodes: {
+      start: { speaker: 0, text: '那枚旧签又被送回太医院。温叙白认得上面的印，署名却是另一人的。', choices: [
+        { label: '让青黛先问病人是否愿意出面', to: 'consent' },
+        { label: '把两份不同的脉案带到同一张案上', to: 'compare' }
+      ] },
+      consent: { speaker: 1, text: '病人愿将原话写下来，仍怕病情被人拿去说嘴。', choices: [
+        { label: '封存署名，请温太医单独作证', result: 'ally', text: '温叙白应下了，只有医官复核时才能开封那张证词。' },
+        { label: '准她撤回，另请药房稽核', result: 'secret', text: '青黛还了证词，药房照样把存签的出入查清。' }
+      ] },
+      compare: { speaker: 0, text: '末一页的日期被换过，原来的笔迹夹在封背里。', choices: [
+        { label: '留下副件，将改日期的人请来问话', result: 'proof', text: '两份脉案都留在库中，后来谁来问也有档可查。' },
+        { label: '当众逼问经手的药童', result: 'pressure', text: '药童只敢照抄旧词。此后太医院有人开始试探你的来意。' }
+      ] }
+    }
+  },
+  night_roster_return: {
+    title: '落锁后的回信', label: '随陆统领再见那名值夜门卒', bg: 'submap_palace',
+    cast: ['lu'], kind: 'personal', bond: 58, requires: ['lu_gate', 'ally'],
+    nodes: {
+      start: { speaker: 0, text: '当日留下的值单终于送到了。陆沉舟说，新写的那一行是门卒自己的名字。', choices: [
+        { label: '问他愿不愿当面认领', to: 'ask' },
+        { label: '先查有没有另一班见证人', to: 'check' }
+      ] },
+      ask: { speaker: 0, text: '他肯认领，也想知道兄长还能不能照旧当差。', choices: [
+        { label: '请陆沉舟护住作证的人', result: 'ally', text: '你们一同安排了问话。门卒走出房门时，仍能回原岗。' },
+        { label: '依他所求，把名字留在值房里', result: 'secret', text: '交接簿列明了缘由，只有值房留着他的亲笔签。' }
+      ] },
+      check: { speaker: 0, text: '另一班人记得灯是半刻前就灭了，登记的人却没在场。', choices: [
+        { label: '让两班人分别补写事实', result: 'proof', text: '新簿按两班所见重新登记，旧案的问题终于说得清。' },
+        { label: '先遣人补今晚门灯', result: 'merit', text: '门口入夜前补齐了灯。说到对簿的事，门卒终于敢自己开口。' }
+      ] }
+    }
+  },
+  reprise_bill: {
+    title: '补演那一折', label: '赴梨园看旧角补演', bg: 'submap_street',
+    cast: ['rom_actor'], kind: 'personal', bond: 62, requires: ['actor_understudy', 'ally'],
+    nodes: {
+      start: { speaker: 0, text: '柳惊鸿把新戏单摊开。上回让出的那个名字就写在第一栏，他问你要不要替小徒弟也留一行。', choices: [
+        { label: '问师徒愿不愿并列登台', to: 'duet' },
+        { label: '先拿两季戏账来对工钱', to: 'wages' }
+      ] },
+      duet: { speaker: 0, text: '台下有人只买旧角的账，小徒弟愿先唱过门。', choices: [
+        { label: '让两人自己定下次序', result: 'shared', text: '两人在台上各唱半折，一同谢过前次替他们说话的人。' },
+        { label: '请柳惊鸿给徒弟亲口报幕', result: 'ally', text: '柳惊鸿亲手落下第一声锣，把小徒弟的名字报给台下。' }
+      ] },
+      wages: { speaker: 0, text: '账上另有一笔润口银，原要付给卖力最多的人，却一直没有写名字。', choices: [
+        { label: '叫全班照着戏单核实', result: 'proof', text: '账页后来被钉在后台，不必再猜钱落到了谁手里。' },
+        { label: '请梨园先把欠付的工钱补齐', result: 'merit', text: '灯火点起前，戏班把几份拖欠的散银补发了。' }
+      ] }
+    }
+  }
 };
