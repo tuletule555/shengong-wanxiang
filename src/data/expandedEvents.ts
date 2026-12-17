@@ -11,74 +11,74 @@ export const EXPANDED_SCENES: Record<string, SceneTemplate> = {
       { speaker: '旁白', sprite: 'dowager', text: '檀香缭绕，桂嬷嬷垂手立于一旁，太后看似慈和的目光却似能一眼看穿人心。' }
     ],
     choices: [
-      { label: '“臣妾愚钝，只知守规矩、护皇嗣，不敢妄议前朝。”', fx: { prestige: 5, suspicion: -6, maskCrack: -4 }, npcDelta: { id: 'dowager', bond: 8 }, msg: '太后赞你安分守礼（太后好感提升 · 忌惮-60）' },
-      { label: '借剥莲子去苦心暗喻朝局，向太后递出投名状', fx: { cunning: 6, family: 5 }, npcDelta: { id: 'dowager', bond: 10 }, msg: '太后眸光一亮，视你为可造之才（太后好感提升 · 心计提升）' },
-      { label: '奉上亲手抄录的佛经与江南贡茶讨喜', fx: { mood: 5, prestige: 4 }, npcDelta: { id: 'dowager', bond: 7 }, msg: '慈宁宫笑声融融，桂嬷嬷亦对你高看一眼（太后好感提升）' }
+      { label: '“臣妾愚钝，只知守规矩、尽本分，不敢妄议前朝。”', fx: { prestige: 4, suspicion: -5, maskCrack: -4 }, npcDelta: { id: 'dowager', bond: 6 }, msg: '太后赞你安分守礼' },
+      { label: '借莲心苦甘之理婉言应对，显露几分通透', fx: { cunning: 5, family: 4 }, npcDelta: { id: 'dowager', bond: 7 }, msg: '太后微微颔首，对你多了几分器重' },
+      { label: '奉上亲手抄录的佛经与清茶讨喜', fx: { mood: 5, prestige: 4 }, npcDelta: { id: 'dowager', bond: 5 }, msg: '慈宁宫气氛融融，桂嬷嬷亦对你高看一眼' }
     ]
   },
   hospital_rain: {
-    location: '太医院 · 梅雨药庐',
+    location: '太医院 · 药庐清谈',
     bgKey: 'hospital',
     beats: [
-      { speaker: '太医院判 · 温叙白', sprite: 'wen', text: '“连日梅雨，库房里的紫河车与当归最易受潮。小主怎么冒雨过来了？可是近日夜里又觉心悸？”' },
-      { speaker: '旁白', sprite: 'wen', text: '他迅速递来一块温热的干巾，案头摊着半本前朝宫廷医案，隐约写着「寒麝伤脉」四字。' }
+      { speaker: '太医院判 · 温叙白', sprite: 'wen', text: '“药房刚晾好一批当归与茯苓，气味重了些。主子此刻过来，可是近日夜里又觉心悸乏力？”' },
+      { speaker: '旁白', sprite: 'wen', text: '他迅速递来一盏温热的红枣茶，案头摊着半本前朝宫廷医案，隐约写着「寒麝伤脉」四字。' }
     ],
     choices: [
-      { label: '细看案头医案，向他请教识毒与护胎之法', fx: { health: 6, cunning: 5 }, npcDelta: { id: 'wen', bond: 7 }, msg: '温叙白细致讲解解毒诀窍（体质+60 · 心计提升 · 羁绊提升）' },
-      { label: '借诊脉之机悄声打听各宫近来脉象动静', fx: { cunning: 7 }, npcDelta: { id: 'wen', bond: 4 }, msg: '摸清了两处高危宫苑的暗流（心计提升）' },
-      { label: '陪他分拣草药躲过一阵急雨，偷得半刻清静', fx: { mood: 8, health: 4 }, npcDelta: { id: 'wen', bond: 8 }, msg: '雨落檐铃，心境大畅（心境+80 · 羁绊提升）' }
+      { label: '细看案头医案，向他请教辨药与日常调养之法', fx: { health: 5, cunning: 4 }, npcDelta: { id: 'wen', bond: 6 }, msg: '温叙白细致讲解药性相克之理' },
+      { label: '借问诊之机留心各宫近来请脉的风声', fx: { cunning: 6 }, npcDelta: { id: 'wen', bond: 3 }, msg: '摸清了两处宫苑近来的动静' },
+      { label: '在药庐静坐片刻帮忙分拣药笺，偷得半刻安宁', fx: { mood: 7, health: 3 }, npcDelta: { id: 'wen', bond: 7 }, msg: '药香沉静，烦忧稍解' }
     ]
   },
   eunuch_auction: {
-    location: '掖庭暗巷 · 午夜黑拍',
+    location: '内务府偏巷 · 夜间私易',
     bgKey: 'blackmarket',
     beats: [
-      { speaker: '旁白', sprite: 'hua', text: '三更梆子刚响，内务府偏门后巷亮起一盏昏黄油灯。几个戴斗笠的管事太监压低嗓音，正在私下竞拍一批「宫外流进来的稀罕物」。' },
-      { speaker: '旁白', sprite: 'lu', text: '暗影里忽现一抹熟悉衣角——竟有他宫心腹也混在人群之中！' }
+      { speaker: '旁白', sprite: 'hua', text: '三更梆子刚响，内务府偏门后巷亮起一盏昏黄油灯。几个压低帽檐的管事太监正低声换手一批「账外流出来的旧物」。' },
+      { speaker: '旁白', sprite: 'lu', text: '暗影里忽现一抹熟悉衣角——竟有他宫心腹也混在人群之中。' }
     ],
     choices: [
-      { label: '不动声色压低帽檐，暗中记下哪宫心腹在买违禁药', fx: { cunning: 8, prestige: 3 }, msg: '收获珍贵情报，心计大增（心计提升 · 威望提升）' },
-      { label: '掷出 60 两私房银抢拍一只匿名锦匣开盲盒', fx: { silver: -60, luck: 6, beauty: 5, talent: 4 }, msg: '开出前朝名家玉簪与古谱残页！（福缘提升 · 容貌提升 · 才艺提升）' },
-      { label: '转身撤离并将此事匿名递纸条给慎刑司', fx: { suspicion: -6, ruthless: 4 }, msg: '借刀搅乱内务府浑水，自身干干净净（忌惮-60 · 狠辣提升）' }
+      { label: '不动声色隐在暗处，记下他宫心腹采买的名目', fx: { cunning: 7, prestige: 3 }, msg: '暗中记下他宫私购线索，心计大进' },
+      { label: '出银 60 两买下一只无记号的旧木匣细细验看', fx: { silver: -60, luck: 5, talent: 4, cunning: 3 }, msg: '匣中竟藏着半册旧琴谱与一枚古玉坠' },
+      { label: '转身撤离并匿名递条子给慎刑司管事', fx: { suspicion: -5, ruthless: 4 }, msg: '借规矩敲打内务府私易，自身干干净净' }
     ]
   },
   autumn_hunt: {
     location: '木兰围场 · 霜林秋风',
     bgKey: 'garden',
     beats: [
-      { speaker: '当朝天子 · 萧景琰', sprite: 'emperor', text: '“秋风起、骏马肥！六宫之中多是娇养闺秀，今日倒叫朕瞧瞧，谁敢上马开弓？”' },
-      { speaker: '华贵妃 · 林疏影', sprite: 'hua', text: '“（娇笑挽弓）臣妾出身将门，先替圣上射落这只霜雁——某些只会念诗抄经的妹妹，怕是连马镫都踩不稳吧？”' }
+      { speaker: '当朝天子 · 萧景琰', sprite: 'emperor', text: '“秋风起、骏马肥！平日里六宫多居深院，今日到围场透气，不妨各自展一展意气。”' },
+      { speaker: '华贵妃 · 林疏影', sprite: 'hua', text: '“（含笑挽弓）臣妾自幼随父兄习过骑射，先替圣上讨个彩头——只怕有些妹妹连弓弦都拉不开呢。”' }
     ],
     choices: [
-      { label: '利落翻身上马引弓连珠，一箭穿叶惊艳全场！', fx: { favor: 9, prestige: 8, military: 5 }, npcDelta: { id: 'hua', hostility: 8 }, msg: '满场喝彩，天子拍案叫绝（圣宠提升 · 威望提升 · 兵权提升）' },
-      { label: '笑着婉拒骑射，亲手炙烤鹿肉献茶尽显贤淑', fx: { favor: 6, mood: 5, suspicion: -4 }, msg: '以柔克刚反衬对手张扬，天子颇为受用（圣宠提升 · 忌惮-40）' },
-      { label: '趁众人围观射猎，暗中与禁军统领陆沉舟核对围场布防', fx: { military: 7, cunning: 5 }, npcDelta: { id: 'lu', bond: 8 }, msg: '悄悄摸清了御林护卫换防漏洞（兵权提升 · 陆沉舟羁绊提升）' }
+      { label: '从容试拉轻弓射中近靶，虽非绝技却显胆气', fx: { favor: 6, prestige: 6, military: 3 }, npcDelta: { id: 'hua', hostility: 6 }, msg: '落落大方不怯场，赢得御前赞许' },
+      { label: '笑着婉辞骑射，细心备好温酒与炙鹿肉尽显周全', fx: { favor: 5, mood: 5, suspicion: -4 }, msg: '以柔克刚反衬对手张扬，天子颇为受用' },
+      { label: '趁众人围观射猎，留心观察禁军在围场的换防布署', fx: { military: 5, cunning: 5 }, npcDelta: { id: 'lu', bond: 6 }, msg: '看清了围场护卫轮值的几处要害' }
     ]
   },
   moon_feast: {
     location: '太液池 · 中秋水榭夜宴',
     bgKey: 'palace_hall',
     beats: [
-      { speaker: '谢皇后', sprite: 'queen', text: '“今夜月圆人团圆，圣上兴致正好，命诸位妹妹以桂月为题各展所长，拔得头筹者赏南海明珠一对。”' },
-      { speaker: '沈贵人 · 沈知微', sprite: 'hero_f9', text: '“（执团扇微抬下颌）宫宴喧嚣，唯愿佳作不负良宵。”' }
+      { speaker: '谢皇后', sprite: 'queen', text: '“今夜中秋月圆，诸位妹妹不妨以桂月为题各抒雅意，添一添席间清兴。”' },
+      { speaker: '沈贵人 · 沈知微', sprite: 'hero_f9', text: '“（执团扇微抬下颌）宫宴喧嚣，唯愿佳句不负今宵月色。”' }
     ],
     choices: [
-      { label: '即兴抚琴吟咏绝句，艳压群芳夺得头筹', fx: { talent: 6, favor: 8, prestige: 8, silver: 100 }, msg: '获赐南海明珠折银 100 两，满座惊叹（才艺提升 · 圣宠提升 · 威望提升）' },
-      { label: '刻意留三分余地，夸赞皇后操办周全、沈贵人诗才出众', fx: { prestige: 5, suspicion: -5 }, npcDelta: { id: 'queen', bond: 7 }, msg: '滴水不漏赢得中宫与才女双重好感（皇后好感提升 · 忌惮-50）' },
-      { label: '趁席间酒酣离席透气，与知己在桂花树下暗换密信', fx: { cunning: 6, mood: 6 }, npcDelta: { id: 'rom_concubine', bond: 7 }, msg: '避开修罗场又收紧了秘密同盟（心计提升 · 苏婉清好感提升）' }
+      { label: '即兴赋诗应景，借桂月寄意得体从容', fx: { talent: 5, favor: 6, prestige: 5, silver: 50 }, msg: '诗句清雅合时宜，得御前赐赏 50 两' },
+      { label: '刻意留三分余地，称赞皇后操办周全、沈贵人诗才出众', fx: { prestige: 5, suspicion: -5 }, npcDelta: { id: 'queen', bond: 6 }, msg: '滴水不漏，赢得中宫与才女双重好感' },
+      { label: '趁席间酒酣离席透气，与知己在桂花树下低声叙话', fx: { cunning: 5, mood: 6 }, npcDelta: { id: 'rom_concubine', bond: 6 }, msg: '避开席间暗流，又稳固了私下情谊' }
     ]
   },
   lantern_night: {
     location: '京城朱雀街 · 上元花灯夜',
     bgKey: 'submap_street',
     beats: [
-      { speaker: '旁白', sprite: 'rom_actor', text: '上元之夜金吾不禁，朱雀大街火树银花、鳌山灯海照亮半城。你换上轻便常服混在游人之中，糖画与桂花元宵的甜香扑面而来。' },
-      { speaker: '名伶 · 柳惊鸿', sprite: 'rom_actor', text: '“（摇着一盏兔子花灯笑盈盈拦住去路）满城灯火千万盏，贵人猜猜，今夜微服出宫的贵人可不止您一位哟？”' }
+      { speaker: '旁白', sprite: 'rom_actor', text: '上元之夜金吾不禁，朱雀大街火树银花、鳌山灯海照亮半城。你换上素雅常服混在游人之中，糖画与桂花元宵的甜香扑面而来。' },
+      { speaker: '名伶 · 柳惊鸿', sprite: 'rom_actor', text: '“（提着一盏兔子花灯笑盈盈驻足）满城灯火千万盏，贵客难得出门透气，不如上二楼听听市井新曲？”' }
     ],
     choices: [
-      { label: '随柳惊鸿登上茶楼雅座猜灯谜、听民间朝政议论', fx: { popularity: 7, mood: 8, talent: 4 }, npcDelta: { id: 'rom_actor', bond: 8 }, msg: '既享人间烟火又知民心所向（民望提升 · 心境+80 · 羁绊提升）' },
-      { label: '顺着他指的方向，巧遇微服散心的天子制造「命中注定」', fx: { favor: 10, luck: 5 }, msg: '灯火阑珊处惊鸿一瞥，天子龙心大悦（圣宠提升 · 福缘提升）' },
-      { label: '借夜色人潮悄悄前往暗庄掌柜处核对密账', fx: { silver: 140, cunning: 5 }, msg: '趁上元灯市旺季顺手收回一笔暗庄分红（银两+140 · 心计提升）' }
+      { label: '随柳惊鸿登茶楼雅座猜灯谜、听民间议论', fx: { popularity: 6, mood: 7, talent: 4 }, npcDelta: { id: 'rom_actor', bond: 7 }, msg: '既享人间烟火又知民心所向' },
+      { label: '沿长街细看灯市商铺物价，留心京城民生冷暖', fx: { popularity: 5, cunning: 5, luck: 3 }, msg: '摸清了京城开年市井行情' },
+      { label: '趁夜色人潮低调会见外城管事，顺手核对账目', fx: { silver: 90, cunning: 4 }, msg: '趁上元灯市旺季顺手收回一笔节庆余利 90 两' }
     ]
   },
   snow_plum: {
@@ -89,22 +89,22 @@ export const EXPANDED_SCENES: Record<string, SceneTemplate> = {
       { speaker: '旁白', sprite: 'rom_concubine', text: '红梅压雪落进温热的青瓷杯沿，炭火噼啪轻响，深宫难得有这样松弛而真挚的夜晚。' }
     ],
     choices: [
-      { label: '与她对饮畅谈未来筹谋，约定岁末大封互为犄角', fx: { mood: 9, cunning: 5, family: 4 }, npcDelta: { id: 'rom_concubine', bond: 9 }, msg: '雪夜定策，同盟牢不可破（心境+90 · 羁绊提升）' },
-      { label: '命小厨房加一份秘制羊肉暖锅，赏赐全殿宫人同乐', fx: { silver: -35, mood: 10, prestige: 4 }, msg: '翠微宫上下暖意融融，宫人归心似箭（心境+100 · 威望提升）' },
-      { label: '踏雪折一枝最艳的红梅，命人送往养心殿御案', fx: { favor: 7, beauty: 3 }, msg: '一枝雪梅胜过千言万语，圣宠暗涨（圣宠提升）' }
+      { label: '与她对饮畅谈来日筹谋，约定岁末守望相助', fx: { mood: 8, cunning: 4, family: 3 }, npcDelta: { id: 'rom_concubine', bond: 8 }, msg: '雪夜定策，同盟更为牢固' },
+      { label: '命小厨房加一份羊肉暖锅，赏赐全殿宫人驱寒', fx: { silver: -35, mood: 9, prestige: 4 }, msg: '翠微宫上下暖意融融，宫人愈发归心' },
+      { label: '踏雪折一枝红梅瓶供案头，静享冬夜清欢', fx: { mood: 7, beauty: 3, talent: 3 }, msg: '雪梅暗香浮动，心境与仪态皆见从容' }
     ]
   },
   court_storm: {
     location: '太和殿偏阁 · 前朝风波对质',
     bgKey: 'palace_hall',
     beats: [
-      { speaker: '当朝天子 · 萧景琰', sprite: 'emperor', text: '“御史今日弹劾外戚干政，折子里竟影射到你宫中往来！朕且给你一炷香功夫，你作何解释？”' },
-      { speaker: '旁白', sprite: 'emperor', text: '殿外寒风呼啸，满朝重臣候在丹墀之外，一言之差便是青云直上或万丈深渊。' }
+      { speaker: '当朝天子 · 萧景琰', sprite: 'emperor', text: '“御史今日弹劾外戚干政，折子里竟影射到你宫中往来。朕且给你一炷香功夫，你作何解释？”' },
+      { speaker: '旁白', sprite: 'emperor', text: '殿外寒风呼啸，满朝重臣候在丹墀之外，一言之差便是安危所系。' }
     ],
     choices: [
-      { label: '冷静呈上清白账目与反证，反将构陷者一军', fx: { prestige: 10, cunning: 7, suspicion: -10 }, msg: '有理有据扭转乾坤，御史灰头土脸退下（威望提升 · 忌惮-100）' },
-      { label: '俯首自请闭门思过并捐私银 100 两充作边饷', fx: { silver: -100, suspicion: -14, popularity: 6, favor: 5 }, msg: '以退为进大显格局，天子反生愧意（忌惮-140 · 民望提升）' },
-      { label: '泣泪陈情示弱，激发帝王怜惜之心', fx: { favor: 7, suspicion: -5, maskCrack: 3 }, msg: '天子沉吟片刻压下奏折（圣宠提升 · 忌惮-50）' }
+      { label: '冷静呈上清白账目与人证，条分缕析自证清白', fx: { prestige: 8, cunning: 6, suspicion: -8 }, msg: '有理有据化解弹劾，御史无言以对' },
+      { label: '俯首自请谨言慎行，并捐私银 100 两助赈抚恤', fx: { silver: -100, suspicion: -12, popularity: 6, favor: 4 }, msg: '以退为进显出格局，天子疑虑大减' },
+      { label: '伏地陈情自陈疏漏，恳请御前明察', fx: { favor: 5, suspicion: -4, maskCrack: 2 }, msg: '天子沉吟片刻压下奏折' }
     ]
   }
 };
@@ -366,112 +366,112 @@ export const EXPANDED_FIXED_ANNUAL_EVENTS: FixedAnnualEventRuntime[] = [
 export const EXPANDED_SPECIAL_EVENTS: SpecialEventConfig[] = [
   {
     id: 'ev_cat_emperor',
-    tag: '萌宠趣闻',
-    title: '御猫拦驾 · 团子抢走玉扳指',
-    desc: '午后御花园暖阳正浓，一只通体雪白的胖御猫忽然从花丛窜出，一口叼走了圣上随手放在石桌上的翡翠扳指，摇着尾巴直奔你裙摆下躲藏！',
+    tag: '御苑趣闻',
+    title: '御猫拦驾 · 雪团叼走玉扳指',
+    desc: '午后御花园暖阳正浓，一只通体雪白的胖御猫忽然从花丛窜出，一口叼走了圣上随手放在石桌上的翡翠扳指，摇着尾巴钻进你裙摆旁躲藏。',
     choices: [
-      { label: '轻柔顺毛哄出扳指，笑言「连御猫也知圣上最仁厚」', fx: { favor: 9, mood: 6, luck: 3 }, log: '巧哄御猫还回御物，惹得龙颜大悦。', toast: '天子大笑赞你灵秀（圣宠提升 · 心境+60）' },
-      { label: '掏出小鱼干喂猫，顺手撸个痛快再奉还', fx: { mood: 10, favor: 5, beauty: 2 }, log: '与御猫互动灵动娇俏，圣上看得目不转睛。', toast: '憨态可掬惹人怜爱（心境+100 · 圣宠提升）' },
-      { label: '趁圣上弯腰寻猫时，余光扫见御案奏折一角密字', fx: { cunning: 8, favor: 3 }, log: '借御猫闹剧意外瞥见前朝密折风向。', toast: '收获意外朝堂情报（心计提升 · 圣宠提升）' }
+      { label: '轻柔顺毛哄出扳指，笑言御猫颇通人性', fx: { favor: 6, mood: 6, luck: 3 }, log: '巧哄御猫还回御物，言辞灵秀颇得圣心。', toast: '天子含笑赞你灵秀' },
+      { label: '唤宫人取些小鱼干引开御猫，从容奉还玉扳指', fx: { mood: 8, favor: 4, beauty: 2 }, log: '稳妥哄回御猫并奉还扳指，举止大方。', toast: '应对从容，惹人怜爱' },
+      { label: '俯身哄猫时余光留意御案旁随侍太监的神色', fx: { cunning: 6, favor: 3 }, log: '借御猫风波留心御前随侍动静，摸清几分风向。', toast: '顺带摸清了御前几分动静' }
     ]
   },
   {
     id: 'ev_crab_pastry',
     tag: '御膳风味',
-    title: '御膳房秘制 · 失传蟹粉酥',
-    desc: '尚膳监老御厨今日手艺大发，烤出最后两屉江南蟹粉酥，香气飘了半条宫道。偏巧你与翊坤宫的取膳太监同时抵达御膳房门口！',
+    title: '御膳房新焙 · 江南蟹粉酥',
+    desc: '尚膳监老御厨今日手艺大发，烤出最后两屉江南蟹粉酥，香气飘了半条宫道。偏巧你宫中与翊坤宫的取膳太监同时抵达御膳房门口。',
     choices: [
-      { label: '抢先塞 30 两赏钱给老御厨，整屉端回翠微宫独享', cost: 30, fx: { mood: 12, health: 5 }, npcHostility: { id: 'hua', delta: 5 }, log: '力压翊坤宫拿下限量蟹粉酥，大快朵颐。', toast: '蟹粉酥香酥掉渣，气坏翊坤宫太监（心境+120 · 体质+50）' },
-      { label: '大方让出一屉并附赠一壶桂花姜茶，顺手提醒「蟹性寒凉」', fx: { prestige: 7, cunning: 5 }, npcHostility: { id: 'hua', delta: -6 }, log: '御膳房礼让点心既显大度又绵里藏针。', toast: '合宫称赞你知礼通透（威望提升 · 华妃敌意-60）' },
-      { label: '趁机向老御厨请教一道温补药膳方子', fx: { talent: 5, health: 4, favor: 4 }, log: '学得御厨秘传药膳方，来日正好献给御前。', toast: '厨艺药理双精进（才艺提升 · 体质+40 · 圣宠提升）' }
+      { label: '按旧例赏 30 两茶钱给老御厨，先领一屉回宫品尝', cost: 30, fx: { mood: 9, health: 4 }, npcHostility: { id: 'hua', delta: 4 }, log: '抢先领走限量蟹粉酥，却叫翊坤宫太监扑了个空。', toast: '蟹粉酥酥香可口，翊坤宫那边微有不满' },
+      { label: '大方让出一屉并附赠一壶桂花姜茶，顺言蟹性微寒', fx: { prestige: 6, cunning: 5 }, npcHostility: { id: 'hua', delta: -5 }, log: '御膳房礼让点心既显大度又滴水不漏。', toast: '旁人皆赞你知礼通透' },
+      { label: '趁机向老御厨请教一道温补药膳的火候', fx: { talent: 5, health: 4, mood: 4 }, log: '学得御厨一道温补药膳方，日常调养颇为实用。', toast: '膳食调养之道又进一层' }
     ]
   },
   {
     id: 'ev_thrush_gossip',
-    tag: '深宫吃瓜',
-    title: '画眉学舌 · 爆出惊天大瓜',
-    desc: '延禧宫廊下挂着的一只画眉鸟近日忽学会一句怪话：「三更见王爷，银票藏梅瓶！」路过的小宫女面面相觑，正不知是哪宫的私房话。',
+    tag: '深宫风声',
+    title: '画眉学舌 · 廊下漏出秘语',
+    desc: '西六宫廊下挂着的一只画眉鸟近日忽学会一句怪话：「三更见王爷，银票藏梅瓶！」路过的小宫女面面相觑，不知是从哪宫学来的私房话。',
     choices: [
-      { label: '不动声色买下画眉细查源头，握住一桩大把柄', cost: 40, fx: { cunning: 10, luck: 4 }, log: '凭一只学舌画眉查实某宫隐秘往来。', toast: '深宫吃瓜吃到真金白银！（心计提升 · 福缘提升）' },
-      { label: '笑称鸟儿胡言乱语，顺手添把柴让流言传遍六宫', fx: { cunning: 5, ruthless: 4 }, rumorBoost: 18, log: '借画眉学舌推波助澜，搅浑六宫池水。', toast: '六宫吃瓜热情瞬间点燃（流言扩散+18% · 心计提升）' },
-      { label: '提醒身旁姐妹莫议是非，速速离去', fx: { suspicion: -6, maskCrack: -5 }, log: '远离口舌是非，尽显端庄本色。', toast: '明哲保身（忌惮-60 · 破绽-5）' }
+      { label: '不动声色出银 40 两托人打听画眉旧主，暗查源头', cost: 40, fx: { cunning: 8, luck: 3 }, log: '凭一只学舌画眉顺藤摸瓜，查实某宫隐秘往来。', toast: '暗中摸清了一桩宫闱隐情' },
+      { label: '笑称鸟儿胡言乱语，却暗中放任流言在各宫传开', fx: { cunning: 5, ruthless: 4 }, rumorBoost: 15, log: '借画眉学舌推波助澜，搅动六宫议论。', toast: '流言悄然在各宫传开' },
+      { label: '嘱咐身旁宫人莫议是非，速速离去', fx: { suspicion: -5, maskCrack: -4 }, log: '远离口舌是非，尽显端庄本色。', toast: '明哲保身，不沾是非' }
     ]
   },
   {
     id: 'ev_charcoal_swap',
-    tag: '宫斗交锋',
-    title: '银霜炭被调包 · 满屋呛烟',
-    desc: '寒潮来袭，内务府今晨送来的例炭刚一点燃便黑烟滚滚、刺鼻呛人——分明是有人把上等银霜炭换成了劣质湿柴炭！',
+    tag: '礼制暗箭',
+    title: '尚衣局新衣 · 绣纹暗藏越制',
+    desc: '尚衣局今晨送来新裁的宫装，青黛细检时脸色微变——袖口暗纹竟夹杂了近乎凤尾的金线缠枝，若穿去请安，极易被坐实「僭越礼制」！',
     choices: [
-      { label: '封存劣炭直闯凤仪宫请皇后做主，杀鸡儆猴', fx: { prestige: 9, cunning: 5 }, npcBond: { id: 'queen', delta: 5 }, log: '拿劣炭当庭对质，令克扣份例的管事挨了二十板子。', toast: '中宫震怒严惩内务府，再无人敢克扣翠微宫（威望提升 · 心计提升）' },
-      { label: '自掏 45 两从暗庄购入上等红萝炭，反将湿炭悄悄退给造谣小太监', cost: 45, fx: { health: 6, mood: 6, cunning: 4 }, log: '不声张却稳稳保住暖阁体面。', toast: '暖阁如春且未打草惊蛇（体质+60 · 心境+60）' },
-      { label: '故意咳得梨花带雨，恰在御驾途经廊下时晕倒博怜', fx: { favor: 11, health: -4, maskCrack: 3 }, log: '一场「烟熏病弱戏」引来天子亲自探望并重罚内务府。', toast: '戏精大胜利！圣上心疼不已连赏十筐银霜炭（圣宠提升）' }
+      { label: '封存原衣并递呈凤仪宫验看，请中宫查明尚衣局失职', fx: { prestige: 8, cunning: 5 }, npcBond: { id: 'queen', delta: 5 }, log: '及时封存越制宫装并禀明中宫，反令栽赃者无从下手。', toast: '先发制人化解僭越之祸，中宫严查尚衣局' },
+      { label: '自掏 45 两请巧手绣娘连夜改绣素雅云纹，不动声色留存拆下的金线', cost: 45, fx: { cunning: 6, mood: 4, maskCrack: -4 }, log: '暗中改好衣饰并留存证物，未打草惊蛇。', toast: '妥善改衣并暗留证物，安然无虞' },
+      { label: '称衣身不合尺码径直退回尚衣局，敲打经手管事', fx: { prestige: 5, ruthless: 3 }, log: '冷面退回问题宫装，尚衣局管事自此不敢怠慢。', toast: '敲山震虎，尚衣局连夜重裁奉上' }
     ]
   },
   {
     id: 'ev_silk_imitation',
     tag: '商道风云',
     title: '江南绸缎庄 · 新花样遭同行仿冒',
-    desc: '城外暗庄掌柜急递密信：京城东市一家权贵暗股的绸缎铺竟盗用你家独创的「烟雨青莲」织金花样，低价抢客！',
+    desc: '城外暗庄掌柜急递密信：京城东市一家权贵暗股的绸缎铺竟仿织了你家独创的「烟雨青莲」花样，压价抢客！',
     choices: [
-      { label: '连夜绘制更绝妙的「敦煌飞天」新款并请名伶柳惊鸿上台穿戴带货！', fx: { talent: 6, silver: 160, popularity: 6 }, npcBond: { id: 'rom_actor', delta: 7 }, log: '借梨园名伶带货绝地反杀，新花样卖到断货！', toast: '名伶带货爆火全京城！净赚 +160 两（民望提升）' },
-      { label: '查出对方靠山把柄，匿名举报其偷漏商税', fx: { cunning: 7, ruthless: 5, silver: 90 }, log: '借官府稽查令仿冒商铺关门大吉。', toast: '对手商铺遭查封，顾客尽数回流（银+90 · 心计提升）' },
-      { label: '借顺天府与钱粮旧交出面调停，反吞对方两成干股', fx: { family: 6, silver: 120 }, estateUp: 15, log: '化敌为利扩充京城商脉。', toast: '谈笑间收编对手干股（银+120 · 势力提升）' }
+      { label: '另绘新颖素雅的「松鹤延年」花样，借京城茶楼雅集暗中传扬名声', fx: { talent: 5, silver: 110, popularity: 5 }, npcBond: { id: 'rom_actor', delta: 5 }, log: '另辟蹊径推出新花样，反叫仿冒商铺滞销。', toast: '新花样广受青睐，暗庄进账 110 两' },
+      { label: '查出对方货源与税契漏洞，匿名递话顺天府稽查', fx: { cunning: 7, ruthless: 4, silver: 70 }, log: '借官府稽查商税令仿冒商铺停业整顿。', toast: '对手商铺遭查封，旧客尽数回流' },
+      { label: '托京城商行旧交出面调停，换取对方让出两成供货份子', fx: { family: 5, silver: 80 }, estateUp: 12, log: '化敌为利扩充京城商脉，月收微增。', toast: '谈笑间化解商战，暗庄月入提升' }
     ]
   },
   {
     id: 'ev_emperor_incognito',
     tag: '帝心难测',
-    title: '御书房残棋 · 天子深夜突访',
-    desc: '二更天刚过，翠微宫外忽然未传仪仗——天子竟只带李德全一人踏雪而来，推门见你灯下未眠，目光落在你案头的诗卷与账本上。',
+    title: '夜廊驻足 · 天子微行过院',
+    desc: '二更刚过，宫道上忽无仪仗喧哗——天子只带随侍太监踏夜色路过翠微宫外，见你窗前灯火未熄，驻足推门问起你案头所阅何书。',
     choices: [
-      { label: '速以茶盘盖住暗账，温言奉上一碗刚炖好的雪梨燕窝', fx: { favor: 10, cunning: 4, suspicion: -5 }, log: '机智化解深夜突访，反添一段温情佳话。', toast: '帝王赞你贴心周到，留宿翠微宫（圣宠提升 · 忌惮-50）' },
-      { label: '坦然请圣上指点案头民生诗作，展露胸怀', fx: { favor: 8, talent: 5, prestige: 5 }, log: '深夜论诗切中帝心，圣宠大增。', toast: '天子兴起与你秉烛夜谈至三更（圣宠提升 · 才艺提升）' },
-      { label: '故意打了个哈欠揉眼嘟囔「圣上怎么专挑臣妾卸妆时来」', fx: { favor: 12, mood: 6 }, log: '难得的鲜活娇态令帝王开怀大笑。', toast: '反差娇憨正中圣心（圣宠提升 · 心境+60）' }
+      { label: '不慌不忙收起杂账，奉上一盏温热的雪梨清茶', fx: { favor: 6, cunning: 4, suspicion: -5 }, log: '从容应对天子夜访，言行妥帖颇慰圣心。', toast: '应对得体，天子坐谈片刻方回养心殿' },
+      { label: '坦然请圣上指点案头民生诗集，言谈落落大方', fx: { favor: 6, talent: 5, prestige: 4 }, log: '灯下论诗切中时务，天子颇为赞许。', toast: '秉烛清谈半晌，圣心大悦' },
+      { label: '依礼请安后只劝圣上夜寒保重龙体，不刻意攀留', fx: { favor: 5, suspicion: -6, maskCrack: -3 }, log: '知进退、守分寸，反令天子多留几分印象。', toast: '进退合宜，帝王戒心稍减' }
     ]
   },
   {
     id: 'ev_old_song_moonlight',
-    tag: '白月光情结',
-    title: '故人旧曲 · 凤求凰遗韵',
-    desc: '你在藏书阁翻出一卷前朝失传的《凤求凰》变调残谱，青黛小声提醒：听老宫人说，先帝爷那会儿，圣上潜邸里的白月光生前最爱抚此曲。',
+    tag: '旧曲余韵',
+    title: '故人旧曲 · 凤求凰残谱',
+    desc: '你在藏书阁翻出一卷前朝失传的《凤求凰》变调残谱，青黛小声提醒：听老宫人说，圣上潜邸旧人从前极爱抚此曲。',
     choices: [
-      { label: '刻意练熟并在月夜临水轻弹，精准触发天子追忆', fx: { favor: 14, talent: 4, suspicion: 4 }, log: '一曲旧调引得天子驻足良久，恩宠骤盛。', toast: '白月光杀招奏效！圣宠暴涨 +14（微增忌惮+40）' },
-      { label: '偏改其哀婉曲调为昂扬新声：「旧梦虽美，臣妾只做圣上眼前人」', fx: { favor: 10, prestige: 8, suspicion: -6 }, log: '破除白月光魔咒，以真我赢得帝王敬重。', toast: '天子震动良久，对你刮目相看（圣宠提升 · 威望提升 · 忌惮-60）' },
-      { label: '将残谱收好转赠给风雅才女沈知微结个善缘', fx: { mood: 5, cunning: 4 }, npcBond: { id: 'concubine_shen', delta: 14 }, log: '投其所好赠古谱，与沈知微化疏为亲。', toast: '沈知微视若珍宝（沈知微好感提升 · 心计提升）' }
+      { label: '练熟此曲并于月下轻弹，借旧韵引动圣上追思', fx: { favor: 8, talent: 4, suspicion: 4 }, log: '一曲旧调引得天子驻足良久，却也添了几分审视。', toast: '旧曲动人心弦，圣宠渐增却微生疑虑' },
+      { label: '改其哀婉之音为清朗新调，不作他人替身', fx: { favor: 6, prestige: 6, suspicion: -5 }, log: '借古谱谱出新声，以真我风骨赢得敬重。', toast: '清朗新声别具一格，颇获赞誉' },
+      { label: '将残谱妥善装裱，转赠给擅音律的沈知微结个善缘', fx: { mood: 5, cunning: 4 }, npcBond: { id: 'concubine_shen', delta: 10 }, log: '投其所好赠古谱，与沈知微化疏为亲。', toast: '沈知微视若珍宝，二人情谊渐深' }
     ]
   },
   {
     id: 'ev_rookie_provoke',
-    tag: '后宫修罗场',
-    title: '新晋秀女当众失礼 · 借势立威',
-    desc: '刚入宫的一位世家小主仗着圣上多看了两眼，竟在长廊狭路相逢时昂首不肯避让行礼，身旁贴身丫鬟还捂嘴窃笑你宫中冷清。',
+    tag: '后宫规矩',
+    title: '新晋秀女失礼 · 长廊立威',
+    desc: '新近入宫的一位世家小主恃宠微骄，在长廊狭路相逢时竟不肯按位分避让行礼，身旁丫鬟还低声窃语。',
     choices: [
-      { label: '笑吟吟罚她在烈日下背诵《女诫》三遍，立稳主位规矩', fx: { prestige: 10, ruthless: 5, mood: 4 }, log: '当众立威惩戒失礼新人，六宫再无人敢轻视。', toast: '杀威棒打得干脆利落！（威望提升 · 狠辣提升）' },
-      { label: '温和扶起她并亲手整理发钗，暗中却让她撞见巡视的慈宁嬷嬷', fx: { cunning: 9, prestige: 6, maskCrack: -5 }, log: '笑面借刀令新人自食其果，自己反落个贤良美名。', toast: '高级绿茶操作满分！（心计提升 · 威望提升 · 破绽-5）' },
-      { label: '不计较失礼反而提点她宫中忌讳，化敌为己用', fx: { family: 6, popularity: 4, mood: 5 }, log: '以德报怨收服了涉世未深的世家新人。', toast: '小主羞愧拜服，甘为你传话眼线（势力提升 · 民望提升）' }
+      { label: '端肃立住宫规，命她当场重行全礼并抄录《女诫》省身', fx: { prestige: 8, ruthless: 4, mood: 3 }, log: '当众立威惩戒失礼新人，六宫知你治下严明。', toast: '规矩立得干脆利落，威望大增' },
+      { label: '温和扶起她整理钗环，只轻声提醒前头正有慈宁嬷嬷巡廊', fx: { cunning: 8, prestige: 5, maskCrack: -4 }, log: '借规矩点醒新人，既未失风度又令其自惭收敛。', toast: '柔中带刚，落得贤良体面' },
+      { label: '不计较失礼反而提点她宫中忌讳，化疏为亲', fx: { family: 5, popularity: 4, mood: 4 }, log: '以礼相待提点涉世未深的新人，收获一份人情。', toast: '小主羞愧致谢，此后颇敬重于你' }
     ]
   },
   {
     id: 'ev_ghost_market_box',
     tag: '鬼市奇遇',
-    title: '京城鬼市 · 无名古匣盲拍',
-    desc: '宫外眼线传来急讯：鬼市灯笼暗巷出现一只贴着先朝火漆封条的紫檀暗匣，摊主一口价 90 两，不许开验、落定离手！',
+    title: '京城鬼市 · 无名古匣私售',
+    desc: '宫外眼线传来急讯：鬼市暗巷出现一只贴着旧朝火漆封条的紫檀暗匣，摊主一口价 90 两，不许当场启封、落定离手。',
     choices: [
-      { label: '赌一把眼力！出银 90 两拍下带回密室启封', cost: 90, fx: { cunning: 6, luck: 6 }, giveItem: ['intel_rumor_pack', 'med_ginseng', 'rare_zither_score'], log: '鬼市豪赌拍下先朝紫檀暗匣，意外收获珍品！', toast: '开箱大吉！获得一件稀世珍宝并收入行囊！' },
-      { label: '细看火漆印纹辨出是赝品，反手转告相熟朝臣赚笔人情', fx: { cunning: 7, family: 5, silver: 50 }, log: '一眼识破鬼市做局，替前朝旧交省下一笔冤枉钱。', toast: '慧眼识珠获谢礼 50 两（心计提升 · 势力提升）' },
-      { label: '按兵不动，只派人盯梢看最后落入谁家之手', fx: { cunning: 6, suspicion: -3 }, log: '暗中追踪鬼市买家，摸清某股隐藏势力动向。', toast: '渔翁观局稳赚情报（心计提升）' }
+      { label: '凭眼力断定并非凡品，出银 90 两买下带回启封', cost: 90, fx: { cunning: 5, luck: 5 }, giveItem: ['intel_rumor_pack', 'med_ginseng', 'rare_zither_score'], log: '于鬼市购得一只旧朝紫檀暗匣，启封颇有收获。', toast: '启封验看颇为惊喜，已收入行囊' },
+      { label: '细看火漆印纹辨出破绽，转告相熟朝臣免其受骗', fx: { cunning: 6, family: 4, silver: 40 }, log: '识破鬼市赝品骗局，替旧交省下一笔冤枉钱。', toast: '慧眼识珠，获赠谢礼 40 两' },
+      { label: '按兵不动，只派人远远记下最终买主去向', fx: { cunning: 6, suspicion: -3 }, log: '暗中追踪鬼市买家，摸清一股隐藏势力动向。', toast: '冷静观局，收获一则线索' }
     ]
   },
   {
     id: 'ev_tea_storyteller',
-    tag: '坊间奇谈',
-    title: '听雨茶楼 · 说书人影射宫闱',
-    desc: '京城听雨茶楼今日座无虚席，说书先生惊堂木一拍，竟编了段《红梅宫斗记》，里头那位「工于心计的青衣才人」字字句句隐约影射着你！',
+    tag: '采办风波',
+    title: '宫外药铺 · 采办以次充好',
+    desc: '内廷采办司近来传出风声：城南某家供药老铺涉嫌用陈年次品充当上等阿胶与当归，已有两处偏殿查出药效不足。',
     choices: [
-      { label: '花 60 两重金让说书人明日加更续集，把你写成「智斗贪官的巾帼奇女」', cost: 60, fx: { popularity: 12, prestige: 6, suspicion: -5 }, log: '高明公关扭转坊间口碑，满城百姓为你喝彩。', toast: '舆情大逆转！民望暴涨 +12（威望提升）' },
-      { label: '不动声色派暗线查出买通说书人的幕后黑手', fx: { cunning: 8, ruthless: 4 }, log: '顺着茶楼茶资账本揪出了幕后造谣者。', toast: '幕后黑手浮出水面（心计提升 · 狠辣提升）' },
-      { label: '一笑置之，在茶楼二楼雅座听完还赏了一吊铜钱', fx: { mood: 8, maskCrack: -6 }, log: '豁达自嘲反叫造谣者一拳打在棉花上。', toast: '心态稳如泰山（心境+80 · 破绽-6）' }
+      { label: '花 40 两另托可靠药行重新核验本宫药柜，换掉可疑药材', cost: 40, fx: { health: 6, cunning: 4, mood: 4 }, log: '自查药柜并及时更换陈药，保住全宫安康。', toast: '药材核验妥当，免去隐患' },
+      { label: '将本宫查出的次品凭证递交太医院与内务府公办', fx: { prestige: 7, popularity: 5, cunning: 4 }, log: '实证揭发供药铺掺假，赢得六宫与太医院称赞。', toast: '涉事药铺遭革除采办资格，威望渐增' },
+      { label: '按兵不动，先暗中记下是谁在采办司替这家药铺作保', fx: { cunning: 7, ruthless: 3 }, log: '顺着供药账目摸清了内务府暗中勾连的脉络。', toast: '暗中握住一条采办司线索' }
     ]
   },
   {
@@ -480,152 +480,152 @@ export const EXPANDED_SPECIAL_EVENTS: SpecialEventConfig[] = [
     title: '偏殿茶点 · 乳母神色异常',
     desc: '午后送往偏殿给小皇嗣的点心碟里多了一块精致的杏仁酪，送点心的老嬷嬷眼神躲闪、急着催孩子趁热吃，被你一眼看出了异样。',
     choices: [
-      { label: '当场掏出银针一试并封锁偏殿严审，揪出幕后黑手！', fx: { cunning: 8, prestige: 7, ruthless: 5 }, servantLoyalty: 8, log: '当场识破偏殿点心猫腻，护住皇嗣并震慑全殿。', toast: '银针发黑！严惩内鬼护住皇嗣平安（心计提升 · 威望提升）' },
-      { label: '不动声色换下点心，派心腹反跟踪那名嬷嬷回哪一宫', fx: { cunning: 10, suspicion: -4 }, log: '放长线钓大鱼，摸清了他宫安插的整条暗线。', toast: '顺藤摸瓜挖出整条暗线（心计提升 · 忌惮-40）' },
-      { label: '直接请太医院温叙白验毒并借机禀报御前', fx: { favor: 7, health: 4 }, npcBond: { id: 'wen', delta: 7 }, log: '请太医院实锤验毒，天子下旨加派护卫。', toast: '御前震怒加派护卫（圣宠提升 · 温叙白好感提升）' }
+      { label: '当场取银针试毒并封锁偏殿严审，揪出幕后黑手', fx: { cunning: 7, prestige: 6, ruthless: 4 }, servantLoyalty: 8, log: '当场识破偏殿点心猫腻，护住皇嗣并震慑全殿。', toast: '及时识破隐患，严惩内鬼护住皇嗣平安' },
+      { label: '不动声色换下点心，派心腹暗中跟着那名嬷嬷看她回哪一宫', fx: { cunning: 9, suspicion: -3 }, log: '放长线钓大鱼，摸清了他宫安插的暗线。', toast: '顺藤摸瓜查清背后牵连' },
+      { label: '请太医院温叙白验明药性并依礼禀报御前', fx: { favor: 6, health: 4 }, npcBond: { id: 'wen', delta: 6 }, log: '请太医院实锤验毒，宫中随即加严了偏殿看护。', toast: '验明证物后偏殿护卫加严' }
     ]
   },
   {
     id: 'ev_imperial_exam',
     tag: '前朝暗涌',
-    title: '春闱放榜 · 寒门进士暗中求助',
-    desc: '礼部春闱放榜，几名才华横溢的寒门新科进士因无银打点，眼看要被吏部发配去极苦的边陲县衙，托人辗转向你的青云书院暗线递来拜帖。',
+    title: '春闱放榜 · 寒门进士困顿',
+    desc: '礼部春闱放榜，几名才学出众的寒门新科进士因囊中羞涩无力打点留京盘缠，宫外书院门人辗转递来求援风声。',
     choices: [
-      { label: '匿名资助 70 两并托清流官员美言，将他们留在京畿要职', cost: 70, fx: { family: 10, popularity: 10, prestige: 6 }, npcBond: { id: 'rom_minister', delta: 8 }, log: '雪中送炭提拔寒门进士，在六部埋下忠实羽翼。', toast: '数年后他们皆成朝堂砥柱（势力提升 · 民望提升 · 裴清晏+8）' },
-      { label: '只收下他们的策论文稿呈给圣上，借花献佛博贤名', fx: { favor: 8, talent: 4, prestige: 6 }, log: '向御前荐才获天子盛赞有识人之明。', toast: '天子赞你颇具贤后眼光（圣宠提升 · 威望提升）' },
-      { label: '婉拒插手前朝科举任免，以免触碰帝王忌讳', fx: { suspicion: -9, mood: 4 }, log: '严守后宫不干政祖制，帝王暗自松气。', toast: '帝王忌惮大幅下降 -9' }
+      { label: '匿名通过书院资助 70 两盘缠，助寒门士子安心候缺', cost: 70, fx: { family: 7, popularity: 8, prestige: 5 }, npcBond: { id: 'rom_minister', delta: 7 }, log: '匿名资助寒门新科进士，在清流士林留下善名。', toast: '雪中送炭，清流士林颇感念你的义举' },
+      { label: '只将几篇确有见地的策论抄本留作自读，不涉吏部任免', fx: { talent: 5, cunning: 4, suspicion: -4 }, log: '细读新科策论长见识，又避开干政嫌疑。', toast: '既增见识又守本分' },
+      { label: '严词叮嘱宫外暗线切勿插手科举任免，以免触碰忌讳', fx: { suspicion: -8, mood: 4 }, log: '严守后宫不干政祖制，安稳避祸。', toast: '恪守分寸，帝王忌惮大减' }
     ]
   },
   {
     id: 'ev_herbal_formula',
     tag: '医理秘方',
-    title: '古籍夹层 · 失传驻颜养生方',
-    desc: '整理翠微宫旧书架时，一本虫蛀的《千金翼方》里飘出一张工笔抄录的前朝太医秘方，注明「玉容养气，冬服驱寒」。',
+    title: '古籍夹层 · 驻颜养生旧方',
+    desc: '整理翠微宫旧书架时，一本虫蛀的《千金翼方》里飘出一张工笔抄录的前朝太医旧方，注明「玉容养气，冬服驱寒」。',
     choices: [
-      { label: '按方配药自用，并赠一份给周太后尽孝', fx: { beauty: 7, health: 7 }, npcBond: { id: 'dowager', delta: 9 }, log: '古方驻颜养气大显神效，慈宁宫亦赞不绝口。', toast: '气色明艳如玉，太后大喜（容貌提升 · 体质+70 · 太后+9）' },
-      { label: '交由宫外暗庄药行改良成「宫廷玉容膏」高价发售！', fx: { silver: 220, cunning: 4 }, estateUp: 18, log: '秘方量产风靡京城贵妇圈，财源滚滚！', toast: '京城贵妇抢破头！进账 +220 两（暗庄月收提升）' },
-      { label: '带去太医院与温叙白一同考证药性君臣佐使', fx: { health: 6, talent: 5 }, npcBond: { id: 'wen', delta: 10 }, log: '与温叙白彻夜考证古方，相谈甚欢。', toast: '医理精进且情意更浓（温叙白羁绊提升 · 体质+60）' }
+      { label: '请太医核验无碍后配制自用，并奉一份给周太后尽孝', fx: { beauty: 5, health: 6 }, npcBond: { id: 'dowager', delta: 8 }, log: '古方养气见效，奉予慈宁宫亦深得欢心。', toast: '气色明润，太后颇为欣慰' },
+      { label: '交由宫外可靠药行核方炮制，贴补私库用度', fx: { silver: 120, cunning: 4 }, estateUp: 10, log: '古方经药行改良后销路颇佳，私库进账。', toast: '药方颇受京城女眷青睐，进账 120 两' },
+      { label: '带去太医院与温叙白一同考证药性君臣佐使', fx: { health: 5, talent: 5 }, npcBond: { id: 'wen', delta: 8 }, log: '与温叙白细细考证古方，相谈甚契。', toast: '医理精进，与温叙白情谊更深' }
     ]
   },
   {
     id: 'ev_snow_hotpot',
     tag: '深宫烟火',
-    title: '腊月飞雪 · 偷偷围炉涮暖锅',
-    desc: '鹅毛大雪下了一整夜，青黛与小顺子偷偷用炭炉支起一只紫铜锅，切了薄如蝉翼的鲜羊肉与白菜豆腐，满殿飘起勾人的鲜香！',
+    title: '腊月飞雪 · 炭炉暖锅小聚',
+    desc: '鹅毛大雪下了一整夜，青黛与小顺子用炭炉支起一只紫铜锅，切了薄薄的鲜羊肉与白菜豆腐，满殿飘起暖融融的鲜香。',
     choices: [
-      { label: '拉上同宫柳盈盈与苏婉清一起大吃一顿，管他宫规几条！', fx: { mood: 14, health: 6 }, npcBond: { id: 'rom_concubine', delta: 7 }, log: '雪夜翠微宫笑声阵阵，暖锅解尽深宫寒意。', toast: '人生得意须尽欢！（心境+140 · 体质+60 · 苏婉清+7）' },
-      { label: '赏全殿宫人同桌共食，连扫雪小太监都有份', fx: { mood: 10, prestige: 5 }, servantLoyalty: 14, log: '雪夜暖锅收尽人心，翠微宫上下铁板一块。', toast: '全殿宫人感动落泪（全宫人忠诚+14 · 心境+100）' },
-      { label: '盛出一盅最鲜的清汤命人送去御前「请圣上尝鲜」', fx: { favor: 9, mood: 5 }, log: '烟火气十足的一碗羊肉汤竟深合天子胃口。', toast: '圣上笑着喝完两碗，次日翻牌意浓（圣宠提升）' }
+      { label: '邀相熟姐妹苏婉清过殿同席，围炉驱寒闲话家常', fx: { mood: 10, health: 5 }, npcBond: { id: 'rom_concubine', delta: 7 }, log: '雪夜围炉小聚，解尽深宫寒意。', toast: '暖锅驱寒，宾主尽欢' },
+      { label: '赏全殿宫人同享热汤暖菜，连扫雪小太监都有份', fx: { mood: 8, prestige: 5 }, servantLoyalty: 12, log: '雪夜厚待本宫下人，翠微宫上下愈发齐心。', toast: '全殿宫人感念厚恩，忠心大增' },
+      { label: '细品热汤早早歇息，养精蓄锐抵御严寒', fx: { health: 7, mood: 6 }, log: '雪夜温补静养，气血安稳。', toast: '冬夜安眠，体质与心境俱佳' }
     ]
   },
   {
     id: 'ev_secret_letter_silk',
     tag: '宫闱暗线',
-    title: '贡缎夹层 · 无署名密信',
+    title: '贡缎夹层 · 无署名密笺',
     desc: '尚衣局送来一匹江南进贡的藕荷云锦，裁缝展开匹头时，内衬竟滑落出一张米粒小字密笺，隐约提及「户部亏空」「城南别院」。',
     choices: [
-      { label: '秘而不宣，独自顺着线索查出涉案朝臣把柄', fx: { cunning: 10, family: 5 }, log: '凭贡缎密笺摸清了户部暗账链条。', toast: '握住前朝大秘密（心计提升 · 势力提升）' },
-      { label: '原封不动密呈养心殿，换取天子绝对信任', fx: { favor: 8, suspicion: -12, prestige: 6 }, log: '忠心呈报密笺，天子对你疑虑烟消云散。', toast: '帝王赞你忠谨赤诚（忌惮-120 · 圣宠提升 · 威望提升）' },
-      { label: '拿密笺去城郊别院找靖安王对质换取厚利', fx: { silver: 190, military: 5 }, npcBond: { id: 'rom_prince', delta: 8 }, log: '拿密笺与靖安王谈成一笔大买卖。', toast: '靖安王爽快封口赠银 190 两（兵权提升 · 羁绊提升）' }
+      { label: '秘而不宣，独自顺着线索留心户部账目风声', fx: { cunning: 8, family: 4 }, log: '凭贡缎密笺摸清了户部暗账的几分端倪。', toast: '暗中掌握了一则前朝隐秘线索' },
+      { label: '原封不动封呈御前，表白绝不私藏外信之心', fx: { favor: 6, suspicion: -10, prestige: 5 }, log: '谨守规矩呈报密笺，御前对你疑虑大减。', toast: '忠谨赤诚，帝王忌惮大幅缓解' },
+      { label: '托人探问城郊别院口风，探明此事牵扯何方', fx: { silver: 90, cunning: 5 }, npcBond: { id: 'rom_prince', delta: 5 }, log: '借密笺试探城郊别院虚实，顺势得了些许回馈。', toast: '摸清虚实并获赠礼 90 两' }
     ]
   },
   {
     id: 'ev_casino_whale',
-    tag: '赌坊奇闻',
-    title: '聚宝暗赌坊 · 神秘蒙面豪客踢馆',
-    desc: '城外暗赌坊管事火急来报：今夜来了一名戴狼首银戒的神秘蒙面豪客，连赢十二把豹子，眼看就要把赌坊半月流水卷走！',
+    tag: '坊间风波',
+    title: '外城赌坊 · 神秘豪客踢馆',
+    desc: '宫外眼线递来急报：城外相熟的暗赌坊今夜来了名戴狼首银戒的神秘豪客，连赢数把，管事一时不知该硬扛还是礼让，特来请示。',
     choices: [
-      { label: '亲自微服坐镇，凭过目不忘与心计听骰逆转赌局！', fx: { silver: 240, cunning: 8, prestige: 4 }, log: '亲赴赌坊力挽狂澜，赢回巨银且威震外城。', toast: '三把定乾坤赢回 +240 两！（心计提升 · 威望提升）' },
-      { label: '一眼认出那是北狄质子赫连烬，笑请他进雅间喝烈酒化干戈', fx: { military: 8, silver: 80 }, npcBond: { id: 'rom_hostage', delta: 12 }, unlockNpc: 'rom_hostage', log: '揭穿蒙面豪客身份，与赫连烬把酒言欢。', toast: '不打不相识！赫连烬退还筹码（羁绊提升 · 兵权提升）' },
-      { label: '果断见好就收赔银 80 两保招牌，顺便借势宣传赌坊信誉', cost: 80, fx: { popularity: 8, family: 6 }, log: '豪爽履约赢得京城赌客赞誉，客源倍增。', toast: '诚信金字招牌打响（民望提升 · 势力提升）' }
+      { label: '传话管事查验骰盅与账簿、依规封顶止损，切莫生乱', fx: { silver: 90, cunning: 7, prestige: 3 }, log: '冷静遥控管事稳住外城赌坊局面，挽回损失。', toast: '处置老练，稳住外城流水并收回 90 两' },
+      { label: '辨出狼首银戒或是北狄旧人，嘱管事礼请入雅间以茶代战', fx: { military: 5, cunning: 4 }, npcBond: { id: 'rom_hostage', delta: 8 }, unlockNpc: 'rom_hostage', log: '借一枚狼首银戒化干戈为玉帛，结下北狄质子人情。', toast: '化险为夷，与赫连烬结下善缘' },
+      { label: '吩咐管事爽快赔付 60 两守住字号信誉，不与生客结怨', cost: 60, fx: { popularity: 7, family: 5 }, log: '外城铺面履约守信，反赢得坊间好口碑。', toast: '守住招牌信誉，外城人脉更稳' }
     ]
   },
   {
     id: 'ev_old_maid_tale',
-    tag: '前朝秘辛',
-    title: '慈宁老嬷嬷的酒后真言',
-    desc: '重阳登高后，慈宁宫一名退养的老嬷嬷多饮了两杯菊花酒，拉着你的衣袖絮絮叨叨讲起先帝末年的夺嫡秘闻与半枚虎符下落。',
+    tag: '旧档寻踪',
+    title: '藏书阁旧档 · 前朝份例残卷',
+    desc: '午后整理内廷旧档时，你在书箱底层翻出一册前朝后宫考绩与份例旧账，里头详记着历代内务府克扣与查账的惯用手法。',
     choices: [
-      { label: '温言哄着细细听完，悄然记下先帝密诏与虎符线索', fx: { cunning: 9, military: 6 }, log: '从老嬷嬷酒后真言中拼出先帝遗诏关键碎片。', toast: '掌握先朝大秘！（心计提升 · 兵权提升）' },
-      { label: '赶紧送碗醒酒汤扶她歇下，替太后守住慈宁宫体面', fx: { prestige: 6, suspicion: -5 }, npcBond: { id: 'dowager', delta: 10 }, log: '妥善遮掩老嬷嬷失言，深得周太后感念。', toast: '太后暗赞你知分寸（太后好感提升 · 忌惮-50）' },
-      { label: '顺手赏老嬷嬷 30 两养老银，收为慈宁宫长期耳目', cost: 30, fx: { cunning: 5, luck: 5 }, log: '善待旧人，在慈宁宫外围多了一双眼睛。', toast: '老嬷嬷感激涕零（心计提升 · 福缘提升）' }
+      { label: '细细抄录要点以古鉴今，熟稔六宫账目门道', fx: { cunning: 8, talent: 4 }, log: '研读前朝份例旧账，对内廷查账与理财更添心得。', toast: '熟稔宫务门道，心计与才干俱进' },
+      { label: '将残卷整理齐整呈交凤仪宫归档，以示公允', fx: { prestige: 6, suspicion: -5 }, npcBond: { id: 'queen', delta: 6 }, log: '妥善归还前朝旧档，中宫赞你处事周全。', toast: '得体归档，既避嫌疑又增体面' },
+      { label: '只翻看几页便原样放回，不愿招惹旧朝是非', fx: { suspicion: -4, mood: 4 }, log: '见旧档未敢轻动，安守本分。', toast: '谨言慎行，心安理得' }
     ]
   },
   {
     id: 'ev_comet_omen',
-    tag: '天象异动',
-    title: '钦天监急奏 · 客星犯紫微',
-    desc: '昨夜长空划过一道赤红流星，朝野谣言四起，有言官暗指「后宫阴盛致天象示警」，隐隐把矛头指向近日最得圣宠之人。',
+    tag: '礼制风波',
+    title: '太庙祭器 · 失修蒙尘案',
+    desc: '岁时大祭将近，礼部核查太庙礼器时竟发现几尊铜爵氧化失修，朝中言官借题发挥弹劾内廷疏于敬祖，各宫一时风声鹤唳。',
     choices: [
-      { label: '连夜登观星台求国师谢云鹤出面释疑，将凶兆解作「祥瑞护国」', fx: { prestige: 10, suspicion: -10, luck: 6 }, npcBond: { id: 'rom_master', delta: 10 }, unlockNpc: 'rom_master', log: '联手国师巧妙化解天象流言，反借祥瑞立威。', toast: '国师一言定乾坤！（威望提升 · 忌惮-100 · 谢云鹤+10）' },
-      { label: '主动抄写十卷《金刚经》赴慈宁宫祈福斋戒三日', fx: { mood: 6, maskCrack: -10, suspicion: -8 }, npcBond: { id: 'dowager', delta: 8 }, log: '以礼佛虔诚姿态堵住言官悠悠之口。', toast: '贤德美名传遍朝野（破绽-10 · 忌惮-80 · 太后+8）' },
-      { label: '顺势把「妖星」祸水暗暗引向高敌意政敌', fx: { cunning: 7, ruthless: 7, prestige: 5 }, npcHostility: { id: 'hua', delta: 10 }, log: '借天象异动反手打压政敌气焰。', toast: '祸水东引大获成功（心计提升 · 狠辣提升）' }
+      { label: '主动捐私银 60 两添置香烛礼器，在礼部留下贤名', cost: 60, fx: { prestige: 8, suspicion: -6, luck: 4 }, log: '出银协修祭器添香，堵住言官悠悠之口。', toast: '贤德之名传开，朝野称善' },
+      { label: '闭门抄经静思三日，严束本宫上下不议此事', fx: { mood: 5, maskCrack: -6, suspicion: -6 }, log: '风波之际闭门守礼，稳稳避开是非。', toast: '进退有度，破绽与忌惮俱减' },
+      { label: '暗中查访经办礼器的工部书吏，留作日后筹码', fx: { cunning: 7, family: 4 }, log: '趁太庙核查案摸清了礼工两部的几处关节。', toast: '悄然握住一则前朝线索' }
     ]
   },
   {
     id: 'ev_royal_kids_quarrel',
     tag: '上书房风波',
     title: '上书房笔墨之争 · 皇子起冲突',
-    desc: '上书房散学之际，二皇子萧景煜嫌四皇子萧景宁墨宝抢了风头，一怒之下泼脏了对方的宣纸，太傅左右为难，消息传到各宫。',
+    desc: '上书房散学之际，两位年长皇子因一幅习字帖互不相让、泼脏了宣纸，太傅左右为难，消息很快传到各宫。',
     choices: [
-      { label: '柔声安抚受委屈的四皇子，赠他一方上好徽墨与点心', fx: { prestige: 6, mood: 5 }, log: '雪中送炭护佑失恃四皇子，赢得太傅与四皇子真心。', toast: '四皇子眼眶微红牢记恩情（威望提升 · 心境+50）' },
-      { label: '不偏不倚罚两位皇子合写一篇《兄弟恭友赋》，大显中宫气度', fx: { prestige: 11, favor: 6, suspicion: -4 }, log: '处置上书房风波公允得体，天子赞有母仪风范。', toast: '帝后交口称赞公允大度（威望提升 · 圣宠提升）' },
-      { label: '暗中推波助澜放大二皇子骄纵名声，动摇其储望', fx: { cunning: 8, ruthless: 5 }, npcHostility: { id: 'hua', delta: 8 }, log: '借上书房风波削弱竞争对手储位声望。', toast: '朝臣对二皇子微生不满（心计提升 · 狠辣提升）' }
+      { label: '遣人送去一方上好徽墨与温言宽慰受委屈的一方', fx: { prestige: 5, mood: 5 }, log: '温和安抚受委屈的皇子，赢得太傅与皇嗣好感。', toast: '宽厚仁和，深得人心' },
+      { label: '在闲谈间以「兄友弟恭」之理从容化解，不偏不倚', fx: { prestige: 8, favor: 5, suspicion: -4 }, log: '言辞公允得体，帝后皆赞有大局观。', toast: '处置公允，颇具端庄气度' },
+      { label: '暗中留心此事背后的母族牵扯，记下各派动向', fx: { cunning: 7, ruthless: 3 }, log: '借上书房小隙看清了各宫围绕储位的暗流。', toast: '洞悉暗流，心计渐长' }
     ]
   },
   {
     id: 'ev_palace_fire',
     tag: '突发险情',
-    title: '西六宫走水 · 寒夜救火立功',
-    desc: '子夜狂风大作，西六宫一处堆放冬衣的库房忽起大火，火舌蹿起丈高，宫人惊慌失措四散奔逃！',
+    title: '西六宫走水 · 寒夜救火',
+    desc: '子夜狂风大作，西六宫一处堆放冬衣的库房忽起大火，火舌蹿起丈高，宫人惊慌失措四散奔逃。',
     choices: [
-      { label: '沉着命人就近拆隔断、湿棉被堵门，有条不紊稳住火势', fx: { prestige: 12, popularity: 8, military: 5 }, log: '火场临危不乱指挥扑救，立下大功获帝王嘉奖。', toast: '御前重赏你的决断胆识！（威望提升 · 民望提升 · 兵权提升）' },
-      { label: '趁混乱冲入火场边缘救出受困的苏婉清与重要卷宗', fx: { health: -6, prestige: 8, cunning: 6 }, npcBond: { id: 'rom_concubine', delta: 14 }, log: '火海相救，与苏婉清结下过命交情。', toast: '过命之交情比金坚！（苏婉清羁绊提升 · 威望提升）' },
-      { label: '火灭后细查起火点，发觉竟有火油残留痕迹', fx: { cunning: 10, ruthless: 4 }, log: '暗藏火油残证，知晓这是一场蓄意纵火。', toast: '握住纵火幕后线索（心计提升）' }
+      { label: '沉着命本宫宫人取湿棉被阻断回廊火势并急报禁军', fx: { prestige: 10, popularity: 6, military: 4 }, log: '火场临危不乱协力控火，获御前嘉奖。', toast: '临危不乱立功，威望与口碑齐升' },
+      { label: '冒烟派人接应相邻受困的苏婉清并抢出贵重箱笼', fx: { health: -5, prestige: 7, cunning: 4 }, npcBond: { id: 'rom_concubine', delta: 12 }, log: '火海相助，与苏婉清结下患难情谊。', toast: '患难见真情，与苏婉清羁绊大增' },
+      { label: '火灭后留意起火库房门锁痕迹，暗查是否人为纵火', fx: { cunning: 8, ruthless: 3 }, log: '于灰烬中察觉异样，知晓此事并非单纯失火。', toast: '悄然握住纵火幕后线索' }
     ]
   },
   {
     id: 'ev_border_letter',
-    tag: '边关秘信',
-    title: '信鸽传书 · 边关缺药急报',
-    desc: '一只脚绑红绳的雪白信鸽落在翠微宫窗台，纸卷上竟是北境伤兵急缺金疮药与御寒棉衣的密报，朝廷拨款却卡在户部迟迟未发。',
+    tag: '边关风声',
+    title: '家书夹讯 · 北境伤兵缺药',
+    desc: '母家递入宫的家书中顺带提及：北境换防将士近日急缺金疮药与御寒棉衣，户部拨款却因核账迟滞尚未发下。',
     choices: [
-      { label: '慷慨拿出 120 两私房银匿名购药驰援边关！', cost: 120, fx: { military: 14, popularity: 12, prestige: 8 }, log: '匿名解囊救济北境伤兵，军心民心齐归。', toast: '北境三军感念无名义士！（兵权提升 · 民望提升 · 威望提升）' },
-      { label: '将户部压款线索巧妙递至养心殿御案', fx: { favor: 9, cunning: 7, suspicion: -5 }, log: '借边关急报替圣上揪出户部蠹虫。', toast: '天子震怒彻查户部，赞你忧国忧民（圣宠提升 · 心计提升）' },
-      { label: '以药材商行名义平价供药，既赚军功口碑又小赚一笔', fx: { silver: 110, military: 6, popularity: 6 }, log: '借暗庄药行救急边关，名利双收。', toast: '名利双收！（银两+110 · 兵权提升 · 民望提升）' }
+      { label: '托母家匿名出银 100 两购药助赈，不张扬名姓', cost: 100, fx: { military: 9, popularity: 9, prestige: 6 }, log: '托母家匿名购药驰援北境伤兵，军心民望暗增。', toast: '义举传于暗处，兵权亲和与民望齐升' },
+      { label: '回信嘱母家按朝廷章程据实呈报，切莫私下越界', fx: { suspicion: -6, cunning: 6, family: 4 }, log: '谨慎约束母家循章办事，既避嫌又保稳妥。', toast: '处事周密，帝王戒心稍减' },
+      { label: '借外城药行渠道平价供药，既解燃眉之急又微有薄利', fx: { silver: 70, military: 4, popularity: 5 }, log: '平价调拨药材解边关之急，名利兼得。', toast: '既助边防又保薄利，进账 70 两' }
     ]
   },
   {
     id: 'ev_portrait_painter',
     tag: '宫廷雅事',
     title: '御前画师进宫 · 丹青小像',
-    desc: '圣上特召江南名画师入宫为各宫主位绘《群芳百美图》，画师笔下三分写实七分神韵，画卷将直呈御案品评！',
+    desc: '圣上特召江南名画师入宫为各宫主位绘《群芳小像》，画师笔法清雅，成品将呈御案品鉴。',
     choices: [
-      { label: '换上最雅致的青衫执书立于梅下，气质独绝群芳', fx: { beauty: 8, favor: 8, talent: 4 }, log: '《梅下读书图》脱俗出尘，圣上赞不绝口。', toast: '小像高悬御书房（容貌提升 · 圣宠提升 · 才艺提升）' },
-      { label: '私下赏画师 40 两润笔费并指点光影构图，美出新高度', cost: 40, fx: { beauty: 10, favor: 10, prestige: 5 }, log: '精修小像惊艳六宫，惹得群芳羡慕嫉妒。', toast: '画中仙姿艳压全场！（容貌提升 · 圣宠提升）' },
-      { label: '请画师顺手替自己与皇嗣/知己合绘一幅珍藏纪念', fx: { mood: 12, prestige: 4 }, log: '丹青留影，珍藏深宫难得的温情岁月。', toast: '岁月静好（心境+120 · 威望提升）' }
+      { label: '换上素雅青衫执卷立于梅下，气质清绝不落俗套', fx: { beauty: 6, favor: 6, talent: 4 }, log: '《梅下读书图》清雅出尘，颇得圣上称许。', toast: '小像气韵清雅，容貌与圣宠俱增' },
+      { label: '赏画师 40 两润笔费并细商设色构图，力求形神兼备', cost: 40, fx: { beauty: 8, favor: 7, prestige: 4 }, log: '丹青小像设色精妙，六宫皆赞神韵逼真。', toast: '画卷形神兼备，颇得赞誉' },
+      { label: '请画师另绘一幅静物小品自留案头，怡情养性', fx: { mood: 9, prestige: 3 }, log: '丹青留韵，深宫添了一抹闲雅。', toast: '静享丹青雅趣，心境大畅' }
     ]
   },
   {
     id: 'ev_secret_tunnel_map',
     tag: '隐秘探索',
-    title: '冷宫砖缝 · 先朝工匠血图',
-    desc: '你在冷宫偏院躲雨时，无意间踩松一块青砖，下面竟藏着半张泛黄羊皮纸，勾勒着御花园假山通往护城河外的隐秘水道！',
+    title: '冷宫砖缝 · 前朝水渠旧图',
+    desc: '你在冷宫偏院避雨时无意踩松一块青砖，下面竟压着半张泛黄羊皮纸，勾勒着旧年御园通往护城河外的水渠走向。',
     choices: [
-      { label: '小心拓印熟记于心后将原图还原，留作绝境保命底牌', fx: { cunning: 10, luck: 6 }, giveItem: ['intel_palace_map'], log: '暗记先朝密道图并获「内廷暗哨图」×1。', toast: '收获潜行利器「内廷暗哨图」×1！（心计提升）' },
-      { label: '悄悄拿去给禁军统领陆沉舟核对暗哨与钥匙', fx: { military: 8, cunning: 5 }, npcBond: { id: 'lu', delta: 10 }, log: '与陆沉舟共享密道线索，彼此信任倍增。', toast: '陆沉舟大为震动（陆沉舟羁绊提升 · 兵权提升）' },
-      { label: '为免惹杀身之祸，当场以火折焚毁不留片纸', fx: { suspicion: -8, mood: 5 }, log: '毁掉烫手山芋，绝不沾染谋逆嫌疑。', toast: '稳健保平安（忌惮-80 · 心境+50）' }
+      { label: '小心拓印后将原图放回原处，留作防身应急之备', fx: { cunning: 8, luck: 5 }, giveItem: ['intel_palace_map'], log: '暗记旧年宫禁水渠图并整理成「内廷暗哨图」×1。', toast: '暗中记下地形并获「内廷暗哨图」×1' },
+      { label: '悄悄递给禁军统领陆沉舟核查巡防疏漏', fx: { military: 6, cunning: 4 }, npcBond: { id: 'lu', delta: 9 }, log: '向陆沉舟提示宫禁暗渠漏洞，彼此信任倍增。', toast: '陆沉舟肃然致谢，羁绊大增' },
+      { label: '为免招惹杀身之祸，当即以火折焚毁不留片纸', fx: { suspicion: -7, mood: 5 }, log: '果断焚毁烫手旧图，绝不沾染谋逆嫌疑。', toast: '稳健避祸，心安无虞' }
     ]
   },
   {
     id: 'ev_brothel_poet_night',
-    tag: '风月奇谈',
-    title: '醉月画舫 · 神秘才子高价悬赏下联',
-    desc: '画舫花魁今夜挂出一副绝妙上联「紫禁烟深，半盏残茶藏万象」，悬赏白银百两征下联，席间文人墨客竟无人对得出！',
+    tag: '文坛雅趣',
+    title: '京城诗社 · 坊间传抄悬赏联',
+    desc: '宫外眼线带回一张京城诗社传抄的雅帖，上联「紫禁烟深，半盏残茶藏万象」已悬赏月余，坊间文士竟一时无人对出绝佳下联。',
     choices: [
-      { label: '隔帘提笔写下「红墙月冷，一局珍珑定乾坤」，满舫震动！', fx: { silver: 120, talent: 8, popularity: 8 }, log: '隔帘对绝联名动京城文坛，赢得百两彩头！', toast: '满座轰然叫绝！赢彩银 +120 两（才艺提升 · 民望提升）' },
-      { label: '顺势把这副对联抄给寒门状元裴清晏赏评', fx: { talent: 5, mood: 6 }, npcBond: { id: 'rom_minister', delta: 10 }, unlockNpc: 'rom_minister', log: '以联会友，与裴清晏畅谈通宵。', toast: '裴清晏击节赞叹（裴清晏羁绊提升 · 才艺提升）' },
-      { label: '趁众人围观题联，在二楼包间低价谈下一笔绸缎大单', fx: { silver: 150, cunning: 5 }, log: '不争虚名只赚实银，谈成一笔大买卖。', toast: '商道老手稳赚 +150 两（心计提升）' }
+      { label: '匿名拟下联「红墙月冷，一局珍珑定乾坤」托人送去，赚个雅名', fx: { silver: 60, talent: 7, popularity: 6 }, log: '匿名对出京城诗社佳联，彩银与文名暗归囊中。', toast: '下联传遍京城文坛，托人领回彩银 60 两' },
+      { label: '将原帖抄录一份转赠寒门状元裴清晏赏评', fx: { talent: 5, mood: 5 }, npcBond: { id: 'rom_minister', delta: 8 }, unlockNpc: 'rom_minister', log: '以诗联结交裴清晏，引为知音。', toast: '裴清晏击节赞叹，情谊渐深' },
+      { label: '一笑置之，只留心帖中透露的京城士林风气', fx: { cunning: 5, mood: 5 }, log: '不求虚名，借诗社动向摸清京城文人议论。', toast: '静观士林风向，心计与心境俱增' }
     ]
   }
 ];

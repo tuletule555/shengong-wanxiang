@@ -102,17 +102,17 @@ function enterSubLocation(sub: MapSubLocation, idx: number) {
 
 const LOC_THEATER_POOLS: Record<string, string[]> = {
   loc_garden: ['garden_hua', 'moon_feast', 'snow_plum'],
-  loc_dowager: ['cining_tea', 'garden_hua'],
+  loc_dowager: ['cining_tea'],
   loc_hospital: ['hospital_rain'],
   loc_eunuch: ['eunuch_auction'],
-  loc_queen: ['queen_audience', 'moon_feast'],
+  loc_queen: ['queen_audience'],
   loc_concubines: ['garden_hua', 'snow_plum'],
   loc_observatory: ['master_stars'],
   loc_prison: ['cold_palace'],
   loc_blackmarket: ['eunuch_auction', 'lantern_night'],
   loc_teahouse: ['actor_opera', 'lantern_night'],
   loc_academy: ['minister_meet'],
-  loc_villa: ['prince_villa', 'autumn_hunt']
+  loc_villa: ['prince_villa']
 };
 
 function blindExploreLoc() {
@@ -124,7 +124,8 @@ function blindExploreLoc() {
   if (loc.id === 'loc_emperor') return store.openSheet('yangxin_gate');
   if (!store.consumeAp(1)) return;
   if (store.discoverHiddenEnding(loc.id) || store.tryGroupEncounter(loc.id, undefined, true) || store.exploreCourt(loc.id)) return;
-  const pool = LOC_THEATER_POOLS[loc.id] || (loc.theater ? [loc.theater] : []);
+  const rawPool = LOC_THEATER_POOLS[loc.id] || (loc.theater ? [loc.theater] : []);
+  const pool = rawPool.filter((key) => store.canTriggerTheater(key));
   if (pool.length && Math.random() < 0.5) {
     const pick = pool[Math.floor(Math.random() * pool.length)];
     store.triggerTheater(pick);

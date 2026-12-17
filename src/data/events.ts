@@ -180,86 +180,86 @@ export const SCENES: Record<string, SceneTemplate> = {
       emperor_tea: {
         location: '养心殿 · 勤政前殿', bgKey: 'palace_hall',
         beats: [
-          { speaker: '萧景琰', sprite: 'emperor', text: '深夜仍来献茶？朕倒想听听，你对江南漕运折子有何高见。' },
-          { speaker: '旁白', sprite: 'emperor', text: '御案烛影摇曳，天子目光深沉如墨，正静待你的应对。' }
+          { speaker: '萧景琰', sprite: 'emperor', text: '这么晚还来献茶？朕倒想听听，你对近来江南漕运的折子有何见解。' },
+          { speaker: '旁白', sprite: 'emperor', text: '御案烛影摇曳，天子目光沉静如墨，正等着你的回话。' }
         ],
         choices: [
-          { label: '借策论切中时弊（心计检定）', fx: { favor: 7, prestige: 5, suspicion: 3 }, msg: '天子颔首赞许，圣宠与威望齐升' },
-          { label: '温言奉茶示弱藏拙（降忌惮）', fx: { favor: 5, suspicion: -6 }, msg: '帝王戒心顿消，留你伴驾片刻' },
-          { label: '顺势递话替娘家美言', fx: { family: 6, suspicion: 5 }, msg: '家族势力暗涨，但帝王微生警惕' }
+          { label: '就事论事略陈浅见，点到即止', fx: { favor: 5, prestige: 4, suspicion: 2 }, msg: '言辞有度未越本分，天子颔首听罢' },
+          { label: '温言奉茶示弱藏拙，不妄议朝政', fx: { favor: 4, suspicion: -5 }, msg: '进退合宜，帝王戒心稍缓' },
+          { label: '顺势提一句娘家近况，探听圣意', fx: { family: 5, suspicion: 4 }, msg: '顺势替母家递了话，但御前微生警觉' }
         ]
       },
       garden_hua: {
         location: '御花园 · 千秋亭梅林', bgKey: 'garden',
         beats: [
-          { speaker: '华贵妃 · 林疏影', sprite: 'hua', text: '哟，这不是新晋的小主么？梅林风寒，可别学某些人借病争宠。' },
-          { speaker: '柔嫔 · 苏婉清', sprite: 'rom_concubine', text: '（暗中拉你衣袖，微微摇头示意勿与她硬碰）' }
+          { speaker: '华贵妃 · 林疏影', sprite: 'hua', text: '哟，这不是新晋的小主么？园中风凉，可别学某些人动不动就托病避客。' },
+          { speaker: '柔嫔 · 苏婉清', sprite: 'rom_concubine', text: '（暗中轻轻扯了扯你的衣袖，微微摇头示意莫与她正面争执）' }
         ],
         choices: [
-          { label: '巧舌反讽，绵里藏针', fx: { prestige: 6, cunning: 4, favor: 3 }, msg: '四两拨千斤令华贵妃吃瘪，威望大涨' },
-          { label: '顺势落泪扮弱（假面演艺）', fx: { favor: 6, maskCrack: -4 }, msg: '恰逢御驾经过，圣宠提升' },
-          { label: '礼数周全退避，暗记其把柄', fx: { cunning: 5, mood: 4 }, msg: '全身而退并收获一则宫闱风声' }
+          { label: '含笑回敬一句，绵里藏针不失礼数', fx: { prestige: 5, cunning: 4 }, npcDelta: { id: 'hua', hostility: 4 }, msg: '不卑不亢接住话锋，既立了体面也惹对方不悦' },
+          { label: '垂眸依礼避让，维持温顺示弱的做派', fx: { maskCrack: -4, suspicion: -2, mood: -1 }, msg: '暂避锋芒，旁人挑不出半点礼数错处' },
+          { label: '借赏花转开话头，留心记下她随行宫人的动向', fx: { cunning: 5, mood: 3 }, npcDelta: { id: 'rom_concubine', bond: 4 }, msg: '全身而退，与苏婉清默契更深' }
         ]
       },
       queen_audience: {
         location: '凤仪宫 · 正殿请安', bgKey: 'palace_hall',
         beats: [
-          { speaker: '谢皇后', sprite: 'queen', text: '万寿节将近，六宫份例与贺礼皆需早作筹谋。你素来通透，可愿替本宫分忧？' }
+          { speaker: '谢皇后', sprite: 'queen', text: '近来六宫份例与时节用度事务繁杂，账目总要多核几遍。你平日细心，可愿替本宫搭把手？' }
         ],
         choices: [
-          { label: '欣然领命，借机翻阅六宫账册', fx: { prestige: 6, cunning: 5, silver: 60 }, msg: '深得中宫青眼，并获赏银 60 两' },
-          { label: '谦称才疏学浅，推举苏婉清同行', fx: { mood: 6, prestige: 3 }, msg: '与苏婉清羁绊加深，稳妥脱身' }
+          { label: '欣然领命，借协理之机细看各宫用度簿册', fx: { prestige: 5, cunning: 4, silver: 40 }, npcDelta: { id: 'queen', bond: 4 }, msg: '协理宫务井井有条，得中宫赏银 40 两' },
+          { label: '谦称资历尚浅，推举苏婉清一同协理分劳', fx: { mood: 5, prestige: 3 }, npcDelta: { id: 'rom_concubine', bond: 5 }, msg: '既不抢风头又卖了人情，安稳脱身' }
         ]
       },
       master_stars: {
         location: '观星台 · 浑天仪高台', bgKey: 'observatory',
         beats: [
-          { speaker: '国师 · 谢云鹤', sprite: 'rom_master', text: '紫微星畔客星初现。施主命格非凡，深夜登台，所求是恩宠，还是江山？' }
+          { speaker: '国师 · 谢云鹤', sprite: 'rom_master', text: '夜风寒重，高台清冷。施主此刻登台观星，是求心安，还是问前路？' }
         ],
         choices: [
-          { label: '求一纸吉兆谶语助我立威', fx: { prestige: 8, luck: 5 }, msg: '国师赠你星象吉签，初识谢云鹤' },
-          { label: '与国师清谈玄理，结为方外之交', fx: { mood: 10, talent: 5 }, msg: '心境澄明，国师羁绊大增' }
+          { label: '请国师指点一二岁时趋避之理', fx: { prestige: 5, luck: 4 }, npcDelta: { id: 'rom_master', bond: 4 }, msg: '国师赠你几句警世箴言，初识谢云鹤' },
+          { label: '只与国师品茗清谈，不问俗世荣辱', fx: { mood: 7, talent: 4 }, npcDelta: { id: 'rom_master', bond: 6 }, msg: '心境澄明，与谢云鹤相谈甚契' }
         ]
       },
       actor_opera: {
         location: '京城茶楼 · 梨园后台', bgKey: 'blackmarket',
         beats: [
-          { speaker: '名伶 · 柳惊鸿', sprite: 'rom_actor', text: '戏台上下皆是局。小主微服至此，是想听一曲《牡丹亭》，还是买一桩京城秘闻？' }
+          { speaker: '名伶 · 柳惊鸿', sprite: 'rom_actor', text: '台上一出戏，台下百样人。贵客微服至此，是想听半折《牡丹亭》，还是打听些坊间风声？' }
         ],
         choices: [
-          { label: '重金买下京城舆论风声（-50两）', fx: { silver: -50, popularity: 8, cunning: 5 }, msg: '初识柳惊鸿，民望与情报齐涨' },
-          { label: '请教梨园易容与水袖身段', fx: { beauty: 5, talent: 5 }, msg: '容貌与才艺精进，与柳惊鸿相谈甚欢' }
+          { label: '付银打点茶资，换几则京城坊间风声（-50两）', fx: { silver: -50, popularity: 5, cunning: 5 }, npcDelta: { id: 'rom_actor', bond: 4 }, msg: '摸清京城舆论动向，初识柳惊鸿' },
+          { label: '静听一曲并请教身段仪态', fx: { beauty: 4, talent: 4, mood: 3 }, npcDelta: { id: 'rom_actor', bond: 5 }, msg: '举止仪态更见风韵，与柳惊鸿相谈甚欢' }
         ]
       },
       minister_meet: {
         location: '青云书院 · 藏书竹亭', bgKey: 'garden',
         beats: [
-          { speaker: '寒门状元 · 裴清晏', sprite: 'rom_minister', text: '寒门子弟入仕维艰。阁下慷慨赠书资助，这份雪中送炭之情，清晏铭记于心。' }
+          { speaker: '寒门状元 · 裴清晏', sprite: 'rom_minister', text: '书院近来想刻一批寒门学子用的经史讲义，可惜束脩微薄。阁下既来访书亭，不知对时务文章可有兴趣？' }
         ],
         choices: [
-          { label: '资助银两结为前朝暗棋（-60两）', fx: { silver: -60, family: 8, prestige: 6 }, msg: '初识裴清晏，前朝暗棋落子' },
-          { label: '切磋时政策论，共议民生', fx: { talent: 6, popularity: 6 }, msg: '才艺与民间民望提升' }
+          { label: '匿名捐银助印讲义，结下一份书院善缘（-60两）', fx: { silver: -60, family: 5, popularity: 6 }, npcDelta: { id: 'rom_minister', bond: 6 }, msg: '雪中送炭资助寒门刻书，初识裴清晏' },
+          { label: '只就民生策论清谈半晌，不涉银钱往来', fx: { talent: 5, popularity: 4, mood: 3 }, npcDelta: { id: 'rom_minister', bond: 4 }, msg: '一番对答切中肯綮，才学与眼界皆进' }
         ]
       },
       prince_villa: {
-        location: '城郊别院 · 密室沙盘', bgKey: 'observatory',
+        location: '城郊别院 · 听竹水榭', bgKey: 'observatory',
         beats: [
-          { speaker: '靖安王 · 萧承曜', sprite: 'rom_prince', text: '宫墙之内步步杀机。这座别院的暗庄收益，本王愿与你三七分账——甚至共谋更大的局。' },
-          { speaker: '北狄质子 · 赫连烬', sprite: 'rom_hostage', text: '（倚窗把玩狼首银扣，琥珀色眼眸微微抬起）有意思，大周深宫竟有这等人物。' }
+          { speaker: '靖安王 · 萧承曜', sprite: 'rom_prince', text: '难得宫墙外清静片刻。城郊消息灵通，本王这处别院常有各路行商与异客落脚，阁下若有兴致，不妨坐下喝盏茶。' },
+          { speaker: '北狄质子 · 赫连烬', sprite: 'rom_hostage', text: '（倚在廊柱旁把玩狼首银扣，抬眸淡淡打量你一眼）大周宫里的人，倒比我想象中沉得住气。' }
         ],
         choices: [
-          { label: '收取暗庄分红，稳步积累私产', fx: { silver: 150, cunning: 4 }, msg: '暗庄分红入账 150 两，已解锁「赫连烬」' },
-          { label: '暗中试探兵权与边疆密报', fx: { military: 8, prestige: 5 }, msg: '宫禁兵权暗增，已解锁「赫连烬」' }
+          { label: '借茶局打听京城商路行情，顺手结识座中异客', fx: { silver: 60, cunning: 4 }, npcDelta: { id: 'rom_prince', bond: 4 }, msg: '摸清几条商路门道并顺手获利 60 两，已结识「赫连烬」' },
+          { label: '不动声色旁听边疆旧事，留心京畿局势', fx: { military: 4, cunning: 5 }, npcDelta: { id: 'rom_hostage', bond: 4 }, msg: '略知北境虚实与宗室动向，已结识「赫连烬」' }
         ]
       },
       cold_palace: {
         location: '冷宫偏门 · 残月枯井', bgKey: 'blackmarket',
         beats: [
-          { speaker: '禁军统领 · 陆沉舟', sprite: 'lu', text: '夜深露重，此处并非小主该来之地。若寻旧年秘辛……我替你把风一炷香。' }
+          { speaker: '禁军统领 · 陆沉舟', sprite: 'lu', text: '夜深露重，此处偏僻荒凉，并非主子久留之地。若有要事，末将只能替您守住巷口片刻。' }
         ],
         choices: [
-          { label: '搜查废妃遗留暗格', fx: { cunning: 7, military: 4 }, msg: '搜出前朝残信线索，与陆沉舟默契加深' },
-          { label: '将亲绣香囊赠予陆沉舟致谢', fx: { mood: 6, military: 6 }, msg: '陆沉舟收下香囊，兵权亲和度提升' }
+          { label: '趁巡防间隙细查偏院旧档残迹', fx: { cunning: 6, suspicion: 1 }, npcDelta: { id: 'lu', bond: 4 }, msg: '拾得几页前朝旧宫杂记，与陆沉舟默契加深' },
+          { label: '道谢后早早回宫，顺手递上一枚驱寒香囊', fx: { mood: 5, military: 3 }, npcDelta: { id: 'lu', bond: 6 }, msg: '陆沉舟微微颔首收下，夜巡时多添了几分照应' }
         ]
       }
     };
@@ -294,10 +294,10 @@ export const SPECIAL_EVENTS: SpecialEventConfig[] = [
       },
       {
         id: 'ev_poetry', tag: '御前雅集', title: '御前突发 · 飞花令斗诗',
-        desc: '圣上晚间雅兴大发，于御花园设「月」字飞花令，众妃争相吟咏，轮到你时已近尾声，满座目光齐刷刷投来。',
+        desc: '圣上晚间雅兴大发，于御花园设「月」字飞花令，众妃依次吟咏，轮到你时已近尾声，满座目光齐刷刷投来。',
         choices: [
-          { label: '引经据典惊艳四座，拔得头筹', fx: { favor: 8, talent: 5, silver: 100 }, log: '御前飞花令惊艳压倒群芳，获御赐百两黄金与圣宠。', toast: '满座喝彩！获御赐百两与圣宠（圣宠提升，才艺提升，+100两）' },
-          { label: '刻意藏拙，借机捧场让贤避锋芒', fx: { suspicion: -5, mood: 4 }, npcHostility: { id: 'hua', delta: -5 }, log: '飞花令上刻意藏拙避其锋芒，缓和了敌对妃嫔戒心。', toast: '低调避锋芒（忌惮-50，华贵妃敌意-50）' }
+          { label: '凝神接令对句，借典故稳妥过关', fx: { favor: 6, talent: 5, silver: 40 }, log: '御前飞花令应对得体，获御赐赏银与称许。', toast: '对句工稳得体，获赏银 40 两' },
+          { label: '刻意藏拙，借机捧场让贤避锋芒', fx: { suspicion: -5, mood: 4 }, npcHostility: { id: 'hua', delta: -5 }, log: '飞花令上刻意藏拙避其锋芒，缓和了敌对妃嫔戒心。', toast: '低调避锋芒，缓和了敌意与戒心' }
         ]
       },
       {
@@ -463,43 +463,43 @@ export const SPECIAL_EVENTS: SpecialEventConfig[] = [
         ]
       },
       {
-        id: 'ev_dragon_boat', tag: '节庆趣事', title: '宫中提前彩排 · 龙舟竞渡赌彩',
-        desc: '御湖畔太监宫女们正为端午龙舟试水，几位爱热闹的宗室与妃嫔私下设了小彩头，邀你押注助兴。',
+        id: 'ev_dragon_boat', tag: '节庆趣事', title: '端午彩排 · 御湖龙舟小彩',
+        desc: '御湖畔太监宫女们正为端午龙舟试水，几位爱热闹的宗室与妃嫔私下设了小彩头，邀你添份雅兴。',
         choices: [
-          { label: '押五十两给冷门黑马龙舟', cost: 50, fx: { silver: 140, luck: 5, mood: 6 }, log: '御湖押注黑马龙舟爆冷大胜，赢得满堂彩。', toast: '押中黑马大赚一笔！（净赚 90 两，福缘提升）' },
-          { label: '笑着陪看热闹，顺手结交宗室人脉', fx: { mood: 6, family: 4 }, log: '观龙舟试水时谈笑风生，拉近了与宗室勋贵的关系。', toast: '广结善缘（势力提升，心境+60）' }
+          { label: '出三十两添个小彩头，押给水势最稳的蓝旗龙舟', cost: 30, fx: { silver: 55, luck: 3, mood: 5 }, log: '御湖观龙舟试水小押一注，添了几分节庆欢喜。', toast: '蓝旗龙舟拔得彩头，净得小彩 25 两' },
+          { label: '笑着陪看热闹，顺手与宗室女眷叙旧', fx: { mood: 6, family: 4 }, log: '观龙舟试水时谈笑风生，拉近了与宗室女眷的情谊。', toast: '广结善缘，心境舒畅' }
         ]
       },
       {
         id: 'ev_qixi_needle', tag: '风雅巧艺', title: '七夕乞巧 · 月下穿针斗巧',
-        desc: '七夕良宵，宫中照例设月下穿针斗巧宴，拔得头筹者可得御赐巧果与锦缎。',
+        desc: '七夕良宵，宫中照例设月下穿针斗巧宴，胜出者可得御赐巧果与锦缎。',
         choices: [
-          { label: '凝神一针穿过九孔，技惊四座', fx: { beauty: 4, talent: 5, favor: 6, silver: 60 }, log: '七夕月下九孔穿针拔得头筹，名动六宫。', toast: '巧夺天工！（圣宠提升，才艺提升，容貌提升，+60两）' },
-          { label: '将亲手绣制的荷包悄悄赠予心上人', fx: { mood: 8 }, npcBond: { id: 'wen', delta: 8 }, log: '七夕夜暗赠亲绣荷包，情意愈深。', toast: '暗传心意（心境+80，温叙白好感提升）' }
+          { label: '凝神穿针应景，针脚细密不失体面', fx: { beauty: 3, talent: 5, favor: 5, silver: 40 }, log: '七夕月下穿针手法稳妥，得赏巧果与锦缎折银。', toast: '手法娴熟得赞，获赏折银 40 两' },
+          { label: '将亲手绣制的荷包悄悄赠予知己', fx: { mood: 7 }, npcBond: { id: 'wen', delta: 6 }, log: '七夕夜暗赠亲绣荷包，情意愈深。', toast: '暗传心意，情谊渐厚' }
         ]
       },
       {
         id: 'ev_old_nanny', tag: '先朝秘辛', title: '退隐老嬷嬷的临终忠告',
         desc: '曾在先帝身边伺候的老嬷嬷病重出宫前求见你一面，低声吐露了几条后宫保命铁律与先朝旧人脉。',
         choices: [
-          { label: '厚赐银两安顿其晚年，恭敬聆听教诲', cost: 40, fx: { cunning: 8, health: 4, luck: 5 }, log: '礼遇退隐老嬷嬷，获赠先朝保命心得。', toast: '获先朝秘辛（-40两，心计提升，福缘提升）' },
-          { label: '只礼貌致谢，不沾先朝旧事', fx: { suspicion: -4, mood: 3 }, log: '婉谢先朝旧闻，恪守本分。', toast: '安分守己（忌惮-40，心境+30）' }
+          { label: '厚赐银两安顿其晚年，恭敬聆听教诲', cost: 40, fx: { cunning: 7, health: 3, luck: 4 }, log: '礼遇退隐老嬷嬷，获赠先朝处世心得。', toast: '获先朝处世忠告，受益匪浅' },
+          { label: '只礼貌致谢，不沾先朝旧事', fx: { suspicion: -4, mood: 3 }, log: '婉谢先朝旧闻，恪守本分。', toast: '安分守己，远离旧事是非' }
         ]
       },
       {
         id: 'ev_grape_wine', tag: '异域进贡', title: '西域新贡 · 冰镇葡萄酒',
         desc: '西域使臣进贡百坛葡萄酒，圣上分赐各宫，你领到两坛极珍稀的夜光杯美酒。',
         choices: [
-          { label: '设小宴邀同盟姐妹与知己共饮赏月', fx: { mood: 9, prestige: 4 }, npcBond: { id: 'rom_concubine', delta: 8 }, log: '携西域美酒设月下小宴，后宫人缘大涨。', toast: '宾主尽欢（心境+90，威望提升，苏婉清好感提升）' },
-          { label: '借酒劲在御花园巧遇圣驾微醺撩拨', fx: { favor: 7, beauty: 3 }, log: '微醺海棠醉卧御花园，惹得圣上心动不已。', toast: '醉态娇媚动圣心（圣宠提升，容貌提升）' }
+          { label: '设小宴邀同盟姐妹与知己共饮赏月', fx: { mood: 8, prestige: 4 }, npcBond: { id: 'rom_concubine', delta: 7 }, log: '携西域美酒设月下小宴，后宫人缘大涨。', toast: '宾主尽欢，情谊更深' },
+          { label: '择一坛佳酿回敬御前，聊表谢恩之意', fx: { favor: 5, beauty: 2, suspicion: -2 }, log: '借西域贡酒回敬御前，得体周全。', toast: '进退合度，圣心颇慰' }
         ]
       },
       {
         id: 'ev_rain_wall', tag: '天灾应对', title: '连夜暴雨 · 宫墙坍塌渗水',
         desc: '一场急雨冲塌了偏殿一角宫墙，湿气极重，内务府推诿人手不足迟迟不来修缮。',
         choices: [
-          { label: '自掏五十两立刻请工匠连夜修妥', cost: 50, fx: { health: 6, mood: 5 }, log: '自费速修渗水宫墙，避免染上风寒。', toast: '偏殿焕然一新（-50两，体质+60，心境+50）' },
-          { label: '写一封文采斐然的奏折呈报御前诉苦', fx: { favor: 5, talent: 4, silver: 80 }, log: '借暴雨修墙呈上妙笔折子，圣上笑赏八十两修缮银。', toast: '圣上笑赏修缮银（圣宠提升，才艺提升，+80两）' }
+          { label: '自掏五十两请工匠尽快补砌，免得受潮生病', cost: 50, fx: { health: 6, mood: 5 }, log: '自费速修渗水宫墙，避免染上风寒。', toast: '偏殿修缮妥当，免受潮寒之苦' },
+          { label: '依宫规递单催办内务府，同时搬去东暖阁暂避湿气', fx: { prestige: 4, cunning: 4, silver: 30 }, log: '按宫规递单核验修缮账目，内务府不敢再敷衍并补发修补银。', toast: '按章办事，内务府速派人修缮并补发 30 两' }
         ]
       },
       {

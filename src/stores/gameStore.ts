@@ -51,6 +51,13 @@ import { availableStories, groupStoryAt, makeStoryNode, recordStoryOutcome, stor
 import { royalCompanion, royalInvitation, royalScenes } from '@/engine/royalRelationships';
 import { canOfferNpcFavor, goodwillAction, imperialBribeBlock, socialMood } from '@/engine/socialRules';
 import { drawDialogue } from '@/engine/dialogue';
+import {
+  adaptSpecialEvent,
+  adaptTheaterTemplate,
+  getTheaterChoiceCost,
+  isSceneEligible,
+  isSpecialEventEligible
+} from '@/engine/eventRules';
 import { treatPlayerPoison } from '@/engine/playerPoison';
 import { deepenTrust, nextRelationshipChapter, NPC_BUSINESSES, relationshipEndings } from '@/engine/relationships';
 import { requestCourtPlan } from '@/engine/ai';
@@ -1126,10 +1133,12 @@ export const useGameStore = defineStore('game', () => {
     if (!force && (actionOnCooldown(state, 'surprise-event') || Math.random() > 0.14)) return;
     lockAction(state, 'surprise-event', 6);
     const recent = state.recentSpecialIds || [];
-    const eligible = SPECIAL_EVENTS.filter(e=>dowagerAlive(state)||e.id!=='ev_dowager_test');
+    const eligible = SPECIAL_EVENTS.filter((e) => isSpecialEventEligible(state, e));
+    if (!eligible.length) return;
     let candidates = eligible.filter((e) => !recent.includes(e.id));
     if (!candidates.length) candidates = eligible;
-    const ev = candidates[Math.floor(Math.random() * candidates.length)];
+    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    const ev = adaptSpecialEvent(state, picked);
     state.recentSpecialIds = [ev.id, ...recent].slice(0, 8);
     activeSpecialEvent.value = ev;
     sfx('drama');
@@ -1358,11 +1367,17 @@ export const useGameStore = defineStore('game', () => {
   }
 
   // --- 剧场 ---
+  function canTriggerTheater(sceneKey: string) {
+    if (sceneKey === 'emperor_tea' || sceneKey === 'court_storm') return true;
+    return Boolean(SCENES[sceneKey]) && isSceneEligible(state, sceneKey);
+  }
+
   function triggerTheater(sceneKey: string) {
     if (sceneKey === 'emperor_tea' || sceneKey === 'court_storm') return openSheet('yangxin_gate');
+    if (!isSceneEligible(state, sceneKey)) return;
     const repeat = actionOnCooldown(state, `scene:${sceneKey}`);
     if (!repeat) lockAction(state, `scene:${sceneKey}`, 3);
-    const sc = SCENES[sceneKey] || SCENES.garden_hua;
+    const sc = adaptTheaterTemplate(state, SCENES[sceneKey] || SCENES.garden_hua);
     state.vn = {
       bgKey: sc.bgKey,
       location: sc.location,
@@ -1586,6 +1601,12 @@ export const useGameStore = defineStore('game', () => {
         rememberRun();
         addChronicle(state, c.msg, '情义已定');
       }
+    }
+    const cost = getTheaterChoiceCost(c);
+    if (cost > 0 && state.pc.silver < cost) {
+      sfx('warn');
+      showToast(`银两不足 ${cost} 两，无法选择此项`);
+      return;
     }
     sfx('reward');
     applyPcFx(c.fx);
@@ -2615,6 +2636,7 @@ export const useGameStore = defineStore('game', () => {
     requestNextMonth,
     startNextMonth,
     monthActionsLeft,
+    canTriggerTheater,
     triggerTheater,
     chooseTheaterOption,
     closeTheater,
