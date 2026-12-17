@@ -1,13 +1,14 @@
 import type { GameState } from '@/types/game';
 import { isLiving } from './vitals';
 import { coupBlock } from './palaceAccess';
+import { canBackCourt } from './officialStatus';
 
 export function hasEndingItem(state: GameState, id: string) {
   return state.items.some((item) => item.id === id && item.qty > 0);
 }
 
 export function trustedOfficials(state: GameState, threshold = 720) {
-  return state.courtOfficials.filter((official) => isLiving(state,official.id) && official.bond >= threshold && official.clanRel !== 'feud').length;
+  return state.courtOfficials.filter((official) => canBackCourt(official) && isLiving(state,official.id) && official.bond >= threshold).length;
 }
 
 export function hasSuccessionLead(state:GameState,support:number) {

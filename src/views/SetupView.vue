@@ -4,6 +4,7 @@ import { ChevronLeft, Dices } from 'lucide-vue-next';
 import { getHeadUrl, getSpriteUrl } from '@/data/assets';
 import { DOWAGER_PERSONALITIES, EMP_PERSONALITIES, LOOKS, ORIGINS, PC_PERSONALITIES, TRAITS } from '@/data/creation';
 import { RANKS } from '@/data/items';
+import { rollDowagerDestiny } from '@/engine/names';
 import { useGameStore } from '@/stores/gameStore';
 import type { Gender, Orientation } from '@/types/game';
 
@@ -37,8 +38,8 @@ const destiny = computed(() => {
     { label: '初始位分 / 银两', value: `${rank.name} · ${origin.silver}两`, detail: `月例 ${rank.salary} 两`, tone: 'sheet-gold' },
     { label: '真实性格底色', value: personality.name, detail: personality.desc },
     { label: `皇帝性格 · ${d.empAge}岁`, value: emperor.name, detail: emperor.desc, tone: 'sheet-jade' },
-    d.dowagerAlive === false ? { label:'慈宁宫', value:'太后已故', detail:'本朝无在世太后，无请安、懿旨保举与太后作保。', tone:'sheet-jade' } :
-      { label: `太后性格 · ${d.dowagerAge}岁`, value: dowager.name, detail: dowager.desc, tone: 'sheet-jade' },
+    d.dowagerAlive === false ? { label:'慈宁天命 · 随机', value:'太后已故', detail:'本朝无在世太后，无请安、懿旨保举与太后作保。', tone:'sheet-jade' } :
+      { label: `慈宁天命 · ${d.dowagerAge}岁`, value: '太后在世 · '+dowager.name, detail: dowager.desc, tone: 'sheet-jade' },
     { label: '天生词条（随机）', value: traits.map((entry) => entry.name).join(' · '), detail: traits.map((entry) => entry.desc).join('；') }
   ];
 });
@@ -61,6 +62,7 @@ function goBack() {
 
 function goNext() {
   store.sfx('click');
+  if(step.value===2&&draft.value.dowagerAlive===undefined)rollDowagerDestiny(draft.value);
   store.state.setupStep = step.value === 1 ? 2 : 3;
 }
 </script>
@@ -74,7 +76,7 @@ function goNext() {
       </button>
       <ol class="setup-step-list flex items-center gap-1 text-[11px] shrink-0">
         <li
-          v-for="(label, index) in (pc ? ['身世形象', '圣上太后', '天命定格'] : ['形象', '圣上', '天命'])"
+          v-for="(label, index) in (pc ? ['身世形象', '圣上设定', '天命定格'] : ['形象', '圣上', '天命'])"
           :key="label"
           class="setup-step-caption py-1 rounded-full whitespace-nowrap"
           :class="step === index + 1 ? 'cream-card font-bold' : 'ink-card opacity-80'"
@@ -134,7 +136,7 @@ function goNext() {
             <span class="text-[10px] truncate w-full text-center">{{ look.name }}</span>
           </button>
         </div>
-        <button class="setup-next" @click="goNext">下一步 · 设定圣上与太后 →</button>
+        <button class="setup-next" @click="goNext">下一步 · 设定圣上 →</button>
       </div>
 
       <div v-else class="setup-controls ink-card-strong rounded-3xl">
@@ -158,11 +160,7 @@ function goNext() {
             </button>
           </div>
         </div>
-        <label class="text-[11px] flex items-center gap-2 text-[#F5DC9F]">慈宁宫开局
-          <select v-model="draft.dowagerFate" aria-label="太后开局状态" class="setup-input flex-1" @change="draft.dowagerAlive = draft.dowagerFate === 'alive' ? true : draft.dowagerFate === 'deceased' ? false : Math.random() >= Math.min(.55,.14+Math.max(0,draft.empAge-22)*.014)">
-            <option value="random">随天命 · 可能在世或已故</option><option value="alive">太后在世</option><option value="deceased">太后已故</option>
-          </select>
-        </label>
+        <p class="text-[11px] text-[#F5DC9F]/80">慈宁宫境况将于下一步随天命揭晓。</p>
         <button class="setup-next" @click="goNext">下一步 · 摇骰定天命 →</button>
       </div>
     </div>

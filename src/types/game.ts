@@ -213,9 +213,12 @@ export interface Apprenticeship {
 }
 
 export interface CourtOfficial {
-  officeId?: string;
-  vacancyTurn?: number;
   personality?: string;
+  career?: {
+    status: 'serving' | 'dismissed' | 'retired'; grade: number; ability: number; reputation: number;
+    merit: number; trust: number; scandal: number; patronage: number; lastReview: number; lastChange: number;
+    formerTitle?: string; reinstated?: boolean; vacancyFilled?: boolean; history: { turn: number; text: string }[];
+  };
   health?: number; deceased?: boolean; met?: boolean; lastSeenTurn?: number; temperament?: string;
   id: string;
   name: string;
@@ -384,6 +387,7 @@ export interface RumorEntry {
 }
 
 export interface SetupDraft {
+  /** Legacy preset field; the fate is now rolled during creation. */
   dowagerFate?: 'random' | 'alive' | 'deceased';
   dowagerAlive?: boolean;
   pcName: string;

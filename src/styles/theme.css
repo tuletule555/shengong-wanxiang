@@ -226,7 +226,15 @@ img {
       }
     }
 
-    .is-immersive body { background: var(--phone-bg); }
+    html.is-immersive {
+      background-color: var(--phone-bg);
+      background-image: var(--immersive-scene, none);
+      background-size: cover;
+      background-position: center bottom;
+      background-repeat: no-repeat;
+      min-height: 100lvh;
+    }
+    .is-immersive body { background: transparent; }
     html.is-immersive body #app {
       --frame-gutter: 0px;
       --frame-bottom: 0px;

@@ -3,6 +3,7 @@ import { ENDINGS } from './events';
 import { ENDING_EPILOGUES } from './flavor';
 
 const scenes: Record<string, [string, string, string]> = {
+  end_natural: ['chamber', '守灯人', '窗纸将明，灯油恰好用尽。守灯的人没有立刻换灯，只把你昨晚翻过的那一页，轻轻夹好。'],
   end_poison: ['chamber', '青黛', '宫门内等了一夜。守在床前的人最后一次问，该把灯挪去哪里。'],
   end_murder: ['hospital', '温叙白', '药房的原簿与那日在翠微宫用过的食具被一同封存。再开案时，你已听不见来人唤你。'],
   end_execution: ['palace_hall', '宣旨内侍', '内侍读完最后一道旨，才发现袖中抄错了一个时辰。他将稿纸收起，没人再问。'],

@@ -29,12 +29,15 @@ const hint=(id='wen',name='顾怀川',temperament='principled',approach='learnin
   attributes:{insight:650,tact:520,resolve:720,integrity:850,ambition:430,greed:170,loyalty:650,empathy:600,discretion:620}});
 
 describe('开局太后生死',()=>{
-  it('天命能产生在世与已故，显式设定不会被掷骰覆盖',()=>{
+  it('天命能产生在世与已故，旧预设的生死选项不能覆盖随机',()=>{
     const s=createInitialGameState();let i=0;
     const rng=()=>[.1,.2,.01,.01,.1,.8,.7,.6,.5,.4,.3][i++%11];
     rollDestinyDraft(s.setupDraft,rng);expect(s.setupDraft.dowagerAlive).toBe(false);
-    s.setupDraft.dowagerFate='alive';i=0;rollDestinyDraft(s.setupDraft,rng);expect(s.setupDraft.dowagerAlive).toBe(true);
+    s.setupDraft.dowagerFate='alive';i=0;rollDestinyDraft(s.setupDraft,rng);expect(s.setupDraft.dowagerAlive).toBe(false);
+    expect(s.setupDraft.dowagerFate).toBe('random');
     s.setupDraft.dowagerFate='deceased';i=0;rollDestinyDraft(s.setupDraft,rng);expect(s.setupDraft.dowagerAlive).toBe(false);
+    const aliveRoll=[.1,.2,.01,.99,.1,.8,.7,.6,.5,.4,.3];i=0;
+    rollDestinyDraft(s.setupDraft,()=>aliveRoll[i++%aliveRoll.length]);expect(s.setupDraft.dowagerAlive).toBe(true);
   });
   it('太后已故无法见面、出行、作保、参加往来，佛堂仍然可存在',()=>{
     const s=game();s.dowager.alive=false;syncDowager(s);
@@ -78,7 +81,7 @@ describe('开局太后生死',()=>{
     restoreSnapshot(loaded,old);expect(dowagerAlive(loaded)).toBe(true);expect(loaded.npcs.find(n=>n.id==='dowager')!.unlocked).toBe(true);
   });
   it('新开局会执行选择，不能直接打开已故太后详情或付银请其保举',()=>{
-    setActivePinia(createPinia());const g=useGameStore();g.state.setupDraft.dowagerFate='deceased';g.enterPalaceFromSetup();
+    setActivePinia(createPinia());const g=useGameStore();g.state.setupDraft.dowagerAlive=false;g.enterPalaceFromSetup();
     expect(g.dowagerAlive).toBe(false);g.prologueOpen=false;g.guideOpen=false;g.closeSheet();
     g.openSheet('npc_detail',{npcId:'dowager'});expect(g.activeSheet).toBeNull();
     g.state.pc.rankIdx=6;g.state.pc.monthsInRank=24;g.state.pc.prestige=1000;g.state.queenState={status:'vacant',holderName:'',holderNpcId:'',vacantMonths:12};

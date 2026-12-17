@@ -119,7 +119,7 @@ describe('成年私语、朝臣边界与宫中生死',()=>{
  it('御药案有资历、门路和在任支持门槛，不能单击杀帝也不能用保结代刷筹备',()=>{
   const s=state();expect(beginMortalPlan(s)).not.toContain('已记下');
   Object.assign(s.pc,{rankIdx:4,cunning:950,ruthless:850,suspicion:100});s.year=8;s.coup.empWeakened=true;
-  s.courtOfficials.slice(0,2).forEach(o=>o.bond=850);s.items.find(i=>i.cat==='毒药秘药')!.qty=1;
+  s.courtOfficials.slice(0,2).forEach(o=>{o.bond=850;o.clanRel='neutral';});s.items.find(i=>i.cat==='毒药秘药')!.qty=1;
   expect(mortalPlanBlock(s)).toBe('');expect(beginMortalPlan(s)).toContain('计划已记下');
   expect(s.emp.deceased).not.toBe(true);
   expect(answerMortalPlot(s,'backer')).toContain('不能代替');
@@ -132,7 +132,7 @@ describe('成年私语、朝臣边界与宫中生死',()=>{
  });
  it('两段准备均完成后，御药案仍须经过三段时序，支持者倒台会熔断',()=>{
   const s=state();Object.assign(s.pc,{rankIdx:4,cunning:990,ruthless:900,suspicion:0});s.year=8;s.coup.empWeakened=true;
-  s.courtOfficials.slice(0,2).forEach(o=>o.bond=900);s.items.find(i=>i.cat==='毒药秘药')!.qty=1;
+  s.courtOfficials.slice(0,2).forEach(o=>{o.bond=900;o.clanRel='neutral';});s.items.find(i=>i.cat==='毒药秘药')!.qty=1;
   beginMortalPlan(s);const plot=lifeCycle(s).plot!;plot.progress=2;
   s.month+=2;progressLife(s);expect(plot.stage).toBe(1);expect(s.emp.deceased).not.toBe(true);
   s.courtOfficials[0].deceased=true;s.month+=2;progressLife(s);expect(plot.status).toBe('stopped');

@@ -5,7 +5,7 @@ import {initializeStartingAbilities,conceptionChance} from '@/engine/startingBal
 import {applyFx} from '@/engine/formulas';
 import {lifeCycle,progressLife,succeedEmperor,treatIllness} from '@/engine/mortality';
 import {ageWorldOneYear,healthCeiling,isLiving,setVitalHealth,vitalHealth} from '@/engine/vitals';
-import {fillOfficialVacancies,officeHolder} from '@/engine/officeSuccession';
+import {reviewCourtPersonnel} from '@/engine/courtPersonnel';
 import {accrueLoanInterest,buyOrReopenShop,settleEstateMonth,monthlyAllowance} from '@/engine/economy';
 import {canHoldRegency,hasSuccessionLead,trustedOfficials} from '@/engine/endings';
 import {hasCourtAlly,seniorRankSupport,coupBlock} from '@/engine/palaceAccess';
@@ -91,13 +91,13 @@ describe('数值与长年生存回归',()=>{
   s.pc.prestige=950;s.courtOfficials.slice(0,3).forEach(o=>{o.bond=800;o.clanRel='ally';});
   expect(hasSuccessionLead(s,1000)).toBe(true);expect(hasSuccessionLead(s,990)).toBe(false);
  });
- it('在任官员离世三个月后补缺，故人、人情、婚约与新任分开',()=>{
+ it('在任官员离世后岁首补缺，故人、人情、婚约与新任分开',()=>{
   const s=game(),old=s.courtOfficials[0];old.deceased=true;old.bond=950;old.clanRel='inlaw';old.dirtFound=true;
-  fillOfficialVacancies(s);expect(officeHolder(s,old.id)).toBeUndefined();s.month+=2;fillOfficialVacancies(s);expect(s.courtOfficials).toHaveLength(16);
-  s.month++;fillOfficialVacancies(s);const next=officeHolder(s,old.id)!;
+  reviewCourtPersonnel(s);expect(s.courtOfficials).toHaveLength(16);s.year=2;s.month=1;s.xun=0;reviewCourtPersonnel(s);
+  const next=s.courtOfficials.find(o=>o.id.startsWith('new_off_'))!;
   expect(next.id).not.toBe(old.id);expect(next.bond).toBeLessThan(200);expect(next.clanRel).toBe('neutral');expect(next.dirtFound).toBe(false);
-  fillOfficialVacancies(s);expect(s.courtOfficials).toHaveLength(17);
-  const save=game();restoreSnapshot(save,createSnapshot(s,'office'));expect(officeHolder(save,old.id)?.id).toBe(next.id);
+  reviewCourtPersonnel(s);expect(s.courtOfficials).toHaveLength(17);
+  const save=game();restoreSnapshot(save,createSnapshot(s,'office'));expect(save.courtOfficials.some(o=>o.id===next.id)).toBe(true);
  });
  it('新帝不继承先帝亲密关系，旧妃不进入子辈绿头牌，太妃可以继续宫务',()=>{
   const s=game();lifeCycle(s).successionPending=true;s.children=[{...s.children[0],age:12,health:750,support:1000,gender:'male'}];s.otherHeirs=[];

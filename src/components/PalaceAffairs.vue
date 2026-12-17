@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { X } from 'lucide-vue-next';
+import { getHeadUrl } from '@/data/assets';
 import { useGameStore } from '@/stores/gameStore';
 import { banquetThemes, oldTieStories, palaceDuties, palaceStyles, pactTerms, petitions, type BanquetTheme, type PetitionTemplate } from '@/data/palaceLife';
 import { callFavor, cancelBanquet, ensurePalaceLife, householdAction, observePerson, pactAction, personAvailable, personName, personRoster, petitionAction, prepareBanquet, resolveOldTie, secretAction } from '@/engine/palaceLife';
@@ -14,7 +15,11 @@ const w = computed(() => s.value.life);
 const tab = ref(store.activeSheet?.props.tab ?? 'petitions');
 const selected = ref(store.activeSheet?.props.person ?? '');
 const status = ref('');
-const tabs = [ ['petitions', '来信与旧约'], ['secrets', '密卷查证'], ['pacts', '往来人情'], ['banquet', '宴席'], ['household', '宫苑章法'], ['ties', '故人回响'] ];
+const tabs = [ ['petitions', '来信旧约','灯下展信，事事有回音'], ['secrets', '密卷查证','耳闻未可信，旁证方成卷'], ['pacts', '往来人情','一诺有期，人情有价'], ['banquet', '小宴雅集','写一封帖，赴一场相逢'], ['household', '宫苑章法','择人任事，理一宫起居'], ['ties', '故人回响','旧日种因，今日闻声'] ];
+const chapter = computed(()=>tabs.find(([key])=>key===tab.value)??tabs[0]);
+const counts = computed<Record<string,number>>(()=>({petitions:active.value.length,secrets:w.value.secrets.filter(c=>c.status==='open').length,
+  pacts:w.value.pacts.filter(p=>p.status==='active').length,banquet:w.value.banquet&&['preparing','playing'].includes(w.value.banquet.status)?1:0,
+  household:0,ties:w.value.oldTies.filter(t=>t.status==='pending').length}));
 const known = computed(() => personRoster(s.value).filter(p => p.known && personAvailable(s.value, p.id)));
 const adults = computed(() => known.value.filter(p => p.age >= 18));
 const person = computed(() => selected.value && known.value.some(p => p.id === selected.value) ? selected.value : adults.value[0]?.id ?? '');
@@ -46,21 +51,25 @@ const seasonLine = computed(() => s.value.month <= 2 || s.value.month === 12 ? '
 </script>
 
 <template>
-  <header class="p-4 border-b border-[var(--sheet-border)] shrink-0 flex items-center justify-between gap-2">
-    <div><h2 class="font-serif-cn text-base font-bold">宫中往来</h2><p class="text-[11px] sheet-muted mt-1">{{ seasonLine }}</p></div>
-    <button aria-label="关闭" class="p-1.5 rounded-full parchment-subcard" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+ <div class="palace-affairs">
+  <header class="affairs-heading">
+    <div class="affairs-heading-copy"><h2 class="font-serif-cn font-bold text-base">宫中往来</h2><p class="sheet-muted text-[10.5px] mt-1">{{ seasonLine }}</p></div>
+    <button aria-label="关闭宫中往来" class="affairs-close" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
   </header>
-  <nav class="flex gap-1.5 px-3 py-2 overflow-x-auto shrink-0 thin-scroll border-b border-[var(--sheet-border)]" aria-label="宫中往来分类">
-    <button v-for="[key, label] in tabs" :key="key" class="rounded-full px-3 py-1.5 text-xs whitespace-nowrap" :class="tab === key ? 'cream-card font-bold' : 'parchment-subcard'" @click="tab = key; status = ''">{{ label }}</button>
+  <nav class="affairs-index" aria-label="宫中往来分类">
+    <button v-for="[key,label] in tabs" :key="key" :aria-current="tab===key?'page':undefined" :aria-label="label" class="parchment-subcard" @click="tab=key;status=''">
+      {{ label }}<span v-if="counts[key]" class="index-count">{{ counts[key] }}</span>
+    </button>
   </nav>
-  <div class="p-3 min-h-0 overflow-y-auto thin-scroll space-y-3 text-xs leading-relaxed">
-    <p v-if="status" class="p-3 rounded-xl parchment-subcard sheet-jade" role="status">{{ status }}</p>
+  <div class="affairs-pages thin-scroll space-y-3 text-xs leading-relaxed" :key="tab">
+    <div class="affairs-page-title sheet-muted">{{ chapter[2] }}</div>
+    <p v-if="status" class="affairs-receipt" role="status">{{ status }}</p>
 
     <template v-if="tab === 'petitions'">
       <p class="sheet-muted">不应承便没有失约之责。应下以后，须留出时间把事情真正办完。最多同时承接两桩请托。</p>
       <div v-if="!active.length" class="parchment-subcard p-4 rounded-2xl">今日没有待回的私信。不妨去见见故人，也可静候下一旬的风声。</div>
       <article v-for="p in active" :key="p.id" class="parchment-subcard p-3 rounded-2xl space-y-2">
-        <div class="flex justify-between gap-2"><strong class="font-serif-cn">{{ title(p.template) }} · {{ names(p.actor) }}</strong><span class="sheet-muted whitespace-nowrap">{{ stateName[p.status] }} · 余 {{ due(p) }} 旬</span></div>
+        <div class="letter-heading"><img :src="getHeadUrl(known.find(who=>who.id===p.actor)?.sprite??'maid_qingdai')" alt="" /><div><span class="letter-from">{{ names(p.actor) }} 来笺</span><strong class="font-serif-cn">{{ title(p.template) }}</strong></div><span class="letter-deadline">{{ stateName[p.status] }}<br />余 {{ due(p) }} 旬</span></div>
         <p>{{ p.text }}</p>
         <p class="sheet-muted">{{ petitions[p.template as PetitionTemplate].boundary }}</p>
         <button class="affair-button primary" @click="store.readPalacePetition(p.id)">展信 · 听完原委</button>
@@ -131,7 +140,7 @@ const seasonLine = computed(() => s.value.month <= 2 || s.value.month === 12 ? '
       <article v-else class="parchment-subcard p-3 rounded-2xl space-y-3">
         <strong class="font-serif-cn">筹一场小宴</strong><p class="sheet-muted">半年最多一次。筹备 1行动，基础90两，至少下旬开席。宾客可能拒绝，同席也未必同心。</p>
         <select v-model="theme" class="affair-select w-full" aria-label="宴会主题"><option v-for="(t, key) in banquetThemes" :key="key" :value="key">{{ t.title }}</option></select>
-        <div class="flex flex-wrap gap-2"><button v-for="p in invitations" :key="p.id" class="affair-button" :class="{ primary: guests.includes(p.id) }" @click="toggleGuest(p.id)">{{ guests.includes(p.id) ? '✓ ' : '' }}{{ p.name }}</button></div>
+        <div class="affairs-guests"><button v-for="p in invitations" :key="p.id" class="affair-button guest-card" :class="{ primary: guests.includes(p.id) }" :aria-pressed="guests.includes(p.id)" @click="toggleGuest(p.id)"><img :src="getHeadUrl(p.sprite)" alt="" /><span>{{ p.name }}<small>{{ guests.includes(p.id) ? '已入请帖' : '候选宾客' }}</small></span></button></div>
         <p class="sheet-muted">已邀 {{ guests.length }}/4 位，至少两位。朝臣须交情450且主角达到嫔位才肯赴席，御前须依召见与宴帖安排。</p>
         <div class="grid grid-cols-1 gap-2"><select v-model="seating" class="affair-select" aria-label="安排座次"><option value="harmony">依旧交排座，先留情面</option><option value="bold">交错排座，让少往来者邻席</option></select><select v-model="program" class="affair-select" aria-label="安排节目"><option value="plain">清茶小叙</option><option value="poetry">糊名评诗 · 加25两</option><option value="music">隔帘听曲 · 加25两</option></select><select v-model="security" class="affair-select" aria-label="安排安防"><option value="ordinary">照例查验</option><option value="careful">加验名簿、封存原件 · 加35两</option></select></div>
         <button class="affair-button primary w-full" @click="act(() => prepareBanquet(s, theme, guests, seating, program, security))">写帖备席 · {{ 90 + (program === 'plain' ? 0 : 25) + (security === 'careful' ? 35 : 0) }}两</button>
@@ -164,6 +173,7 @@ const seasonLine = computed(() => s.value.month <= 2 || s.value.month === 12 ? '
       </article>
     </template>
   </div>
+ </div>
 </template>
 
 <style scoped>
@@ -171,4 +181,22 @@ const seasonLine = computed(() => s.value.month <= 2 || s.value.month === 12 ? '
 .affair-button:disabled { opacity: .42; cursor: default; }
 .affair-button.primary { background: #294c42; color: #fbf4e4; border-color: #294c42; }
 .affair-select { min-width: 0; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--sheet-border); background: var(--sheet-bg, #f5eddc); color: var(--sheet-text, #352e28); }
+
+.palace-affairs { display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;color:var(--sheet-text); }
+.affairs-heading { display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px;border-bottom:1px solid var(--sheet-border);flex:none; }
+.affairs-heading-copy { min-width:0; }.affairs-close { padding:4px;flex:none; }
+.affairs-index { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:12px 16px;border-bottom:1px solid var(--sheet-border);flex:none; }
+.affairs-index button { display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 4px;border-radius:999px;font-size:11px;line-height:1.5;min-height:34px; }
+.affairs-index button[aria-current] { background:var(--set-primary);border-color:var(--set-primary);color:var(--set-primary-text);font-weight:700; }
+.index-count { font-size:9px;opacity:.8; }
+.affairs-pages { min-height:0;min-width:0;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px;font-size:12px;line-height:1.8; }
+.affairs-page-title { font-size:10.5px;margin-bottom:10px; }
+.affair-button { min-height:38px;border-radius:999px;padding:8px 10px;line-height:1.65;font-size:11px;background:var(--sheet-card);color:var(--sheet-text);border-color:var(--sheet-border); }
+.affair-button.primary { background:var(--set-primary);border-color:var(--set-primary);color:var(--set-primary-text); }
+.affair-select { min-height:40px;border-radius:12px;font-size:12px;background:var(--sheet-card);color:var(--sheet-text); }
+.letter-heading { display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--sheet-border);margin-bottom:10px; }.letter-heading>img { width:40px;height:40px;object-fit:cover;object-position:top;border-radius:12px;border:1px solid var(--sheet-border); }.letter-heading>div { flex:1;min-width:0; }.letter-heading strong { display:block;font-size:13px; }.letter-from { font-size:10px;color:var(--sheet-sub); }.letter-deadline { font-size:10px;color:var(--sheet-sub);text-align:right;line-height:1.7; }
+.affairs-receipt { padding:12px;border:1px solid var(--sheet-border);border-radius:12px;background:var(--sheet-card);color:var(--accent-jade); }
+.affairs-guests { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-height:220px;overflow-y:auto;padding:2px; }.guest-card { display:flex;align-items:center;text-align:left;gap:7px;padding:7px;border-radius:12px;min-width:0; }.guest-card img { width:27px;height:32px;border-radius:7px;object-fit:cover;object-position:top;flex:none; }.guest-card span { min-width:0;overflow-wrap:anywhere; }.guest-card small { display:block;font-size:9px;opacity:.65; }
+@container affairs (max-width:400px) { .affairs-guests { grid-template-columns:repeat(2,minmax(0,1fr)); }.affairs-pages { padding:13px; }.affairs-index { padding-inline:13px;gap:6px; } }
+@media(max-height:560px) { .affairs-heading { padding-block:10px; }.affairs-heading p { display:none; }.affairs-index { padding-block:7px;gap:5px; }.affairs-index button { padding-block:5px;min-height:29px; }.affairs-page-title { display:none; } }
 </style>

@@ -1,7 +1,7 @@
 import { progressLife, considerSeparation, lifeCycle } from './mortality';
 import { ageWorldOneYear, setVitalHealth, vitalId, isLiving } from './vitals';
-import { fillOfficialVacancies } from './officeSuccession';
 import { startingAbilities } from './startingBalance';
+import { reviewCourtPersonnel } from './courtPersonnel';
 import { rollHomeVisit } from './imperialHome';
 import { recallExpiredOuting } from './outerAccess';
 import { imperialVisit } from './imperialVisits';
@@ -797,7 +797,6 @@ export function advanceXun(
   }
 
   progressLife(state);
-  if(state.xun===0)fillOfficialVacancies(state);
   considerSeparation(state);
   if(state.pc.health<=0){
     const murdered=state.lifeCycle?.plot?.kind==='separate'&&state.lifeCycle.plot.status==='completed';
@@ -806,6 +805,7 @@ export function advanceXun(
     return result;
   }
   const hadPoison = state.playerPoison && state.playerPoison.nextTurn <= currentTurn(state);
+  reviewCourtPersonnel(state);
   const fatalPoison = progressPlayerPoison(state);
   if (fatalPoison) {
     result.fatalEndingId = 'end_murder';
@@ -1137,6 +1137,9 @@ export function launchSecondGen(
   state.apprentices = {};
   state.life = emptyPalaceLife();
   state.courtOfficials = state.courtOfficials.filter(o => !o.id.startsWith('pupil_'));
+  for(const official of state.courtOfficials)if(official.career){
+    official.career.lastReview=0;official.career.lastChange=currentTurn(state);
+  }
   state.dialogueHistory = {};
   state.playerPoison = null;
   state.relationships = {};

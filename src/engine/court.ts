@@ -1,6 +1,7 @@
 import { changeMask, maskWait } from './appearances';
 import { setVitalHealth, vitalHealth, isLiving } from './vitals';
 import { monthlyAllowance } from './economy';
+import { isServingOfficial } from './officialStatus';
 import { breakPact, neutralPact } from './palaceLife';
 import { recordTablet, matchesEmperor } from './imperialAudience';
 import { afterEffect } from './scores';
@@ -66,7 +67,7 @@ function targetFor(state: GameState, actorId: string, action: string, preferred:
   switch (COURT_ACTIONS[action].target) {
     case 'self': return actorId;
     case 'official': {
-      const choices = state.courtOfficials.filter((item) => isLiving(state,item.id) && (action === 'courtier' ||
+      const choices = state.courtOfficials.filter((item) => isServingOfficial(item) && isLiving(state,item.id) && (action === 'courtier' ||
         !state.court.marriageClaims[item.id] &&
         !state.children.some((child) => isLiving(state,child.id) && [item.heirMatch.boy, item.heirMatch.girl].includes(child.spouse))));
       const connected = choices.find((item) => action === 'marriage' && (actor.allies[item.id] || 0) >= 45);
@@ -95,6 +96,7 @@ function validAction(state: GameState, actorId: string, actionId: string, target
   if (!reserved && (a.ap < action.ap || action.item && !a.inventory[action.item])) return false;
   if (outer.has(action.location) && a.passUntil < turn) return false;
   if (action.target === 'rival' && (target === actorId || !isActive(state, target))) return false;
+  if (action.target === 'official' && !state.courtOfficials.some(o=>o.id===target&&isServingOfficial(o))) return false;
   if (target === 'pc' && action.hostile) {
     const serious = seriousAttacks.has(actionId);
     if (actionOnCooldown(state, 'court-attack') || serious && actionOnCooldown(state, 'court-serious-attack')) return false;
@@ -119,7 +121,7 @@ function validAction(state: GameState, actorId: string, actionId: string, target
     case 'adoption': return a.profile.rankIdx >= 3 && !state.court.adoptionClaims[target] &&
       state.otherHeirs.some((heir) => heir.id === target && !heir.deceased && heir.adoptable && !heir.adopted);
     case 'audit': return a.evidence.includes(target) &&
-      state.courtOfficials.some((official) => isLiving(state,official.id) && ['刑律藩镇', '钱粮御史'].includes(official.faction) && (a.allies[official.id] || 0) >= 40) && (target === 'pc'
+      state.courtOfficials.some((official) => isServingOfficial(official) && official.power>=40 && isLiving(state,official.id) && ['刑律藩镇', '钱粮御史'].includes(official.faction) && (a.allies[official.id] || 0) >= 40) && (target === 'pc'
       ? state.estate.shops.some((shop) => shop.owned && shop.status === 'open')
       : Object.values(state.court.actors[target]?.shops || {}).includes('open'));
     case 'bribe': {
@@ -150,7 +152,7 @@ function validAction(state: GameState, actorId: string, actionId: string, target
       a.profile.military >= 700 && a.profile.rankIdx >= 4 && turn - a.lastCoup >= 36 &&
       state.court.current?.plots.some((plot) => plot.actor === actorId && plot.stage >= 2 &&
         plot.status !== 'failed' && plot.steps[2] === 'coup') === true &&
-      state.courtOfficials.filter((officer) => isLiving(state,officer.id) && (a.allies[officer.id] || 0) >= 60).length >= 2;
+      state.courtOfficials.filter((officer) => isServingOfficial(officer) && officer.power>=40 && isLiving(state,officer.id) && (a.allies[officer.id] || 0) >= 60).length >= 2;
     default: return true;
   }
 }
