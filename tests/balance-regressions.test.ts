@@ -15,9 +15,16 @@ import {lifeCatalog} from '@/engine/courtLife';
 import {crisisBacker} from '@/engine/crisis';
 import {pupilStatus,supportPupil} from '@/engine/courtCareers';
 import {prospects} from '@/data/courtCareers';
+import {createPinia,setActivePinia} from 'pinia';
+import {useGameStore} from '@/stores/gameStore';
+import {decideLegacy,legacySteps} from '@/engine/legacies';
 
 function game(){const s=createInitialGameState();initCourt(s,false,'balance-regression');return s;}
 describe('数值与长年生存回归',()=>{
+ it('自然死亡可以真正进入终局剧场，不会被资格校验挡住或误写为服毒',()=>{
+  setActivePinia(createPinia());const g=useGameStore();g.state.pc.age=80;g.state.pc.health=0;
+  g.advanceXun();expect(g.state.terminal?.endId).toBe('end_natural');expect(g.state.vn?.event).toBe('ending');
+ });
  it('已故学生不能再受资助或重新入仕，耗尽体质的月末也记自然终章',()=>{
   const s=game(),p=prospects[0];lifeCycle(s).supporting![p.id].deceased=true;
   const silver=s.pc.silver;expect(pupilStatus(s,p).fundBlock).toContain('已逝');supportPupil(s,p.id,'fund');expect(s.pc.silver).toBe(silver);
@@ -39,6 +46,23 @@ describe('数值与长年生存回归',()=>{
   }
   const saved=game();restoreSnapshot(saved,createSnapshot(a,'interest'));const debt=saved.estate.debt;
   accrueLoanInterest(saved);expect(saved.estate.debt).toBe(debt);
+ });
+ it('旧版账簿已经计过的当月利息不会因升级再扣一次',()=>{
+  const s=game();s.estate.debt=100;s.estate.collectedMonth=s.year*12+s.month;
+  const snapshot=createSnapshot(s,'old-interest');snapshot.schemaVersion=7;snapshot.payload.schemaVersion=7;
+  restoreSnapshot(s,snapshot);accrueLoanInterest(s);expect(s.estate.debt).toBe(100);
+  s.month++;accrueLoanInterest(s);expect(s.estate.debt).toBe(110);
+ });
+ it('三条多年事业的最早年月来自真实阶段记录，分别至11、20、30年',()=>{
+  for(const [route,years] of [['school',[2,6,11]],['river',[3,8,14,20]],['archive',[5,12,20,30]]] as const){
+   const s=game();Object.assign(s.pc,{silver:100000,cunning:1000,talent:1000,prestige:1000,popularity:1000,suspicion:0});
+   s.courtOfficials.forEach(o=>{o.bond=900;o.clanRel='ally';});s.npcs.find(n=>n.id==='wen')!.bond=900;
+   s.estate.shops.forEach(shop=>{shop.owned=true;shop.status='open';});s.relationships.wen={trust:10,stage:4,lastChapterTurn:0,committed:true};
+   s.year=years[0];s.month=1;
+   for(const year of years){const step=legacySteps(s).find(x=>x.key==='legacy:'+route)!;
+    expect(step.nextYear).toBe(year);s.year=year;s.month=step.chapter.month;expect(decideLegacy(s,step.key,0).block).toBeUndefined();
+   }
+  }
  });
  it('已经营业的商号不重复收费',()=>{
   const s=game(),silver=s.pc.silver;expect(buyOrReopenShop(s,'silk').ok).toBe(false);expect(s.pc.silver).toBe(silver);

@@ -62,8 +62,8 @@ export function resolveSecret(s: GameState, id: string, stage: number, index: nu
   n.hostility = Math.max(0, n.hostility - 40);
   if (stage === 2) {
     p.committed = true;
-    return id === 'concubine_shen' ? '她把你的名字刻进书版，约好来年起逢春在你的茶楼刊诗。待才艺达到920，忌惮不高于30，可在功成身退时赴约。' :
-      '她将红线绕在你腕上，约好来年起逢秋携密道图和1800两赴江南。待忌惮不高于30，可在功成身退时赴约。';
+    return id === 'concubine_shen' ? '她把你的名字刻进书版，约好来年起逢春在你的茶楼刊诗。待才艺达到920，忌惮不高于300，可在功成身退时赴约。' :
+      '她将红线绕在你腕上，约好来年起逢秋携密道图和1800两赴江南。待忌惮不高于300，可在功成身退时赴约。';
   }
   if (index === 0) {
     s.pc.popularity = Math.min(1000, s.pc.popularity + 4);

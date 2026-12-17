@@ -2144,7 +2144,8 @@ export const useGameStore = defineStore('game', () => {
     }
     if (state.pc.health > 0) return true;
     const murdered = !!state.playerPoison;
-    openEndingSettlement(murdered ? 'end_murder' : 'end_poison',
+    const natural=state.pc.age>=65 || (state.lifeCycle?.records.pc?.illness??0)>0;
+    openEndingSettlement(murdered ? 'end_murder' : natural ? 'end_natural' : 'end_poison',
       murdered ? '翠微宫的症候出自暗害，太医院终究未能救回。' : '体质耗尽，本世落幕。', true);
     return false;
   }
@@ -2171,7 +2172,7 @@ export const useGameStore = defineStore('game', () => {
     }
     const restoredPower = endId === 'end_unveil' && state.storyHistory.mandate?.result === 'council' &&
       regencyScene(state, 'council')?.choices.length === 2;
-    if (finish && endId && !restoredPower && !['end_execution', 'end_poison', 'end_murder', 'end_cold_palace', 'end_prison_debt',
+    if (finish && endId && !restoredPower && !['end_execution', 'end_poison', 'end_murder', 'end_natural', 'end_cold_palace', 'end_prison_debt',
       'end_tunnel', 'end_emperor_female', 'end_dowager_regent'].includes(endId) &&
       !evaluateQualifiedEndings(state).some((entry) => entry.id === endId)) return showToast('此时尚未具备结局条件。');
     if (finish && ['end_guardian', 'end_unveil', 'end_two_courts', 'end_dowager_peace'].includes(endId)) state.pc.rankIdx = 8;

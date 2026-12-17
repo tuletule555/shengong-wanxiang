@@ -16,7 +16,7 @@ import type { GameSettings, GameState, SaveSnapshot } from '@/types/game';
 
 import { courtTurn, emptyCourt } from './courtPlan';
 
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
 
 export function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
@@ -442,7 +442,8 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   if (state.crisis.active && typeof p.crisis?.lastStartedTurn !== 'number') {
     state.crisis.lastStartedTurn = courtTurn(state);
   }
-  if (p.estate) state.estate = { ...state.estate, ...p.estate, interestMonth:p.estate.interestMonth };
+  if (p.estate) state.estate = { ...state.estate, ...p.estate,
+    interestMonth:p.estate.interestMonth??((p.schemaVersion??snap.schemaVersion??0)<8?p.estate.collectedMonth||undefined:undefined) };
   if (p.pregnancy) state.pregnancy = { ...state.pregnancy, ...p.pregnancy };
   state.consort = { ...createConsortState(), ...p.consort };
   state.homeVisit = p.homeVisit;
