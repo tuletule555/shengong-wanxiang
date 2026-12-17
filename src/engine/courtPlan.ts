@@ -104,8 +104,9 @@ function addActors(state: GameState, births: CourtBirth[]) {
   }
 }
 
-export function initCourt(state: GameState, aiEnabled = false, id: string = globalThis.crypto?.randomUUID?.() || String(Date.now())) {
-  state.court = emptyCourt(id, aiEnabled);
+export function initCourt(state: GameState, aiEnabled = false, id?: string) {
+  const runId = id || globalThis.crypto?.randomUUID?.() || String(Date.now());
+  state.court = emptyCourt(runId, aiEnabled);
   const births = creationPool(state);
   addActors(state, births);
   courtFact(state, { actor: 'pc', target: '', kind: 'birth', detail: '新人入宫，六宫重排座次。', public: true });

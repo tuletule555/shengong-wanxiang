@@ -5,7 +5,6 @@ import type {
   GameState,
   SavesMap
 } from '@/types/game';
-import { createSnapshot } from '@/engine/stateFactory';
 import { computeRunAchievements } from '@/engine/progression';
 import { RANKS } from '@/data/items';
 
@@ -49,17 +48,18 @@ export function savePresets(presets: CreationPreset[]): void {
   safeSet(STORE_PRESETS, presets);
 }
 
-export function loadSavesMap(stateForSeed?: GameState): SavesMap {
+export function loadSavesMap(): SavesMap {
   const m = safeGet<SavesMap | null>(STORE_SAVES, null);
-  if (m && typeof m === 'object') return m;
-  const seeded: SavesMap = {
-    auto: stateForSeed ? createSnapshot(stateForSeed, '初始年度自动存档') : null,
+  if (m && typeof m === 'object') {
+    // Older builds seeded this slot before the player started a game.
+    return m.auto?.label === '初始年度自动存档' ? { ...m, auto: null } : m;
+  }
+  return {
+    auto: null,
     slot1: null,
     slot2: null,
     slot3: null
   };
-  safeSet(STORE_SAVES, seeded);
-  return seeded;
 }
 
 export function persistSavesMap(map: SavesMap): void {

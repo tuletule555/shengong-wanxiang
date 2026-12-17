@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { BookOpen, ChevronLeft, ChevronRight, Cpu, Crown, Palette, Play, Save, ScrollText, SlidersHorizontal } from 'lucide-vue-next';
+import { BookOpen, ChevronLeft, ChevronRight, Cpu, Crown, Download, LogOut, Maximize, Minimize, Palette, Play, Save, ScrollText, SlidersHorizontal } from 'lucide-vue-next';
 import { API_PROVIDERS, PROTOCOLS } from '@/data/apiProviders';
 import { ENDINGS } from '@/data/events';
 import { computeRunAchievements } from '@/engine/progression';
 import { AudioEngine } from '@/services/audio';
+import { gameDisplay, installGame, toggleFullscreen } from '@/services/displayMode';
 import { useGameStore } from '@/stores/gameStore';
 import type { ApiProfile, BgmTrackId, FontSizeMode, LayoutMode, SavesMap, ThemeMode } from '@/types/game';
 
 const store = useGameStore();
+const { fullscreenAvailable, inFullscreen, installed, installPrompt } = gameDisplay;
 const pc = computed(() => store.isPcMode);
 const menuIcons: Record<string, typeof BookOpen> = {
   history: ScrollText,
@@ -100,6 +102,22 @@ function goBack() {
     store.state.settingsLevel = 1;
   } else {
     store.returnFromSettings();
+  }
+}
+
+async function changeFullscreen() {
+  try {
+    await toggleFullscreen();
+  } catch {
+    store.showToast('当前浏览器无法切换全屏。');
+  }
+}
+
+async function promptInstall() {
+  try {
+    await installGame();
+  } catch {
+    store.showToast('安装提示无法打开，可使用浏览器菜单安装游戏。');
   }
 }
 
@@ -497,6 +515,29 @@ const slotDefs: { key: keyof SavesMap; title: string }[] = [
         </div>
       </section>
     </div>
+    <footer class="settings-footer px-4 py-2.5 border-t border-[var(--set-border)] shrink-0">
+      <div class="max-w-5xl mx-auto flex flex-wrap justify-end gap-2">
+        <button
+          v-if="installPrompt && !installed"
+          class="px-3 py-2 rounded-xl modern-btn-soft text-xs font-semibold flex items-center gap-1.5"
+          @click="promptInstall"
+        >
+          <Download class="w-4 h-4" />安装游戏
+        </button>
+        <button
+          v-if="fullscreenAvailable && !installed"
+          class="px-3 py-2 rounded-xl modern-btn-soft text-xs font-semibold flex items-center gap-1.5"
+          @click="changeFullscreen"
+        >
+          <Minimize v-if="inFullscreen" class="w-4 h-4" />
+          <Maximize v-else class="w-4 h-4" />
+          {{ inFullscreen ? '退出全屏' : '沉浸全屏' }}
+        </button>
+        <button class="px-3 py-2 rounded-xl modern-btn-danger text-xs font-semibold flex items-center gap-1.5" @click="store.exitGame()">
+          <LogOut class="w-4 h-4" />退出游戏
+        </button>
+      </div>
+    </footer>
   </div>
 </template>
 
@@ -506,5 +547,8 @@ const slotDefs: { key: keyof SavesMap; title: string }[] = [
   grid-template-columns: 1fr minmax(0, auto) 1fr;
   align-items: center;
   gap: 6px;
+}
+.settings-footer {
+  background: var(--set-header);
 }
 </style>

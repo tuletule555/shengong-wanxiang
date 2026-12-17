@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { BookOpen, FolderOpen, MonitorSmartphone, Music, Settings, VolumeX } from 'lucide-vue-next';
-import { XUN_NAMES } from '@/data/items';
 import { useGameStore } from '@/stores/gameStore';
+import type { SavesMap } from '@/types/game';
 
 const store = useGameStore();
-const latest = computed(() => store.savesMap.auto || store.savesMap.slot1 || store.savesMap.slot2 || store.savesMap.slot3);
-const continueLabel = computed(() => latest.value?.summary || `${store.state.era}${store.state.year}年${store.state.month}月${XUN_NAMES[store.state.xun]}`);
+const slots: (keyof SavesMap)[] = ['auto', 'slot1', 'slot2', 'slot3'];
+const continueSlot = computed(() => slots.find((slot) => store.savesMap[slot]));
+const latest = computed(() => continueSlot.value ? store.savesMap[continueSlot.value] : null);
 
 function continueLatest() {
-  const { auto, slot1, slot2, slot3 } = store.savesMap;
-  const key = auto ? 'auto' : slot1 ? 'slot1' : slot2 ? 'slot2' : slot3 ? 'slot3' : null;
-  if (key) store.loadFromSlot(key);
-  else store.setTab('chamber');
+  if (continueSlot.value) store.loadFromSlot(continueSlot.value);
 }
 </script>
 
@@ -48,8 +46,8 @@ function continueLatest() {
         <button class="title-action title-start cream-card font-serif-cn font-bold text-base tracking-widest" @click="store.startSetup()">
           {{ store.isPcMode ? '开启新局 · 选秀创世' : '开启新局' }}
         </button>
-        <button class="title-action title-continue ink-card-strong text-xs font-medium" @click="continueLatest">
-          继续游历（{{ continueLabel }}）
+        <button v-if="latest" class="title-action title-continue ink-card-strong text-xs font-medium" @click="continueLatest">
+          继续游历（{{ latest.summary }}）
         </button>
         <div class="grid grid-cols-2 gap-2.5">
           <button class="title-action ink-card-strong flex items-center justify-center gap-1.5 text-xs" @click="store.setTab('load')">

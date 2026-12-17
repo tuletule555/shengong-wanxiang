@@ -229,7 +229,7 @@ export const useGameStore = defineStore('game', () => {
   }, { flush: 'sync' });
 
   // Reactive wrappers around localStorage data so views update immediately
-  const savesMap = ref<SavesMap>(loadSavesMap(state));
+  const savesMap = ref<SavesMap>(loadSavesMap());
   const dynastyHistory = ref<DynastyHistoryRecord[]>(loadDynastyHistory());
   const creationPresets = ref<CreationPreset[]>(loadPresets());
 
@@ -354,6 +354,13 @@ export const useGameStore = defineStore('game', () => {
     syncBgForTab(target);
   }
 
+  function exitGame() {
+    if (previousTab.value !== 'title' && state.court.current && !state.terminal && state.settings.autoSave) {
+      saveToSlot('auto', '退出前自动存档');
+    }
+    setTab('title');
+  }
+
   function syncBgForTab(tab: MainTab) {
     if (tab === 'title') updateBg('title', false);
     else if (tab === 'load' || tab === 'setup') updateBg('chamber', false);
@@ -416,11 +423,11 @@ export const useGameStore = defineStore('game', () => {
 
   // --- 存档与历史 ---
   function refreshSaves() {
-    savesMap.value = loadSavesMap(state);
+    savesMap.value = loadSavesMap();
   }
 
   function saveToSlot(slotKey: keyof SavesMap, label?: string) {
-    const m = loadSavesMap(state);
+    const m = loadSavesMap();
     m[slotKey] = createSnapshot(
       state,
       label || (slotKey === 'auto' ? '自动存档' : `手动存档 ${slotKey.replace('slot', '')}`)
@@ -432,7 +439,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function loadFromSlot(slotKey: keyof SavesMap) {
-    const m = loadSavesMap(state);
+    const m = loadSavesMap();
     const snap = m[slotKey];
     if (!snap) return showToast('该槽位尚无存档');
     pendingGeneration = null;
@@ -448,7 +455,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function deleteSlot(slotKey: keyof SavesMap) {
-    const m = loadSavesMap(state);
+    const m = loadSavesMap();
     m[slotKey] = null;
     persistSavesMap(m);
     savesMap.value = m;
@@ -1593,6 +1600,7 @@ export const useGameStore = defineStore('game', () => {
     startSetup,
     openSettings,
     returnFromSettings,
+    exitGame,
     syncBgForTab,
     openSheet,
     closeSheet,

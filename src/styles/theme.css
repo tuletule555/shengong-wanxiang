@@ -164,9 +164,12 @@ img {
     }
     #app {
       --frame-gutter: 12px;
+      --frame-top: max(var(--frame-gutter), env(safe-area-inset-top));
+      --frame-bottom: max(var(--frame-gutter), env(safe-area-inset-bottom));
       display: grid;
       place-items: center;
-      padding: var(--frame-gutter);
+      padding: var(--frame-top) max(var(--frame-gutter), env(safe-area-inset-right))
+        var(--frame-bottom) max(var(--frame-gutter), env(safe-area-inset-left));
       height: 100dvh;
     }
     .font-serif-cn { font-family: var(--font-serif); }
@@ -175,7 +178,7 @@ img {
     .app-shell {
       width: 100%;
       max-width: 416px;
-      height: min(868px, calc(100dvh - 2 * var(--frame-gutter)));
+      height: min(868px, calc(100dvh - var(--frame-top) - var(--frame-bottom)));
       background: var(--phone-bg);
       border-radius: 38px;
       box-shadow: 0 28px 65px -16px rgba(12, 24, 22, 0.36), 0 0 0 8px rgba(255, 255, 255, 0.48);
@@ -194,15 +197,29 @@ img {
     }
     body.is-pc .app-shell {
       max-width: 1360px;
-      height: min(860px, calc(100dvh - 2 * var(--frame-gutter)));
+      height: min(860px, calc(100dvh - var(--frame-top) - var(--frame-bottom)));
       border-radius: 24px;
       box-shadow: 0 30px 72px -18px rgba(10, 20, 18, 0.42), 0 0 0 1px rgba(223, 199, 147, 0.35);
     }
 
     @media (max-width: 520px) {
       #app { --frame-gutter: 0px; }
-      .app-shell { max-width: 100%; height: 100dvh; border-radius: 0; box-shadow: none; }
+      .app-shell {
+        max-width: 100%;
+        height: calc(100dvh - var(--frame-top) - var(--frame-bottom));
+        border-radius: 0;
+        box-shadow: none;
+      }
     }
+
+    .is-immersive body { background: var(--phone-bg); }
+    html.is-immersive body #app { --frame-gutter: 0px; }
+    .is-immersive .app-shell {
+      height: calc(100dvh - var(--frame-top) - var(--frame-bottom));
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .is-immersive body.is-pc .app-shell { max-width: 100%; }
 
     #view-root { min-width: 0; }
     #app-shell :focus-visible {
