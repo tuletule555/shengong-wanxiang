@@ -73,6 +73,7 @@ onUnmounted(() => {
     class="game-overlay absolute inset-0 z-40 flex flex-col overflow-hidden bg-black"
   >
     <img :src="getBgUrl(vn.bgKey)" alt="" class="absolute inset-0 w-full h-full object-cover anim-kenburns" />
+    <div v-if="vn.artKey" class="absolute inset-0 bg-[#0c1818]/50" />
     <div
       class="absolute inset-0"
       style="background: linear-gradient(180deg, rgba(12,18,16,0.45) 0%, rgba(12,18,16,0.12) 45%, rgba(10,16,14,0.82) 100%);"
@@ -109,6 +110,8 @@ onUnmounted(() => {
       class="relative z-20 mt-auto min-h-0 overflow-y-auto thin-scroll space-y-2.5"
       :class="store.isPcMode ? 'max-w-3xl mx-auto w-full pb-6 px-4' : 'p-3 pb-5'"
     >
+      <img v-if="vn.artKey" :src="'./assets/vignettes/' + vn.artKey + '.svg'" alt="灯下小景"
+        class="w-32 h-20 @sm:w-48 @sm:h-28 object-cover rounded-xl ml-auto border border-[#DFC793]/35" />
       <div class="ink-card-strong rounded-2xl p-4 space-y-1.5">
         <div class="inline-block px-3 py-0.5 rounded-full cream-card text-xs font-bold font-serif-cn">
           {{ beat.speaker }}

@@ -44,6 +44,7 @@ export function officialGiftBlock(official: CourtOfficial, state?: GameState) {
 }
 
 export function servantBribeBlock(state: GameState, servant: PalaceServant) {
+  if(servant.deceased)return '此人已经离世。';
   if (servant.bribe >= 100) return '此人已经尽力为你办事。';
   if (servant.greed <= 55) return '她更看重本宫主位的信任，银钱收买不动。';
   const p = state.life?.people[servant.id];

@@ -71,7 +71,7 @@ function targetFor(state: GameState, actorId: string, action: string, preferred:
     }
     case 'servant': return pick(state.palaceServants, rng)?.id || '';
     case 'heir': return pick(state.otherHeirs.filter((heir) => action === 'flatter' ||
-      heir.adoptable && !heir.adopted && !state.court.adoptionClaims[heir.id]), rng)?.id || '';
+      !heir.deceased && heir.adoptable && !heir.adopted && !state.court.adoptionClaims[heir.id]), rng)?.id || '';
     case 'rival': {
       const queen = state.queenState.holderNpcId;
       if (action === 'impeach') return state.pc.rankIdx === 7 ? 'pc' : queen;
@@ -113,7 +113,7 @@ function validAction(state: GameState, actorId: string, actionId: string, target
       return !state.court.marriageClaims[target] && (a.allies[target] || 0) >= 45 &&
         state.otherHeirs.some((child) => child.motherNpcId === actorId && child.age >= 15 && !child.spouse);
     case 'adoption': return a.profile.rankIdx >= 3 && !state.court.adoptionClaims[target] &&
-      state.otherHeirs.some((heir) => heir.id === target && heir.adoptable && !heir.adopted);
+      state.otherHeirs.some((heir) => heir.id === target && !heir.deceased && heir.adoptable && !heir.adopted);
     case 'audit': return a.evidence.includes(target) &&
       state.courtOfficials.some((official) => ['刑律藩镇', '钱粮御史'].includes(official.faction) && (a.allies[official.id] || 0) >= 40) && (target === 'pc'
       ? state.estate.shops.some((shop) => shop.owned && shop.status === 'open')

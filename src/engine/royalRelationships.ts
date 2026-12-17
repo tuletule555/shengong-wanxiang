@@ -12,8 +12,8 @@ function isRelatedToPlayer(state: GameState, id: string) {
 
 export function royalCompanion(state: GameState, id: string) {
   if (state.pc.age < 18 || state.pc.rankIdx >= 8 || state.crisis.active) return undefined;
-  const npc = state.npcs.find((entry) => entry.id === id && entry.id.startsWith('court_consort_') && entry.gender === 'male');
-  const heir = state.otherHeirs.find((entry) => entry.id === id && entry.age >= 18 && !entry.spouse &&
+  const npc = state.npcs.find((entry) => entry.id === id && !entry.deceased && entry.id.startsWith('court_consort_') && entry.gender === 'male');
+  const heir = state.otherHeirs.find((entry) => entry.id === id && !entry.deceased && entry.age >= 18 && !entry.spouse &&
     !entry.adopted && entry.motherNpcId !== 'pc' && entry.motherName !== state.pc.name && !isRelatedToPlayer(state, id));
   const person = npc ?? heir;
   if (!person || person.age < 18 || (npc && (!canSocializeWithNpc(state, npc) || npc.hostility >= 300))) return undefined;

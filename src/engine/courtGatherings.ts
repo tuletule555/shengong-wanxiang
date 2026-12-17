@@ -14,11 +14,11 @@ export const gatheringCatalogs={consorts:consortEnsembles,attendants:attendantEn
 function people(s:GameState,kind:GatheringKind,location:string,sub?:number){
   if(kind==='daily')return [];
   if(kind==='attendants') {
-    const staff=s.palaceServants.filter(p=>location==='loc_eunuch'||
+    const staff=s.palaceServants.filter(p=>!p.deceased&&(location==='loc_eunuch'||
       location==='loc_emperor'&&['ps_lidequan','ps_zhanggong'].includes(p.id)||
       location==='loc_queen'&&['ps_cuiwei','ps_zhougugu'].includes(p.id)||
-      location==='loc_dowager'&&p.id==='ps_guimomo');
-    const own=location==='loc_home'?s.servants:location==='loc_eunuch'?s.servants.filter(p=>p.id!=='s1'):[];
+      location==='loc_dowager'&&p.id==='ps_guimomo'));
+    const own=location==='loc_home'?s.servants.filter(p=>!p.deceased):location==='loc_eunuch'?s.servants.filter(p=>!p.deceased&&p.id!=='s1'):[];
     return [...staff,...own];
   }
   return s.npcs.filter(n=>isActiveConsort(s,n)&&(

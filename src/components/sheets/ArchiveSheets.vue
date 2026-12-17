@@ -109,6 +109,7 @@ const unmarriedKids = computed(() => store.state.children.filter((c) => c.age >=
 
 function officialAction(act: 'clan' | 'befriend' | 'perk' | 'impeach' | 'investigate') {
   const o = official.value;
+  if(o?.deceased)return;
   if (!o) return;
   if (act === 'impeach' && !canBorrowImpeachment.value) {
     return store.showToast('借刀参劾须达到妃位，并与该官员交情达到 500 或握有其把柄。');
@@ -252,6 +253,7 @@ const palaceSv = computed(() =>
 
 function palaceSvAction(act: 'bribe' | 'perk' | 'li_mood' | 'li_whisper') {
   const s = palaceSv.value;
+  if(s?.deceased)return;
   if (!s) return;
   if (act === 'bribe') {
     const block = servantBribeBlock(store.state, s);
@@ -411,6 +413,7 @@ const otherHeir = computed(() =>
 
 function bondOtherHeir() {
   const h = otherHeir.value;
+  if(h?.deceased)return;
   if (!h || h.adopted || store.state.court.adoptionClaims[h.id]) return;
   if (h.bond >= 1000) return store.showToast('与这位皇嗣已十分亲近。');
   if (!store.startTimedAction(`heir-visit:${h.id}`, 3)) return;
@@ -480,6 +483,7 @@ function adoptOtherHeir() {
       </div>
 
       <button v-if="npc.id !== 'emperor' && store.lifeEpisode(npc.id)" class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openLifeEpisode(npc.id)">听其说一桩事 · {{ store.lifeEpisode(npc.id) }}（1 AP）</button>
+      <button v-if="npc.id !== 'emperor' && !store.privateBlock(npc.id)" class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openPrivate(npc.id)">相约灯下独坐（1 AP）</button>
       <p v-if="promiseHint(store.state, npc.id)" class="sheet-muted">{{ promiseHint(store.state, npc.id) }}</p>
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openPalaceAffairs('pacts', npc.id)">往来小记 · 察人识性</button>
       <div v-if="npc.id === 'emperor'" class="space-y-2">
@@ -564,6 +568,12 @@ function adoptOtherHeir() {
         </div>
       </div>
 
+      <section v-if="!official.deceased" class="parchment-subcard rounded-2xl p-3 space-y-2">
+        <div class="sheet-muted">{{ store.officialTemper(official.id) }} · 公务与私交各守边界</div>
+        <button v-if="!store.officialFlirtBlock(official.id)" class="py-2 rounded-full parchment-subcard w-full" @click="store.flirtOfficial(official.id)">言外试意（1 AP · 可能被拒）</button>
+        <button v-if="store.officialInvitation(official.id)" class="py-2 rounded-full parchment-subcard w-full" @click="store.openOfficialChapter(official.id)">赴廊下私约（1 AP）</button>
+        <button v-if="!store.privateBlock(official.id)" class="py-2 rounded-full parchment-subcard w-full" @click="store.openPrivate(official.id)">相约灯下独坐（1 AP）</button>
+      </section>
       <OfficialBrief :official="official" />
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openPalaceAffairs('pacts', official.id)">察人 · 议约 · 旧日人情</button>
       <div class="parchment-subcard rounded-2xl p-3 space-y-1">
@@ -749,6 +759,7 @@ function adoptOtherHeir() {
         <button class="py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="bondOtherHeir">
           送教具叙礼（1 AP）
         </button>
+        <button v-if="!store.privateBlock(otherHeir.id)" class="py-2 rounded-full parchment-subcard" @click="store.openPrivate(otherHeir.id)">灯下相伴（1 AP）</button>
         <button v-if="store.canPrivatelyMeetRoyal(otherHeir.id)" class="py-2 rounded-full parchment-subcard font-bold"
           @click="store.speakWithRoyalCompanion(otherHeir.id)">长亭叙话</button>
         <button v-if="store.hasRoyalInvitation(otherHeir.id)" class="py-2 rounded-full parchment-subcard font-bold"

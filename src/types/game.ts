@@ -172,6 +172,7 @@ export interface MapLocation {
 }
 
 export interface NpcState {
+  health?: number; deceased?: boolean;
   gender?: Gender;
   orientation?: Orientation;
   id: string;
@@ -212,6 +213,7 @@ export interface Apprenticeship {
 }
 
 export interface CourtOfficial {
+  health?: number; deceased?: boolean; met?: boolean; lastSeenTurn?: number; temperament?: string;
   id: string;
   name: string;
   title: string;
@@ -231,6 +233,7 @@ export interface CourtOfficial {
 }
 
 export interface PalaceServant {
+  age?:number; health?:number; deceased?:boolean;
   id: string;
   name: string;
   title: string;
@@ -248,6 +251,7 @@ export interface PalaceServant {
 }
 
 export interface ServantState {
+  age?:number; health?:number; deceased?:boolean;
   id: string;
   name: string;
   role: string;
@@ -273,6 +277,7 @@ export interface RecruitableServant {
 }
 
 export interface HeirState {
+  deceased?: boolean;
   id: string;
   name: string;
   title: string;
@@ -294,6 +299,7 @@ export interface HeirState {
 }
 
 export interface OtherHeirState {
+  health?: number; deceased?: boolean;
   orientation?: Orientation;
   id: string;
   name: string;
@@ -391,6 +397,7 @@ export interface SetupDraft {
 }
 
 export interface PcState {
+  courtesyTitle?: string;
   name: string;
   gender: Gender;
   age: number;
@@ -422,6 +429,7 @@ export interface PcState {
 }
 
 export interface EmperorState {
+  deceased?: boolean;
   health: number;
   reserve: number;
   taste: number;
@@ -581,9 +589,11 @@ export interface TheaterState {
   npcId?: string;
   relationshipStage?: number;
   cast?: { name: string; sprite: string }[];
+  artKey?: string;
+  intimacy?: {id:string;imperial:boolean;step:number;turn:number};
   lifeStep?: number;
   gathering?: { kind: 'consorts' | 'attendants' | 'daily'; index: number; cast: string[]; location: string; step: number };
-  event?: 'palace_petition' | 'palace_banquet' | 'home_visit' | 'gathering' | 'life' | 'regency' | 'private' | 'legacy' | 'birthday' | 'annual_review' | 'court_mini' | 'branch' | 'ending';
+  event?: 'palace_petition' | 'palace_banquet' | 'intimacy' | 'official_bond' | 'succession' | 'home_visit' | 'gathering' | 'life' | 'regency' | 'private' | 'legacy' | 'birthday' | 'annual_review' | 'court_mini' | 'branch' | 'ending';
   ending?: { endId: string; epilogue: string };
   royalVow?: { id: string; stage: number };
   branch?: { id: string; node: string; audience?: boolean };
@@ -636,6 +646,7 @@ export interface FixedAnnualEventConfig {
 }
 
 export interface GameState {
+  lifeCycle?: import('@/engine/mortality').LifeCycle;
   homeVisit?: import('@/engine/imperialHome').HomeVisit;
   poetryContest?: import('@/engine/poetryContest').PoetryContest;
   schemaVersion: number;

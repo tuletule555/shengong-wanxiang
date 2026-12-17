@@ -352,6 +352,7 @@ export function createSnapshot(state: GameState, label: string, now: Date = new 
       pregnancy: state.pregnancy,
       consort: state.consort,
       homeVisit: state.homeVisit,
+      lifeCycle: state.lifeCycle,
       actionReadyTurns: state.actionReadyTurns,
       poetryContest: state.poetryContest,
       storyHistory: state.storyHistory,
@@ -439,6 +440,7 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   if (p.pregnancy) state.pregnancy = { ...state.pregnancy, ...p.pregnancy };
   state.consort = { ...createConsortState(), ...p.consort };
   state.homeVisit = p.homeVisit;
+  state.lifeCycle = p.lifeCycle;
   state.actionReadyTurns = { ...p.actionReadyTurns };
   state.poetryContest = p.poetryContest;
   state.storyHistory = { ...p.storyHistory };

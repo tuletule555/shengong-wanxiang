@@ -25,8 +25,8 @@ export function personRoster(s: GameState) {
   for (const n of s.npcs) add(canonicalPerson(s, n.id), n.id === 'emperor' ? s.emp.name : n.name,
     n.id === 'emperor' ? 'sovereign' : n.id === 'dowager' ? 'royal' : n.group === 'harem' || n.id === 'rom_concubine' ? 'consort' : n.group === 'servant' ? 'retainer' : 'companion', n.age, n.unlocked, n.sprite);
   for (const n of s.courtOfficials) add(n.id, n.name, 'official', n.age, true, n.sprite);
-  for (const n of s.servants) add(n.id, n.name, 'retainer', 24, true, n.sprite);
-  for (const n of s.palaceServants) add(n.id, n.name, 'attendant', 30, n.isSpy || n.bribe > 0 || n.master === 'pc' || !!s.life?.people[n.id]?.met, n.sprite);
+  for (const n of s.servants) add(n.id, n.name, 'retainer', n.age??24, true, n.sprite);
+  for (const n of s.palaceServants) add(n.id, n.name, 'attendant', n.age??30, n.isSpy || n.bribe > 0 || n.master === 'pc' || !!s.life?.people[n.id]?.met, n.sprite);
   for (const n of s.children) add(n.id, n.name, n.age >= 18 ? 'royal' : 'child', n.age, true, s.pc.lookId);
   for (const n of s.otherHeirs) add(canonicalPerson(s, n.id), n.name, 'royal', n.age, true, n.sprite);
   for (const p of prospects) add(p.id, p.name, 'pupil', p.age + s.year - 1, !!s.apprentices[p.id], p.sprite);
@@ -46,6 +46,7 @@ export function personAvailable(s: GameState, id: string, known = true) {
   id = canonicalPerson(s, id);
   const n = personRoster(s).find(p => p.id === id);
   if (!n || known && !n.known) return false;
+  if([...s.npcs,...s.courtOfficials,...s.palaceServants,...s.servants,...s.children,...s.otherHeirs].some(p=>p.id===id&&p.deceased))return false;
   const actor = s.court.actors[id];
   if (actor && (actor.status !== 'active' || actor.profile.health <= 0)) return false;
   if (id === 'emperor' && s.emp.health <= 0) return false;

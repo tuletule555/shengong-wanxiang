@@ -77,9 +77,14 @@ describe('御前与可重复收益', () => {
     expect(store.state.consort.source).toBe('御前留宿');
     const favor = store.state.pc.favor;
     store.attendEmperor();
+    expect(store.state.pc.favor).toBe(favor);
+    expect(store.state.vn?.event).toBe('intimacy');
+    store.state.vn!.beatIdx=store.state.vn!.beats.length-1;
+    store.chooseTheaterOption(0);
     expect(store.state.pc.favor).toBeGreaterThan(favor);
     expect(store.state.ap).toBe(1);
     expect(store.state.consort.summoned).toBe(false);
+    store.chooseTheaterOption(0);
     const after = store.state.pc.favor;
     store.attendEmperor();
     expect(store.state.pc.favor).toBe(after);

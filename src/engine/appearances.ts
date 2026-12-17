@@ -32,12 +32,13 @@ export function maskTrade(id: string) {
 
 export function appearance(s: GameState, n: { id: string; age?: number; health?: number }) {
   const a = s.court.actors[n.id];
-  if (a?.status === 'dead') return '已故';
+  if (a?.status === 'dead' || s.npcs.some(person=>person.id===n.id&&person.deceased)||[...s.courtOfficials,...s.palaceServants,...s.servants].some(person=>person.id===n.id&&person.deceased)||[...s.children,...s.otherHeirs].some(person=>person.id===n.id&&person.deceased)) return '已故';
   const emperor = n.id === 'emperor';
   const p = a?.profile;
   const seed = s.court.id + ':' + n.id;
   const estimate = 690 + rngFor(seed)() * 260 - Math.max(0, (n.age ?? 30) - 40) * 5;
-  const base = emperor ? s.emp.health : p?.health ?? n.health ?? estimate;
+  const persisted=[...s.npcs,...s.courtOfficials,...s.children,...s.otherHeirs,...s.palaceServants,...s.servants].find(person=>person.id===n.id)?.health;
+  const base = emperor ? s.emp.health : p?.health ?? persisted ?? n.health ?? estimate;
   const offset = emperor ? (s.emp.reserve - 40) * 4 : p && p.maskCrack < 85 ?
     (masks[p.maskId]?.offset ?? 0) * (1 - p.maskCrack / 85) : 0;
   const noise = Math.round(rngFor(seed + ':' + courtTurn(s))() * 60) - 30;

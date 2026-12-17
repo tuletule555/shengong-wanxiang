@@ -18,7 +18,7 @@ export function atHome(s:GameState) {
 }
 
 export function homeVisitChance(s:GameState) {
-  if(s.terminal||s.crisis.active||s.pc.health<=0||s.emp.health<350||s.pc.rankIdx>=8||
+  if(s.emp.age<12||s.emp.deceased||s.terminal||s.crisis.active||s.pc.health<=0||s.emp.health<350||s.pc.rankIdx>=8||
     s.consort.tabletId||s.consort.summoned||actionOnCooldown(s,'imperial-home'))return 0;
   const bases:Record<string,number>={emp_ascetic:0.003,emp_weak:0.005,emp_suspicious:0.007,
     emp_kind:0.015,emp_filial:0.01,emp_literary:0.014,emp_obsessive:0.023,

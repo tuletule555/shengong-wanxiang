@@ -1,3 +1,4 @@
+import { progressLife, considerSeparation, lifeCycle } from './mortality';
 import { rollHomeVisit } from './imperialHome';
 import { recallExpiredOuting } from './outerAccess';
 import { imperialVisit } from './imperialVisits';
@@ -64,7 +65,7 @@ export function moveNpcsBySchedule(
   rng: () => number = Math.random
 ): void {
   state.npcs.forEach((n) => {
-    if (n.id === 'emperor' || state.court.actors[n.id]) return;
+    if (n.deceased || n.id === 'emperor' || state.court.actors[n.id]) return;
     const pool = NPC_SCHEDULES[n.id];
     if (!pool || !pool.length) return;
     const alt = pool.filter((l) => l !== n.loc);
@@ -80,7 +81,7 @@ export function driftNpcsSlightly(
   state: GameState,
   rng: () => number = Math.random
 ): void {
-  const movers = state.npcs.filter((n) => n.id !== 'emperor' && n.id !== 'maid_qingdai' && !state.court.actors[n.id]);
+  const movers = state.npcs.filter((n) => !n.deceased && n.id !== 'emperor' && n.id !== 'maid_qingdai' && !state.court.actors[n.id]);
   if (!movers.length) return;
   const count = 4 + Math.floor(rng() * 2);
   for (let i = 0; i < count; i++) {
@@ -111,13 +112,13 @@ export function growChildrenOneYear(
   rng: () => number = Math.random
 ): void {
   ensureWorldRosters(state);
-  state.otherHeirs.forEach((h) => {
+  state.otherHeirs.filter(h=>!h.deceased).forEach((h) => {
     h.age = (h.age ?? 4) + 1;
     if (h.age >= 18 && (!h.orientation || h.orientation === 'unset')) h.orientation = rollPalaceOrientation(h.gender, rng);
     if (h.age >= 15 && h.sprite === 'child_boy') h.sprite = 'hero_m6';
     if (h.age >= 15 && h.sprite === 'child_girl') h.sprite = 'hero_f14';
   });
-  state.children.forEach((c) => {
+  state.children.filter(c=>!c.deceased).forEach((c) => {
     c.age = (c.age || 0) + 1;
     if (c.age >= 15 && (!c.orientation || c.orientation === 'unset')) {
       c.orientation = rollChildOrientation(c.gender, rng);
@@ -162,6 +163,11 @@ export function birthNewChild(
     titled: false,
     spouse: realFatherName ? `（生父隐秘：${realFatherName}）` : ''
   };
+  const cycle=lifeCycle(state);
+  if(state.pc.health<350){
+    cycle.records.pc={illness:2,frailty:cycle.records.pc?.frailty??0,lastTurn:currentTurn(state),warned:false};
+    state.chronicles.unshift({date:state.era+state.year+'年·'+state.month+'月',title:'产后调养',detail:'产后体虚，太医院请尽快复诊。孩子已安置好，你自己的身体也须有人照料。'});
+  }
   state.children.unshift(newChild);
   state.hasChildren = true;
   state.selectedChildId = newChild.id;
@@ -744,11 +750,13 @@ export function advanceXun(
       state.emp.age++;
       state.dowager.age++;
       for (const npc of state.npcs) {
+        if(npc.deceased)continue;
         if (npc.id === 'emperor') npc.age = state.emp.age;
         else if (npc.id === 'dowager') npc.age = state.dowager.age;
         else if (!state.court.actors[npc.id]) npc.age++;
       }
-      for (const official of state.courtOfficials) official.age++;
+      for (const official of state.courtOfficials) if(!official.deceased)official.age++;
+      for(const staff of [...state.palaceServants,...state.servants])if(!staff.deceased)staff.age=(staff.age??38)+1;
       growChildrenOneYear(state, rng);
     }
     state.consort.avoidConceive = false;
@@ -787,6 +795,14 @@ export function advanceXun(
     }
   }
 
+  progressLife(state);
+  considerSeparation(state);
+  if(state.pc.health<=0){
+    const murdered=state.lifeCycle?.plot?.kind==='separate'&&state.lifeCycle.plot.status==='completed';
+    result.fatalEndingId=murdered||!!state.playerPoison?'end_murder':'end_natural';
+    result.fatalEndingNote=murdered?'宫中赐药案终于未能翻回，旧脉案封入国史。':'病与年岁终至此刻。宫中旧物仍在，只是再无人应那声晨安。';
+    return result;
+  }
   const hadPoison = state.playerPoison && state.playerPoison.nextTurn <= currentTurn(state);
   const fatalPoison = progressPlayerPoison(state);
   if (fatalPoison) {
@@ -1109,6 +1125,7 @@ export function launchSecondGen(
   };
   state.consort = createConsortState();
   state.homeVisit = undefined;
+  state.lifeCycle = undefined;
   state.poetryContest = undefined;
   state.actionReadyTurns = {};
   state.storyHistory = {};
@@ -1157,7 +1174,7 @@ export function launchSecondGen(
   const newLook = femaleLooks[Math.floor(rng() * femaleLooks.length)]?.id || 'hero_f19';
   const newPcName = generateRandomPcName('female', '', rng);
   state.pc = {
-    ...state.pc, lastMaskTurn: undefined, merit: false,
+    ...state.pc, lastMaskTurn: undefined, merit: false, courtesyTitle:undefined,
     name: newPcName,
     gender: 'female',
     age: 17,

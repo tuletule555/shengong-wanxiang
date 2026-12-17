@@ -14,7 +14,7 @@ const limited = (s: GameState, ap: number) =>
   s.terminal || s.pc.health <= 0 ? '本世已终' : s.crisis.active ? '御前大案待审' : s.ap < ap ? '行动点不足' : '';
 const cooling = (turns: number) => turns ? '还需 ' + turns + ' 旬' : '';
 const backer = (s: GameState, except: string, faction?: string) => s.courtOfficials
-  .filter(o => o.id !== except && o.clanRel !== 'feud' && o.bond >= 500 && (!faction || o.faction === faction))
+  .filter(o => !o.deceased && o.id !== except && o.clanRel !== 'feud' && o.bond >= 500 && (!faction || o.faction === faction))
   .sort((a, b) => b.bond - a.bond)[0];
 
 export function currentBrief(s: GameState) {
@@ -36,11 +36,12 @@ export function courtOptions(s: GameState, o: CourtOfficial) {
   const feud = o.clanRel === 'feud';
   const need = o.bond >= 400 ? 540 : 420;
   const power = s.pc[office.skill];
-  const letterBlock = contact || cooling(wait(s, 'court-letter')) || (feud ? '先化解宿仇' :
+  const dead = o.deceased ? '此人已故，无法继续请托' : '';
+  const letterBlock = dead || contact || cooling(wait(s, 'court-letter')) || (feud ? '先化解宿仇' :
     o.bond >= 550 ? '已熟识，须共事深交' : power < need ? skillName[office.skill] + '须达 ' + need : '') || limited(s, 1);
-  const referralBlock = contact || cooling(wait(s, 'court-referral')) ||
+  const referralBlock = dead || contact || cooling(wait(s, 'court-referral')) ||
     (!friend ? '须另一位非宿仇朝臣交情达 500' : o.bond >= 650 ? '已可自行往来' : '') || limited(s, 1);
-  const caseBlock = (mine ? now === stamp ? '下旬再来回话' : '' :
+  const caseBlock = dead || (mine ? now === stamp ? '下旬再来回话' : '' :
     active ? '先办完' + active.owner.name + '的差事' : cooling(wait(s, briefKey))) || limited(s, 1);
   return { office, brief, contact, mine, active, friend, letterBlock, referralBlock, caseBlock,
     letterGain: Math.min(550 - o.bond, power >= need + 100 ? 22 : 16),

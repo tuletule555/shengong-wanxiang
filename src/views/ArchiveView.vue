@@ -79,7 +79,7 @@ function relBadge(rel: string) {
 
 function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
   const ch = selectedChild.value;
-  if (!ch) return;
+  if (!ch || ch.deceased) return;
   if (act === 'title' && (ch.age < 15 || ch.titled)) {
     return store.showToast(ch.titled ? '此皇嗣已经受封。' : '皇嗣须满 15 岁方可请封。');
   }

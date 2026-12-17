@@ -5,7 +5,7 @@ import type { GameState, SavesMap } from '@/types/game';
 
 export const hiddenEndings = Object.entries(extraEndings).filter(([id]) => !ENDINGS.some(e => e.id === id));
 export const endingCount = ENDINGS.length + hiddenEndings.length;
-const routes = [...Object.keys(ROMANCE_ROUTES), 'court_consort', 'other_heir', 'concubine_shen', 'concubine_liu'];
+const routes = [...Object.keys(ROMANCE_ROUTES), 'court_consort', 'other_heir', 'concubine_shen', 'concubine_liu', 'court_official'];
 export interface Collection {
   endings: string[];
   bonds: Record<string, string>;
@@ -18,8 +18,9 @@ export function mergeCollection(previous: Collection, state: Partial<GameState>,
     if (!p?.committed) continue;
     const npc = state.npcs?.find(n => n.id === id);
     const heir = state.otherHeirs?.find(h => h.id === id && h.age >= 18);
-    const key = heir ? 'other_heir' : id.startsWith('court_consort_') ? 'court_consort' : id;
-    const name = npc?.name ?? heir?.name;
+    const official = state.courtOfficials?.find(o=>o.id===id);
+    const key = official ? 'court_official' : heir ? 'other_heir' : id.startsWith('court_consort_') ? 'court_consort' : id;
+    const name = npc?.name ?? heir?.name ?? official?.name;
     if (name && routes.includes(key)) bonds[key] = name;
   }
   const ids = new Set([...(previous.endings ?? []), ...(state.unlockedEndings ?? [])]);

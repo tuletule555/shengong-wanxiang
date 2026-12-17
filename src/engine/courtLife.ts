@@ -4,6 +4,7 @@ import { isCourtDraftActive } from './palaceAccess';
 import { supportingDialogue } from '@/data/relationshipDialogue';
 import { RECRUITABLE_SERVANTS } from '@/data/rosters';
 import { reactionOptions, disposition } from './lifeReactions';
+import { officialPrivateScenes } from '@/data/officialPrivateScenes';
 import { companionEpisodes, adultEpisodes } from '@/data/livingCourt';
 import { lifeVignettes } from '@/data/lifeVignettes';
 import { characterDetails, imperialLines, imperialScenes, type LifeScene } from '@/data/courtLife';
@@ -14,10 +15,11 @@ import { drawDialogue } from './dialogue';
 import { canonicalPerson, ensurePalaceLife, rememberPerson } from './palaceLife';
 
 export function lifePerson(s: GameState, id: string) {
-  const n = s.npcs.find(n => n.id === id && n.unlocked);
+  if([...s.npcs,...s.courtOfficials,...s.palaceServants,...s.servants,...s.children,...s.otherHeirs].some(p=>p.id===id&&p.deceased))return;
+  const n = s.npcs.find(n => n.id === id && n.unlocked && !n.deceased);
   if (n && id !== 'emperor' && n.group !== 'servant' && !canSocializeWithNpc(s, n)) return;
-  const p = n ?? s.courtOfficials.find(n => n.id === id) ?? s.palaceServants.find(n => n.id === id) ??
-    s.servants.find(n => n.id === id) ?? s.children.find(n => n.id === id) ?? s.otherHeirs.find(n => n.id === id) ??
+  const p = n ?? s.courtOfficials.find(n => n.id === id && !n.deceased) ?? s.palaceServants.find(n => n.id === id && !n.deceased) ??
+    s.servants.find(n => n.id === id && !n.deceased) ?? s.children.find(n => n.id === id && !n.deceased) ?? s.otherHeirs.find(n => n.id === id && !n.deceased) ??
     s.subordinates.find(n => n.id === id) ?? (isCourtDraftActive(s) ? s.courtCandidates.find(n => n.id === id) : undefined) ?? RECRUITABLE_SERVANTS.find(n => n.id === id);
   const doctors = { doctor_zhang: '张院正', doctor_lin: '林太医', doctor_chen: '陈药童' };
   const doctor = doctors[id as keyof typeof doctors];
@@ -78,6 +80,7 @@ function scenes(s: GameState, id: string): LifeScene[] {
     { title: '被挪走的座位', problem: '讲学将开，窗边只剩一个位置。' + p.name + '抱着书，没有立刻坐下。', ask: '他昨天说过这里留给我，可今天他自己也想坐。', careful: '请两人商量轮换，今日先让对方', bold: '按身份排位，叫伴读挪去门边', good: '两人约好隔日轮换，把书桌一起挪近了些。', risky: '窗边只剩一人读书，门边那一席渐渐不再举手。', aftermath: '' },
     { title: '小匣里的一文钱', problem: p.name + '想给门外卖花的人一枚铜钱，却拿不准这是不是在买花。', ask: '我不想要花，他也能收钱么？', careful: '先问卖花人的意思，再商量帮忙', bold: '让随从把花全买下来，立刻赏给众人', good: '卖花人只求别堵住小门。孩子亲自把小凳挪到墙边。', risky: '花顷刻分光，摊位却被后来等赏的人围住了。', aftermath: '' }
   ];
+  if(s.courtOfficials.some(o=>o.id===id))return [...adultEpisodes(id),...officialPrivateScenes];
   if(id.startsWith('court_consort_') || id.startsWith('royal_heir_') || s.otherHeirs.some(n=>n.id===id)) return adultEpisodes(id);
   return [
     ...(lifeVignettes[id] ? [lifeVignettes[id]] : []),
@@ -150,7 +153,7 @@ function lifeScene(s: GameState, id: string, index: number, scene: LifeScene, p:
   return {
     bgKey,
     location: p.name + ' · ' + scene.title, event: 'life', npcId: id, eventId: String(index), lifeStep: second ? 1 : 0,
-    beats: [{ speaker: second ? p.name : '旁白', sprite: p.sprite, text: second ? response.introduction + '\n' + scene.ask + '\n' + response.response : scene.problem }],
+    beats: [{ speaker: second ? p.name : '旁白', sprite: p.sprite, text: second ? response.introduction + '\n' + scene.ask.replaceAll('{a}',p.name) + '\n' + response.response : scene.problem.replaceAll('{a}',p.name) }],
     beatIdx: 0, done: false,
     choices: second ? [{ label: response.first + '（费银20）', msg: '' }, { label: response.second, msg: '' },
       { label: '说明难处，留待对方自行决断', msg: '' }] :

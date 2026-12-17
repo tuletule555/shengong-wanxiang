@@ -126,14 +126,14 @@ describe('V3.2 内容扩充与机制合理化', () => {
     expect(s.pc.rankIdx).toBe(rank - 1);
   });
 
-  it('体质耗尽在跨月结算时触发 end_poison 终局', () => {
+  it('体质耗尽触发自然终章', () => {
     const s = createInitialGameState();
     let fatal: string | undefined;
     for (let i = 0; i < 3 && !fatal; i++) {
       s.pc.health = 0;
       fatal = advanceXun(s, () => 0.99).fatalEndingId;
     }
-    expect(fatal).toBe('end_poison');
+    expect(fatal).toBe('end_natural');
   });
 
 });
