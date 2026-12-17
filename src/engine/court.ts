@@ -1,4 +1,6 @@
 import { actionOnCooldown, lockAction } from './actionLimits';
+import { officialGiftBlock } from './socialRules';
+import { startPlayerPoison } from './playerPoison';
 import { canStartRivalCrisis, startCrisis } from './crisis';
 import { COURT_ACTIONS, COURT_EVENTS, MACRO_TEMPLATES, MARKET_ASSETS } from '@/data/court';
 import { MASKS, RANKS } from '@/data/items';
@@ -82,6 +84,12 @@ function validAction(state: GameState, actorId: string, actionId: string, target
   if (action.target === 'rival' && (target === actorId || !isActive(state, target))) return false;
   if (target === 'pc' && seriousAttacks.has(actionId) && actionOnCooldown(state, 'court-serious-attack')) return false;
   switch (actionId) {
+    case 'gift':
+    case 'alliance': {
+      const recipient = state.npcs.find((npc) => npc.id === target);
+      if (recipient?.hostility && recipient.hostility >= (target === 'pc' ? 42 : 72)) return false;
+      return actionId === 'gift' || (a.allies[target] || 0) >= 45;
+    }
     case 'marriage':
       return !state.court.marriageClaims[target] && (a.allies[target] || 0) >= 45 &&
         state.otherHeirs.some((child) => child.motherNpcId === actorId && child.age >= 15 && !child.spouse);
@@ -91,10 +99,24 @@ function validAction(state: GameState, actorId: string, actionId: string, target
       state.courtOfficials.some((official) => ['刑律藩镇', '钱粮御史'].includes(official.faction) && (a.allies[official.id] || 0) >= 40) && (target === 'pc'
       ? state.estate.shops.some((shop) => shop.owned && shop.status === 'open')
       : Object.values(state.court.actors[target]?.shops || {}).includes('open'));
+    case 'bribe': {
+      const servant = state.palaceServants.find((entry) => entry.id === target);
+      if (!servant) return false;
+      if (servant.id === 'ps_lidequan') return a.profile.rankIdx >= 3 && a.profile.favor >= 45 && servant.greed > 55;
+      if (servant.id === 'ps_zhaogong') return servant.greed > 55 && (a.profile.ruthless >= 35 || a.profile.cunning >= 55);
+      return servant.greed > 55;
+    }
+    case 'courtier': {
+      const official = state.courtOfficials.find((entry) => entry.id === target);
+      return !!official && (!officialGiftBlock(official) || (a.allies[target] || 0) >= 45);
+    }
     case 'impeach': return a.evidence.includes(target) && state.queenState.status === 'active' &&
       (target === 'pc' ? state.pc.rankIdx === 7 : target === state.queenState.holderNpcId);
     case 'expose': return a.evidence.includes(target) || (target === 'pc' ? state.pc.maskCrack : state.court.actors[target]?.profile.maskCrack || 0) >= 75;
     case 'turn_maid': return state.servants.some((maid) => maid.loyalty < 50 && !maid.bribedBy);
+    case 'poison': return target !== 'pc' || (!state.playerPoison && turn >= 15 &&
+      a.profile.ruthless >= 52 && (a.evidence.includes('pc') ||
+        (state.npcs.find((npc) => npc.id === actorId)?.hostility ?? 0) >= 78));
     case 'pass': return a.passUntil < turn + 3;
     case 'shop': return Object.keys(a.shops).length < 3 || Object.values(a.shops).includes('closed');
     case 'loan': return !a.debt && a.profile.silver < 160;
@@ -150,7 +172,12 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
       apply(state, target, { suspicion: 4, prestige: -2 });
       if (target === 'pc') state.rumors.unshift({ id: intent.id, target: state.pc.name, content: '有人在六宫传说你的不是。', spread: 23, cred: 22 });
       break;
-    case 'poison': apply(state, target, { health: -8, mood: -4 }); break;
+    case 'poison':
+      if (target === 'pc') {
+        const gotThrough = rng() < 0.68;
+        if (gotThrough) startPlayerPoison(state, id);
+      } else apply(state, target, { health: -8, mood: -4 });
+      break;
     case 'frame': apply(state, target, { prestige: -7, suspicion: 8 }); break;
     case 'flatter': {
       const heir = state.otherHeirs.find((child) => child.id === target);

@@ -2,6 +2,8 @@ import { actionOnCooldown, canSocializeWithNpc, currentTurn, isActiveConsort, lo
 import { canStartRivalCrisis, createCrisisState, startCrisis } from './crisis';
 export { resolveCrisisAction } from './crisis';
 export type { CrisisActionKind } from '@/types/game';
+import { rollPalaceOrientation } from './palaceBirths';
+import { progressPlayerPoison } from './playerPoison';
 import { createConsortState, rollGreenTablet } from './imperialAudience';
 import { DOWAGER_PERSONALITIES, EMP_PERSONALITIES, LOOKS } from '@/data/creation';
 import { FIXED_ANNUAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
@@ -17,6 +19,7 @@ import {
   rollChildOrientation
 } from './formulas';
 import { generateRandomEmpName, generateRandomEra, generateRandomPcName } from './names';
+import { hasEndingItem, successionReady, trustedOfficials } from './endings';
 import { relationshipEndings } from './relationships';
 import { deposeQueenBlock, empressSelectionBlock, isCourtDraftMonth, resetCourtCandidates } from './palaceAccess';
 import {
@@ -100,7 +103,8 @@ export function growChildrenOneYear(
 ): void {
   ensureWorldRosters(state);
   state.otherHeirs.forEach((h) => {
-    h.age = (h.age || 4) + 1;
+    h.age = (h.age ?? 4) + 1;
+    if (h.age >= 18 && (!h.orientation || h.orientation === 'unset')) h.orientation = rollPalaceOrientation(h.gender, rng);
     if (h.age >= 15 && h.sprite === 'child_boy') h.sprite = 'hero_m6';
     if (h.age >= 15 && h.sprite === 'child_girl') h.sprite = 'hero_f14';
   });
@@ -669,6 +673,10 @@ export function advanceXun(
           addChronicle(state, `三日危机「${crisisTitle}」陷入绝境，危急关头献出「御赐免死金牌」保命过关！`, '金牌挡灾');
           result.toasts.push('危急关头献出「御赐免死金牌」挡下一劫，保住位分与性命！');
           result.sfx = 'warn';
+        } else if (pressure >= 93 && (state.crisis.source === 'coup' || state.crisis.source === 'pregnancy')) {
+          result.fatalEndingId = 'end_execution';
+          result.fatalEndingNote = '三日审理终未扭转案势。廷议复核过罪名，赐下了最后一道圣旨。';
+          result.sfx = 'warn';
         } else if (pressure >= 85 && (state.pc.rankIdx === 0 || state.crisis.source === 'coup')) {
           result.fatalEndingId = 'end_cold_palace';
           result.fatalEndingNote = `在「${crisisTitle}」三日对质中未能扭转劣势，最终罪名坐实被打入冷宫。`;
@@ -714,6 +722,11 @@ export function advanceXun(
     result.toasts.push(...pregRes.toasts);
     if (pregRes.miscarriageFrame) result.triggerMiscarriageFrame = pregRes.miscarriageFrame;
 
+    if (state.estate.debt >= 850 && state.estate.auditRisk >= 90) {
+      result.fatalEndingId = 'end_prison_debt';
+      result.fatalEndingNote = '债券与被查封的暗庄彼此勾连。月末结册，府尹封账，将你移交问审。';
+      return result;
+    }
     const monthlyRes = checkMonthlyRankAndDanger(state, rng);
     result.toasts.push(...monthlyRes.toasts);
     result.floats.push(...monthlyRes.floats);
@@ -721,8 +734,8 @@ export function advanceXun(
     if (monthlyRes.triggerTyrantEvent) result.triggerTyrantEvent = true;
 
     if (state.pc.health <= 0) {
-      result.fatalEndingId = 'end_poison';
-      result.fatalEndingNote = '长年深宫劳顿加之暗疾侵蚀，体质耗尽油尽灯枯，香消玉殒于翠微宫。';
+      result.fatalEndingId = state.playerPoison ? 'end_murder' : 'end_poison';
+      result.fatalEndingNote = state.playerPoison ? '暗毒转重，太医院终未能赶及。' : '长年深宫劳顿加之暗疾侵蚀，体质耗尽油尽灯枯，香消玉殒于翠微宫。';
       result.sfx = 'warn';
       return result;
     }
@@ -743,6 +756,14 @@ export function advanceXun(
     }
   }
 
+  const hadPoison = state.playerPoison && state.playerPoison.nextTurn <= currentTurn(state);
+  const fatalPoison = progressPlayerPoison(state);
+  if (fatalPoison) {
+    result.fatalEndingId = 'end_murder';
+    result.fatalEndingNote = fatalPoison;
+    return result;
+  }
+  if (hadPoison) result.toasts.push('病势又重了一些，宜尽快赴太医院。');
   moveNpcsBySchedule(state, rng);
   const tablet = rollGreenTablet(state, rng);
   if (tablet.toast) result.toasts.push(tablet.toast);
@@ -761,34 +782,37 @@ export function advanceXun(
 export function evaluateQualifiedEndings(state: GameState): { id: string; note: string }[] {
   const list: { id: string; note: string }[] = [];
   const ownedShops = (state.estate.shops || []).filter((s) => s.owned && s.status !== 'closed').length;
-  const dirtCount = state.npcs.filter((n) => n.dirtHeld).length;
+  const dirtCount = state.npcs.filter((npc) => npc.dirtHeld && isActiveConsort(state, npc)).length;
+  const yearsOfPractice = (prefix: string) => Object.keys(state.storyHistory).filter((key) => key.startsWith(prefix)).length;
+  const yearsOfPoetry = new Set(state.chronicles.filter((entry) => entry.title === '飞花令夺魁')
+    .map((entry) => entry.date.split('年')[0])).size;
+  const settledMonths = new Set(state.estate.ledger.filter((entry) => entry.text.includes('净结算'))
+    .map((entry) => entry.date)).size;
   const dowager = state.npcs.find((n) => n.id === 'dowager');
   const hasZither = (state.items.find((x) => x.id === 'rare_zither_score')?.qty || 0) > 0;
   const hasFakeDeath = (state.items.find((x) => x.id === 'anti_fakedeath')?.qty || 0) > 0;
 
-  if (state.pc.rankIdx >= 7 && state.pc.prestige >= 95) {
+  if (state.pc.rankIdx === 7 && state.queenState.holderNpcId === 'pc' && state.pc.monthsInRank >= 9 &&
+    state.pc.prestige >= 95 && state.pc.suspicion <= 30 && trustedOfficials(state) >= 2) {
     list.push({ id: 'end_empress', note: '母仪天下六宫倾服，留下千古贤后美名。' });
   }
-  if (ownedShops >= 4 && state.pc.silver >= 15000 && (state.estate.debt || 0) === 0) {
+  if (ownedShops >= 4 && settledMonths >= 12 && state.pc.silver >= 15000 && state.estate.debt === 0 && state.estate.auditRisk <= 45) {
     list.push({ id: 'end_tycoon', note: '手握京城四大商号与巨万私银，名副其实的京城暗庄首富！' });
   }
-  if (dirtCount >= 4 && state.pc.cunning >= 95 && state.pc.prestige >= 80) {
+  if (dirtCount >= 4 && state.court.playerEvidence.length >= 3 && trustedOfficials(state) >= 2 && state.pc.cunning >= 95 && state.pc.prestige >= 80) {
     list.push({ id: 'end_shadow_broker', note: '满朝后宫皆有把柄落于你手，你不争后位却已成紫禁无冕之王。' });
   }
-  if (state.pc.talent >= 98 && hasZither && state.pc.popularity >= 70) {
+  if (state.pc.talent >= 98 && hasZither && state.pc.popularity >= 70 && yearsOfPoetry >= 3) {
     list.push({ id: 'end_master_poet', note: '一曲广陵与传世诗画名动天下，青史留名远胜一时恩宠。' });
   }
-  if (state.pc.mood >= 90 && dowager && dowager.bond >= 80) {
+  if (state.pc.mood >= 90 && dowager && dowager.bond >= 85 && dowager.hostility < 20 && state.pc.suspicion <= 30 && yearsOfPractice('cining-vow-') >= 3) {
     list.push({ id: 'end_buddha', note: '看破紫禁城红尘纷争，于慈宁佛堂青灯古佛安然终老。' });
   }
-  if (hasFakeDeath && state.pc.silver >= 2000) {
+  if (hasFakeDeath && hasEndingItem(state, 'rare_map_escape') && ownedShops >= 1 && state.estate.auditRisk <= 35 && state.pc.suspicion < 45 && state.pc.silver >= 3500) {
     list.push({ id: 'end_fakedeath', note: '巧服龟息假死丸金蝉脱壳，携宫外巨资独美江湖！' });
   }
-  if ((state.children || []).length > 0 && state.pc.prestige >= 80) {
+  if (successionReady(state) && state.pc.prestige >= 90) {
     list.push({ id: 'end_dowager_peace', note: '所出皇嗣稳承大统，你尊荣晋封圣母皇太后，颐养天年。' });
-  }
-  if ((state.estate.debt || 0) >= 800 && (state.estate.auditRisk || 0) >= 75) {
-    list.push({ id: 'end_prison_debt', note: '暗庄印子钱爆雷遭御史连根拔起，终落得抄没入狱的唏嘘下场。' });
   }
   for (const ending of relationshipEndings(state)) {
     if (!list.some((entry) => entry.id === ending.id)) list.push(ending);
@@ -831,6 +855,7 @@ export function deduceNextDynasty(
     'end_cold_palace',
     'end_execution',
     'end_poison',
+    'end_murder',
     'end_tunnel',
     'end_prison_debt'
   ];
@@ -1039,6 +1064,8 @@ export function launchSecondGen(
   };
   state.consort = createConsortState();
   state.actionReadyTurns = {};
+  state.storyHistory = {};
+  state.playerPoison = null;
   state.relationships = {};
   state.affair = { risk: 0, lastPartnerName: '' };
   state.children = [];

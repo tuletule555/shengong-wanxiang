@@ -167,7 +167,11 @@ describe('六宫推演', () => {
     store.applyPcFx({ health: -999 });
     expect(store.state.terminal?.dead).toBe(true);
     const before = store.state.xun;
+    expect(store.state.vn?.event).toBe('ending');
     store.closeSheet();
+    expect(store.activeSheet).toBeNull();
+    store.state.vn!.beatIdx = store.state.vn!.beats.length - 1;
+    store.chooseTheaterOption(0);
     expect(store.activeSheet?.name).toBe('ending_settlement');
     store.advanceXun();
     expect(store.state.xun).toBe(before);

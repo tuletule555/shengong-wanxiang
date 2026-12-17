@@ -171,6 +171,8 @@ export interface MapLocation {
 }
 
 export interface NpcState {
+  gender?: Gender;
+  orientation?: Orientation;
   id: string;
   name: string;
   title: string;
@@ -283,6 +285,7 @@ export interface HeirState {
 }
 
 export interface OtherHeirState {
+  orientation?: Orientation;
   id: string;
   name: string;
   title: string;
@@ -559,7 +562,11 @@ export interface TheaterState {
   done: boolean;
   npcId?: string;
   relationshipStage?: number;
-  event?: 'birthday' | 'annual_review' | 'court_mini';
+  cast?: { name: string; sprite: string }[];
+  event?: 'birthday' | 'annual_review' | 'court_mini' | 'branch' | 'ending';
+  ending?: { endId: string; epilogue: string };
+  royalVow?: { id: string; stage: number };
+  branch?: { id: string; node: string; audience?: boolean };
   eventId?: string;
 }
 
@@ -640,6 +647,8 @@ export interface GameState {
   pregnancy: PregnancyState;
   consort: ConsortState;
   actionReadyTurns: Record<string, number>;
+  storyHistory: Record<string, { result: string; turn: number }>;
+  playerPoison: { culprit: string; nextTurn: number; stage: number; diagnosed: boolean } | null;
   relationships: Record<string, { trust: number; stage: number; lastChapterTurn: number; committed?: boolean }>;
   affair: { risk: number; lastPartnerName: string };
   crisis: CrisisState;

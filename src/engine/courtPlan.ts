@@ -5,6 +5,8 @@ import { ITEMS_60, MASKS, RANKS } from '@/data/items';
 import type { CourtActor, CourtBirth, CourtFact, CourtPackage, CourtWorld } from '@/types/court';
 import type { GameState } from '@/types/game';
 
+import { initializePalaceFamily } from './palaceBirths';
+
 export const bounded = (n: number, min = 0, max = 100) => Math.max(min, Math.min(max, n));
 export const courtTurn = (state: GameState) => ((state.year - 1) * 12 + state.month - 1) * 3 + state.xun;
 export const courtNames = (state: GameState, id: string) => id === 'pc' ? state.pc.name :
@@ -87,7 +89,7 @@ function addActors(state: GameState, births: CourtBirth[]) {
     const inventory = Object.fromEntries(supplies.slice(0, 2 + Math.floor(rng() * 3)).map((id) => [id, 1]));
     const actor: CourtActor = {
       profile: {
-        ...state.pc, name: npc.name, gender: 'female', age: npc.age, lookId: npc.sprite,
+        ...state.pc, name: npc.name, gender: npc.gender ?? 'female', age: npc.age, lookId: npc.sprite,
         rankIdx: rank, monthsInRank: 0, originId: origin.id, persId: birth.personality,
         traitIds: [...birth.traits], maskId: birth.mask, maskCrack: bounded(18 - birth.tilt, 8, 30),
         beauty: attribute(), cunning: attribute(birth.tilt), talent: attribute(), health: attribute(15),
@@ -104,9 +106,10 @@ function addActors(state: GameState, births: CourtBirth[]) {
   }
 }
 
-export function initCourt(state: GameState, aiEnabled = false, id?: string) {
+export function initCourt(state: GameState, aiEnabled = false, id?: string, newFamily = false) {
   const runId = id || globalThis.crypto?.randomUUID?.() || String(Date.now());
   state.court = emptyCourt(runId, aiEnabled);
+  if (newFamily) initializePalaceFamily(state, rngFor(runId + ':family'));
   const births = creationPool(state);
   addActors(state, births);
   courtFact(state, { actor: 'pc', target: '', kind: 'birth', detail: '新人入宫，六宫重排座次。', public: true });

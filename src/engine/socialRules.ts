@@ -1,0 +1,52 @@
+import type { CourtOfficial, GameState, NpcState, PalaceServant } from '@/types/game';
+import { canSocializeWithNpc } from './actionLimits';
+
+export function socialMood(npc: Pick<NpcState, 'bond' | 'hostility'>) {
+  if (npc.hostility >= 72) return 'feud';
+  if (npc.hostility >= 42) return 'guarded';
+  if (npc.bond >= 68 && npc.hostility < 25) return 'trusted';
+  return 'formal';
+}
+
+const refusesValuables = new Set(['wen', 'rom_minister', 'rom_master', 'concubine_shen']);
+const needsIntroductions = new Set(['queen', 'dowager', 'rom_prince', 'lu']);
+
+export function giftBlock(state: GameState, npc: NpcState) {
+  if (!canSocializeWithNpc(state, npc)) return '此人眼下无法往来。';
+  if (refusesValuables.has(npc.id)) return '此人有拒收厚礼的规矩。';
+  if (npc.hostility >= 42) return '对方正在提防你，送重礼只会惹人疑心。';
+  if (needsIntroductions.has(npc.id) && npc.bond < 40) return '尚未熟识，对方只肯按礼相见。';
+  return '';
+}
+
+export function giftChance(npc: NpcState) {
+  return Math.max(22, Math.min(92, 66 + npc.bond * 0.28 - npc.hostility * 0.78));
+}
+
+export function canOfferNpcFavor(state: GameState, npc: NpcState) {
+  return canSocializeWithNpc(state, npc) && socialMood(npc) === 'trusted' &&
+    (state.relationships[npc.id]?.trust ?? 0) >= 2 && npc.hostility < 20;
+}
+
+export function officialGiftBlock(official: CourtOfficial) {
+  if (['off_xie', 'off_shen', 'off_lin', 'off_jiang'].includes(official.id)) return '此人自有门规，私下厚礼会退回。';
+  if (official.clanRel === 'feud') return '两族仍有宿仇，须先由母族斡旋。';
+  return '';
+}
+
+export function servantBribeBlock(state: GameState, servant: PalaceServant) {
+  if (servant.bribe >= 100) return '此人已经尽力为你办事。';
+  if (servant.greed <= 55) return '她更看重本宫主位的信任，银钱收买不动。';
+  if (servant.id === 'ps_lidequan' && (state.pc.rankIdx < 3 || state.pc.favor < 45)) return '李德全只肯和达到嫔位、且圣宠达到 45 的妃嫔谈这件事。';
+  if (servant.id === 'ps_zhaogong' && state.pc.ruthless < 35 && state.pc.cunning < 55) return '须有足够的手腕，赵公公才肯冒险开口。';
+  return '';
+}
+
+export function goodwillAction(npc: NpcState) {
+  if (npc.hostility >= 42 || npc.bond >= 68) return undefined;
+  if (npc.id === 'wen') return { label: '借抄医案送药房', skill: 'talent', min: 45 } as const;
+  if (npc.id === 'rom_minister') return { label: '当面议一卷策论', skill: 'cunning', min: 48 } as const;
+  if (npc.id === 'rom_master') return { label: '协助重抄旧历', skill: 'talent', min: 48 } as const;
+  if (npc.id === 'concubine_shen') return { label: '相借未刊的诗稿', skill: 'talent', min: 42 } as const;
+  return undefined;
+}

@@ -117,6 +117,8 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
     },
     consort: createConsortState(),
     actionReadyTurns: {},
+    storyHistory: {},
+    playerPoison: null,
     relationships: {},
     affair: { risk: 0, lastPartnerName: '' },
     crisis: createCrisisState(),
@@ -275,14 +277,8 @@ export function ensureWorldRosters(state: GameState): void {
     });
   }
 
-  if (!Array.isArray(state.otherHeirs) || !state.otherHeirs.length) {
+  if (!Array.isArray(state.otherHeirs)) {
     state.otherHeirs = deepClone(DEFAULT_OTHER_HEIRS);
-  } else {
-    DEFAULT_OTHER_HEIRS.forEach((def) => {
-      if (!state.otherHeirs.some((h) => h.id === def.id)) {
-        state.otherHeirs.push(deepClone(def));
-      }
-    });
   }
 
   if (!state.archiveTab) state.archiveTab = 'npcs';
@@ -343,6 +339,8 @@ export function createSnapshot(state: GameState, label: string, now: Date = new 
       pregnancy: state.pregnancy,
       consort: state.consort,
       actionReadyTurns: state.actionReadyTurns,
+      storyHistory: state.storyHistory,
+      playerPoison: state.playerPoison,
       relationships: state.relationships,
       affair: state.affair,
       coup: state.coup,
@@ -413,6 +411,8 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   if (p.pregnancy) state.pregnancy = { ...state.pregnancy, ...p.pregnancy };
   state.consort = { ...createConsortState(), ...p.consort };
   state.actionReadyTurns = { ...p.actionReadyTurns };
+  state.storyHistory = { ...p.storyHistory };
+  state.playerPoison = p.playerPoison || null;
   state.relationships = { ...p.relationships };
   if (!p.relationships && state.consort.romanceChapters.includes(4)) {
     state.relationships.emperor = { trust: 8, stage: 4, lastChapterTurn: -999, committed: true };

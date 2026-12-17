@@ -19,6 +19,7 @@ describe('情缘、危机与岁时礼仪', () => {
     setActivePinia(createPinia());
     const store = useGameStore();
     const state = store.state;
+    state.pc.age = 22;
     const wen = state.npcs.find((npc) => npc.id === 'wen')!;
     wen.bond = 99;
     expect(nextRelationshipChapter(state, wen)).toBeUndefined();

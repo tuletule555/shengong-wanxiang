@@ -7,8 +7,12 @@ import {
   ORIGINS,
   PC_PERSONALITIES
 } from '@/data/creation';
-import { ENDINGS, FIXED_ANNUAL_EVENTS, SCENES, SPECIAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
+import { endingPresentation } from '@/data/endingScenes';
+import { hiddenEndingAt } from '@/engine/endings';
+import { FIXED_ANNUAL_EVENTS, SCENES, SPECIAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
 import { CHARACTER_LINES, LOCATION_DIALOGUE } from '@/data/characterDialogue';
+import { RELATIONSHIP_DIALOGUE, supportingDialogue } from '@/data/relationshipDialogue';
+import { PALACE_STORIES } from '@/data/palaceStories';
 import { NPC_MOOD_LINES } from '@/data/expandedEvents';
 import { birthdayBeats, COURT_MINI_SCENES } from '@/data/festivalScenes';
 import { DAILY_FLAVOR_LOGS, ENDING_EPILOGUES, getMonthSeason } from '@/data/flavor';
@@ -20,6 +24,10 @@ import {
   accuseConsort, audienceBlock, consortBlock, matchesEmperor, offerAudienceStay,
   resolveConsortStay, type AudienceReply
 } from '@/engine/imperialAudience';
+import { availableStories, groupStoryAt, makeStoryNode, recordStoryOutcome, storyEffects } from '@/engine/palaceStories';
+import { royalCompanion, royalInvitation, royalScenes } from '@/engine/royalRelationships';
+import { canOfferNpcFavor, goodwillAction, socialMood } from '@/engine/socialRules';
+import { treatPlayerPoison } from '@/engine/playerPoison';
 import { deepenTrust, nextRelationshipChapter, NPC_BUSINESSES, relationshipEndings } from '@/engine/relationships';
 import { requestCourtPlan } from '@/engine/ai';
 import { COURT_EVENTS, MACRO_TEMPLATES } from '@/data/court';
@@ -27,7 +35,7 @@ import {
   counterCourtPlot, findCourtEvent, runCourtTurn, settleCourtEvent, tradeCourtMarket, useCourtEvidence, witnessCourtIntent, yearlyCourtReview
 } from '@/engine/court';
 import { acceptCourtPlan, initCourt, makeCourtPackage } from '@/engine/courtPlan';
-import { canUseHerbGarden, coupBlock, empressSelectionBlock, hasCourtAlly, isCourtDraftMonth, resetCourtCandidates } from '@/engine/palaceAccess';
+import { canUseHerbGarden, coupBlock, empressSelectionBlock, hasCourtAlly, isCourtDraftActive, isCourtDraftMonth, resetCourtCandidates } from '@/engine/palaceAccess';
 import {
   borrowLoan,
   buyOrReopenShop,
@@ -438,7 +446,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function returnFromTerminal() {
-    if (!state.terminal) return;
+    if (!state.terminal || state.vn?.event === 'ending') return;
     activeSheet.value = null;
     setTab('title');
   }
@@ -758,7 +766,7 @@ export const useGameStore = defineStore('game', () => {
     }
     state.tab = 'chamber';
     syncBgForTab('chamber');
-    initCourt(state, setupAiEnabled.value);
+    initCourt(state, setupAiEnabled.value, undefined, true);
     prologueOpen.value = true;
     generateCourt(state.year, true);
   }
@@ -1222,6 +1230,60 @@ export const useGameStore = defineStore('game', () => {
     if (!vn || vn.beatIdx < vn.beats.length - 1) return;
     const c: TheaterChoice | undefined = vn.choices[idx];
     if (!c) return;
+    if (vn.event === 'ending' && vn.ending) {
+      const { endId, epilogue } = vn.ending;
+      closeTheater();
+      showEndingCard(endId, epilogue);
+      return;
+    }
+    if (vn.event === 'branch' && vn.branch) {
+      const { id, node, audience } = vn.branch;
+      const branch = PALACE_STORIES[id].nodes[node].choices[idx];
+      if ('to' in branch) {
+        state.vn = makeStoryNode(state, id, branch.to, audience);
+        return;
+      }
+      if (!recordStoryOutcome(state, id, branch.result)) return closeTheater();
+      applyPcFx(storyEffects[branch.result]);
+      addChronicle(state, branch.text, PALACE_STORIES[id].title);
+      const stay = audience && offerAudienceStay(state, branch.result === 'favor' ? 'tea' : 'counsel');
+      if (audience) finishAudience();
+      state.vn = {
+        ...vn, branch: undefined, beatIdx: 0, event: 'branch',
+        beats: [{ speaker: '旁白', sprite: vn.beats[0].sprite, text: branch.text }],
+        choices: [{ label: stay ? '御前留宿 · 听旨' : '收起此页', msg: '' }],
+        eventId: stay ? 'stay' : undefined
+      };
+      return;
+    }
+    if (vn.event === 'branch') {
+      closeTheater();
+      if (vn.eventId === 'stay') openSheet('consort');
+      return;
+    }
+    if (vn.royalVow) {
+      const { id, stage } = vn.royalVow;
+      const person = royalCompanion(state, id);
+      if (!person) return closeTheater();
+      const progress = state.relationships[id] ??= { trust: 0, stage: 0, lastChapterTurn: -999 };
+      progress.lastChapterTurn = currentTurn(state);
+      if (idx === 0 || (idx === 2 && stage < 3)) {
+        progress.stage = stage;
+        person.bond = Math.min(100, person.bond + 3);
+        deepenTrust(state, id);
+        if (stage === 3) {
+          progress.committed = true;
+          addChronicle(state, `你与${person.name}把约定留在心里，各自照常回宫。`, '宫门之约');
+        }
+        showToast('你们把今夜的话留给彼此。');
+      } else if (idx === 1) {
+        progress.trust = Math.max(0, progress.trust - 1);
+        applyPcFx({ suspicion: 6, family: stage < 3 ? 2 : 0 });
+        showToast('这话传到了不该知道的人耳里，对方暂且与你疏远。');
+      }
+      closeTheater();
+      return;
+    }
     if (vn.event === 'birthday') {
       closeTheater();
       return resolveFixedEventChoice(idx);
@@ -1316,11 +1378,18 @@ export const useGameStore = defineStore('game', () => {
 
   function nextNpcLine(npc: NpcState, sub: string, location: string) {
     const mood = NPC_MOOD_LINES[npc.id];
-    const extras = npc.hostility >= 55 ? mood?.cold : npc.bond >= 70 ? mood?.warm : undefined;
-    const lines = [...(CHARACTER_LINES[npc.id] ?? []), ...(sub && npc.bond >= 55 && npc.hostility < 40 ? NPC_DYNAMIC_LINES[npc.id] ?? [] : []), ...(extras ?? [])];
+    const disposition = npc.id === 'emperor' ? socialMood({ bond: state.pc.favor, hostility: state.pc.suspicion }) :
+      socialMood(npc);
+    const contextual = RELATIONSHIP_DIALOGUE[npc.id] ?? supportingDialogue(npc.id);
+    const extras = disposition === 'feud' || disposition === 'guarded'
+      ? [...contextual.slice(3, 7), ...(mood?.cold ?? [])]
+      : disposition === 'trusted' ? [...contextual.slice(0, 3), ...(mood?.warm ?? [])]
+      : [...contextual.slice(7), ...(CHARACTER_LINES[npc.id] ?? [])];
+    const lines = [...(CHARACTER_LINES[npc.id] ?? contextual), ...(sub && npc.bond >= 55 && npc.hostility < 40 ? NPC_DYNAMIC_LINES[npc.id] ?? [] : []), ...(extras ?? [])];
     const recent = recentLines.get(npc.id) ?? [];
+    const fitting = extras.filter((line) => !recent.includes(line));
     const available = lines.filter((line) => !recent.includes(line));
-    const pool = available.length ? available : lines;
+    const pool = fitting.length ? fitting : available.length ? available : lines;
     const line = pool[Math.floor(Math.random() * pool.length)] ?? '“你来得正好，请进来说话。”';
     recentLines.set(npc.id, [line, ...recent].slice(0, 8));
     const stage = LOCATION_DIALOGUE[location.replace('loc_', '')];
@@ -1333,11 +1402,19 @@ export const useGameStore = defineStore('game', () => {
   function triggerDynamicLocEncounter(loc: MapLocation, sub?: MapSubLocation | null, preferredId?: string) {
     const subName = sub ? sub.name : loc.name;
     const subIndex = sub ? loc.subs.indexOf(sub) : undefined;
+    if (discoverHiddenEnding(loc.id)) return;
     if (exploreCourt(loc.id, subIndex)) return;
+    const sharedStory = groupStoryAt(state, loc.id, subIndex);
+    if (sharedStory) return openPalaceStory(sharedStory);
     const present = state.npcs.filter((npc) => {
       if (npc.id === preferredId) return !state.court.actors[npc.id] || isActiveConsort(state, npc, true);
-      return npc.loc === loc.id && npc.id !== 'maid_qingdai' && npc.id !== 'emperor' &&
-        !state.court.actors[npc.id] && (npc.id !== 'queen' || state.queenState.holderNpcId === 'queen');
+      const actor = state.court.actors[npc.id];
+      const here = actor ? isActiveConsort(state, npc, true) &&
+        (state.court.schedule.some((intent) => intent.actor === npc.id && intent.location === loc.id &&
+          (subIndex === undefined || intent.sub === subIndex) && intent.turn === currentTurn(state) && intent.status !== 'stopped') ||
+          npc.id.startsWith('court_consort_') && loc.id === 'loc_concubines' && subIndex === undefined) : npc.loc === loc.id;
+      return here && npc.id !== 'maid_qingdai' && npc.id !== 'emperor' &&
+        (npc.id !== 'queen' || state.queenState.holderNpcId === 'queen');
     });
     let candidates = present.filter((n) => !(state.recentEncounterKeys || []).includes(n.id));
     if (!candidates.length) candidates = present;
@@ -1355,16 +1432,19 @@ export const useGameStore = defineStore('game', () => {
     if (wasLocked) npc.unlocked = true;
     const spoken = nextNpcLine(npc, subName, loc.id);
     const actText = npc.activity || '缓步而行';
-    const isHostile = (npc.hostility || 0) >= 50;
+    const disposition = socialMood(npc);
 
-    const choices: EncounterChoice[] = isHostile
+    const choices: EncounterChoice[] = disposition === 'feud' || disposition === 'guarded'
       ? [
           { label: '以退为进，笑里藏刀试探虚实（心计+4 · 敌意-4）', fx: { cunning: 4 }, npcDelta: { hostility: -4 }, msg: `你言语机敏化解了与${npc.name}的针锋相对` },
           { label: '针锋相对，当众立威不落下风（威望+5 · 敌意+6）', fx: { prestige: 5, ruthless: 2 }, npcDelta: { hostility: 6 }, msg: `你在${subName}气势压过${npc.name}，旁人暗暗侧目` },
           { label: '借故退步，暗中记下随行宫人动向（破绽-3 · 心计+3）', fx: { maskCrack: -3, cunning: 3 }, msg: `你悄然记下了${npc.name}在${subName}的行踪细节` }
         ]
-      : [
-          { label: '就眼前的事叙话', fx: { mood: 2 }, npcDelta: { bond: 3 }, msg: `与${npc.name}在${subName}叙了会儿话。` },
+      : disposition === 'trusted' ? [
+          { label: '请对方屏退左右，私下相谈', fx: { mood: 3 }, npcDelta: { bond: 2 }, msg: '你们各留下一句只说给对方听的话。' },
+          { label: '提起此前一起办过的事', fx: { prestige: 1 }, npcDelta: { hostility: -3 }, msg: '这份旧日的人情又被提起。' }
+        ] : [
+          { label: '就眼前的事叙话' , fx: { mood: 2 }, npcDelta: { bond: 3 }, msg: `与${npc.name}在${subName}叙了会儿话。` },
           { label: '不动声色打探宫中暗流（心计+4 · 好感+3）', fx: { cunning: 4 }, npcDelta: { bond: 3 }, msg: `从${npc.name}口中探得些许紧要风声` },
           { label: '借景赠诗/展示才艺留佳印象（才艺+3 · 容貌+2）', fx: { talent: 3, beauty: 2 }, npcDelta: { bond: 5 }, msg: `${npc.name}对你气韵才情颇为赞赏` }
         ];
@@ -1432,15 +1512,125 @@ export const useGameStore = defineStore('game', () => {
   function npcConversation(npcId: string) {
     const npc = state.npcs.find((entry) => entry.id === npcId);
     if (!npc || !canSocializeWithNpc(state, npc) || state.crisis.active) return;
+    const disposition = socialMood(npc);
     if (!startTimedAction(`relationship:${npcId}`, 3, 1, '近三旬已与此人叙过话。')) return;
+    if (disposition === 'feud') {
+      closeSheet();
+      state.vn = {
+        bgKey: 'submap_palace', location: '隔帘来话', npcId,
+        beats: [{ speaker: npc.name, sprite: npc.sprite, text: nextNpcLine(npc, '', 'visit') }],
+        beatIdx: 0, done: false, choices: [
+          { label: '只说明来意，依礼告退', npcDelta: { id: npcId, hostility: -2 }, msg: '对方收起了方才准备作答的那句话。' },
+          { label: '当面追问此前的过节', fx: { prestige: 1, suspicion: 3 }, npcDelta: { id: npcId, hostility: 5 }, msg: '帘外候着的人一字不漏地听了去。' }
+        ]
+      };
+      state.theaterOpen = true;
+      return;
+    }
     const ease = state.pc.persId === 'pc_romantic' && npc.bond < 70 ? 1 : 0;
     npc.bond = Math.min(100, npc.bond + (npc.hostility >= 35 ? 1 : npc.bond >= 70 ? 2 : 4 + ease));
     const dialogue = nextNpcLine(npc, '', 'visit');
-    activeEncounter.value = {
-      npcId, locName: npc.title, subName: '叙话', wasLocked: false,
-      spoken: dialogue, activity: '应邀与你稍坐', choices: []
+    closeSheet();
+    state.vn = {
+      bgKey: disposition === 'trusted' ? 'chamber' : disposition === 'guarded' ? 'submap_palace' : 'garden',
+      location: disposition === 'trusted' ? '帘内叙旧' : disposition === 'guarded' ? '隔廊问话' : '廊下茶叙',
+      beats: [{ speaker: npc.name, sprite: npc.sprite, text: dialogue }],
+      beatIdx: 0, choices: [], done: false
     };
-    openSheet('encounter');
+    state.theaterOpen = true;
+  }
+
+  function openPalaceStory(id: string) {
+    if (state.theaterOpen || state.terminal) return;
+    const story = PALACE_STORIES[id];
+    if (!story) return;
+    const audience = story.kind === 'audience';
+    if (audience && (!hasOpenAudience() || activeSheet.value?.name !== 'imperial_audience')) return;
+    if (story.kind !== 'group' && !availableStories(state, story.cast[0], story.kind).some((entry) => entry.id === id)) return;
+    if (!startTimedAction('stories', 4, story.kind === 'personal' ? 1 : 0)) return;
+    closeSheet();
+    state.vn = makeStoryNode(state, id, 'start', audience);
+    state.theaterOpen = true;
+  }
+
+  function speakWithRoyalCompanion(id: string) {
+    const person = royalCompanion(state, id);
+    if (!person || !startTimedAction(`royal-trust:${id}`, 6)) return;
+    deepenTrust(state, id);
+    person.bond = Math.min(100, person.bond + (person.bond < 75 ? 5 : 3));
+    speakWithSupportingCharacter(id);
+  }
+
+  function openRoyalInvitation(id: string) {
+    if (state.theaterOpen || !ensureLife()) return;
+    const invitation = royalInvitation(state, id);
+    if (!invitation || !startTimedAction(`royal-trust:${id}`, 3)) return;
+    const { stage, person } = invitation;
+    const scene = royalScenes[stage - 1];
+    closeSheet();
+    state.vn = {
+      bgKey: 'garden', location: scene.title, royalVow: { id, stage },
+      beats: [{ speaker: person.name, sprite: person.sprite, text: scene.line }], beatIdx: 0, done: false,
+      choices: scene.labels.map((label) => ({ label, msg: '' }))
+    };
+    state.theaterOpen = true;
+  }
+
+  function showGoodwill(id: string) {
+    const npc = state.npcs.find((entry) => entry.id === id);
+    if (!npc || !canSocializeWithNpc(state, npc) || state.crisis.active) return;
+    const action = goodwillAction(npc);
+    if (!action || state.pc[action.skill] < action.min) return showToast('对方眼下尚未开口邀你合办此事。');
+    if (!startTimedAction(`npc-goodwill:${id}`, 6)) return;
+    npc.bond = Math.min(100, npc.bond + 4);
+    deepenTrust(state, id);
+    showToast(npc.name + '领了你这份心意。');
+  }
+
+  function offerNpcFavor(id: string) {
+    const npc = state.npcs.find((entry) => entry.id === id);
+    if (!npc || !canOfferNpcFavor(state, npc)) return showToast('须有旧交与共事的信任，对方才肯作保。');
+    if (npc.allied || !startTimedAction(`npc-alliance:${id}`, 9)) return;
+    npc.allied = true;
+    addChronicle(state, npc.name + '答应日后遇事相互照应。', '同心作保');
+    showToast(npc.name + '愿与你照应。');
+  }
+
+  function speakWithSupportingCharacter(id: string) {
+    const npc = state.npcs.find((entry) => entry.id === id && entry.unlocked && entry.id.startsWith('court_consort_'));
+    const official = state.courtOfficials.find((entry) => entry.id === id);
+    const servant = [...state.palaceServants, ...state.servants, ...RECRUITABLE_SERVANTS].find((entry) => entry.id === id);
+    const heir = state.otherHeirs.find((entry) => entry.id === id) ?? state.children.find((entry) => entry.id === id);
+    const other = state.subordinates.find((entry) => entry.id === id);
+    const candidate = state.courtCandidates.find((entry) => entry.id === id);
+    const doctors: Record<string, string> = { doctor_zhang: '张院正', doctor_lin: '林太医', doctor_chen: '陈药童' };
+    const person = npc ?? official ?? servant ?? heir ?? other;
+    const speaker = person?.name ?? candidate?.name ?? doctors[id];
+    if (!speaker || !ensureLife() || state.theaterOpen || (candidate && !isCourtDraftActive(state))) return;
+    const lines = id === 's1' ? CHARACTER_LINES.maid_qingdai : supportingDialogue(id, !!heir);
+    if (!lines.length) return;
+    const recent = recentLines.get(id) ?? [];
+    const unseen = lines.filter((line) => !recent.includes(line));
+    const line = unseen[Math.floor(Math.random() * unseen.length)] ?? lines[0];
+    recentLines.set(id, [line, ...recent].slice(0, 9));
+    const sprite = (person && 'sprite' in person ? person.sprite : undefined) ?? candidate?.look ?? (heir?.gender === 'female' ? 'child_girl' : heir ? 'child_boy' : 'wen');
+    closeSheet();
+    state.vn = {
+      bgKey: official ? 'palace_hall' : doctors[id] ? 'hospital' : 'submap_palace',
+      location: speaker + ' · 叙话', beats: [{ speaker, sprite, text: line }],
+      beatIdx: 0, choices: [], done: false
+    };
+    state.theaterOpen = true;
+  }
+
+  function treatPoisonAtHospital() {
+    if (!state.playerPoison || state.tab !== 'room' || state.activeRoom !== 'hospital') return;
+    const cost = state.playerPoison.stage >= 3 ? 85 : 40;
+    if (state.pc.silver < cost) return showToast(`诊治须备 ${cost} 两，可在行囊中查看解药。`);
+    if (!consumeAp(1)) return;
+    state.pc.silver -= cost;
+    treatPlayerPoison(state, true);
+    showToast('太医确诊膳食有异。现已稳住病势。');
   }
 
   function useNpcBusiness(npcId: string) {
@@ -1488,7 +1678,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function romanceDate(npcId: string) {
-    if (state.theaterOpen || state.terminal) return;
+    if (state.theaterOpen || state.terminal || state.pc.age < 18) return;
     const npc = state.npcs.find((entry) => entry.id === npcId);
     if (!npc) return;
     if (npcId === 'emperor' && (activeSheet.value?.name !== 'imperial_audience' || !hasOpenAudience())) {
@@ -1526,11 +1716,13 @@ export const useGameStore = defineStore('game', () => {
     if (ending) openEndingSettlement(ending.id, ending.note, true);
   }
 
+  function showEndingCard(endId: string, epilogue: string) {
+    const scene = endingPresentation(state, endId, epilogue);
+    openSheet('ending_settlement', { endId, poem: scene.poem, epilogue, title: scene.title });
+  }
+
   function resumeTerminal() {
-    if (state.terminal) {
-      const poem = ENDING_EPILOGUES[state.terminal.endId]?.poem;
-      openSheet('ending_settlement', { ...state.terminal, poem });
-    }
+    if (state.terminal && state.vn?.event !== 'ending') showEndingCard(state.terminal.endId, state.terminal.epilogue);
   }
 
   function ensureLife() {
@@ -1539,46 +1731,48 @@ export const useGameStore = defineStore('game', () => {
       return false;
     }
     if (state.pc.health > 0) return true;
-    openEndingSettlement('end_poison', '体质耗尽，本世落幕。', true);
+    const murdered = !!state.playerPoison;
+    openEndingSettlement(murdered ? 'end_murder' : 'end_poison',
+      murdered ? '翠微宫的症候出自暗害，太医院终究未能救回。' : '体质耗尽，本世落幕。', true);
     return false;
   }
 
+  function discoverHiddenEnding(location: string) {
+    if (!ensureLife() || state.theaterOpen) return false;
+    const id = hiddenEndingAt(state, location);
+    if (!id || state.unlockedEndings.includes(id)) return false;
+    openEndingSettlement(id);
+    return true;
+  }
+
   function openEndingSettlement(endId: string, customEpilogue = '', finish = false) {
-    if (state.terminal) {
-      resumeTerminal();
-      return;
-    }
-    state.lastEndingId = endId || '';
-    if (endId && !state.unlockedEndings.includes(endId)) {
-      state.unlockedEndings.push(endId);
-    }
-    const meta = ENDINGS.find((e) => e.id === endId);
-    const epi = ENDING_EPILOGUES[endId];
-    const title = meta ? meta.name : '平淡终老 · 功成身退';
-    const fullEpilogue = customEpilogue || epi?.chronicle || meta?.cond || '深宫岁月尘埃落定，已永久收录入「结局」图鉴！';
-    recordDynastyHistory(state, endId || 'custom', title);
+    if (state.terminal) return resumeTerminal();
+    if (state.vn?.event === 'ending') return;
+    if (finish && endId && !['end_execution', 'end_poison', 'end_murder', 'end_cold_palace', 'end_prison_debt',
+      'end_tunnel', 'end_emperor_female', 'end_dowager_regent'].includes(endId) &&
+      !evaluateQualifiedEndings(state).some((entry) => entry.id === endId)) return showToast('此时尚未具备结局条件。');
+    const scene = endingPresentation(state, endId, customEpilogue);
+    const dead = ['end_execution', 'end_poison', 'end_murder'].includes(endId) || state.pc.health <= 0;
+    state.lastEndingId = endId;
+    if (endId && !state.unlockedEndings.includes(endId)) state.unlockedEndings.push(endId);
+    recordDynastyHistory(state, endId || 'custom', scene.title);
     dynastyHistory.value = loadDynastyHistory();
-    state.chronicles.unshift({
-      date: `${state.era}${state.year}年·${state.month}月`,
-      title: `达成终局 · ${title}`,
-      detail: epi ? `${epi.poem} ${fullEpilogue}` : fullEpilogue
-    });
-    const dead = endId === 'end_execution' || endId === 'end_poison' || state.pc.health <= 0;
+    addChronicle(state, scene.poem + ' ' + scene.finale, '达成终局 · ' + scene.title);
+    activeSheet.value = null;
+    activeEdict.value = null;
+    guideOpen.value = false;
     if (dead || finish) {
-      state.terminal = { endId, epilogue: fullEpilogue, dead };
-      state.theaterOpen = false;
-      state.vn = null;
-      activeEdict.value = null;
-      guideOpen.value = false;
+      state.terminal = { endId, epilogue: scene.finale, dead };
       prologueOpen.value = false;
       if (state.settings.autoSave) saveToSlot('auto', dead ? '本世终局' : '本世结算');
     }
-    sfx('reward');
-    openSheet('ending_settlement', {
-      endId,
-      poem: epi?.poem || '「红墙深处浮生梦，青史留名自在心。」',
-      epilogue: fullEpilogue
-    });
+    state.vn = {
+      location: scene.title, bgKey: scene.bg, event: 'ending', ending: { endId, epilogue: scene.finale },
+      beats: scene.beats, beatIdx: 0, done: false,
+      choices: [{ label: '合上终卷', msg: '' }]
+    };
+    state.theaterOpen = true;
+    sfx(dead ? 'drama' : 'reward');
   }
 
   // --- 寝殿沉浸起居（四时加成 + 丰富随机文案）与三日危机破局 ---
@@ -1721,6 +1915,10 @@ export const useGameStore = defineStore('game', () => {
       (key) => (it.fx[key as keyof FxRecord] ?? 0) > 0);
     if (boostsCourtStats && !startTimedAction('court-item', 3, 0, '近三旬已用过能抬升朝局数值的道具。')) return;
     it.qty--;
+    if (state.playerPoison && ['anti_basic', 'anti_universal'].includes(it.id)) {
+      treatPlayerPoison(state, it.id === 'anti_universal');
+      showToast(state.playerPoison ? '服药后症状稍缓，仍须再诊。' : '药效已起，身上的暗毒平息了。');
+    }
     applyPcFx(it.fx);
     if (it.id === 'med_fetal_tonic' && state.pregnancy.active) {
       state.pregnancy.protected = true;
@@ -1893,6 +2091,16 @@ export const useGameStore = defineStore('game', () => {
     emperorChapterAvailable,
     audienceDialogue,
     relationshipChapter,
+    availableStories: (id: string, kind: 'personal' | 'audience') => availableStories(state, id, kind),
+    openPalaceStory,
+    offerNpcFavor,
+    showGoodwill,
+    speakWithSupportingCharacter,
+    canPrivatelyMeetRoyal: (id: string) => !!royalCompanion(state, id),
+    hasRoyalInvitation: (id: string) => !!royalInvitation(state, id),
+    speakWithRoyalCompanion,
+    openRoyalInvitation,
+    treatPoisonAtHospital,
     npcConversation,
     useNpcBusiness,
     applyThemeAndLayoutDom,
@@ -1941,6 +2149,7 @@ export const useGameStore = defineStore('game', () => {
     romanceDate,
     triggerRomanceEnding,
     openEndingSettlement,
+    discoverHiddenEnding,
     performDailyAction,
     runCrisisAction,
     advanceCrisisDay,

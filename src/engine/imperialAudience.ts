@@ -25,11 +25,12 @@ export function audienceBlock(state: GameState): string {
 }
 
 function canAttend(state: GameState, turn: number): boolean {
-  return !state.terminal && !state.crisis.active && state.pc.rankIdx < 8 && state.pc.health > 0
+  return !state.terminal && !state.crisis.active && state.pc.rankIdx < 8 && state.pc.health > 0 && state.pc.age >= 18 && state.emp.age >= 18
     && state.consort.attendedTurn !== turn && matchesEmperor(state);
 }
 
 export function consortBlock(state: GameState): string {
+  if (state.pc.age < 18 || state.emp.age < 18) return '尚未成年，暂不召寝。';
   if (!matchesEmperor(state)) return '今上无意召你伴寝，仍可循礼求见。';
   if (state.consort.attendedTurn === currentTurn(state)) return '本旬已伴驾承恩。';
   if (!canAttend(state, currentTurn(state))) return '当前情形无法伴驾。';

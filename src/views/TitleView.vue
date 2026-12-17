@@ -81,6 +81,11 @@ function continueLatest() {
   padding: clamp(12px, 5dvh, 40px) 24px;
   gap: 10px;
 }
+@media (max-width: 520px) {
+  .title-stage {
+    padding-bottom: clamp(12px, 3dvh, 26px);
+  }
+}
 .title-copy {
   margin-top: clamp(4px, 5dvh, 48px);
   text-align: center;

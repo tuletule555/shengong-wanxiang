@@ -55,7 +55,7 @@ export function rollDestinyDraft(
   draft: SetupDraft,
   rng: () => number = Math.random
 ): SetupDraft {
-  draft.pcAge = 15 + Math.floor(rng() * 6);
+  draft.pcAge = 18 + Math.floor(rng() * 6);
   draft.empAge = 18 + Math.floor(rng() * 28);
   draft.dowagerAge = Math.max(38, draft.empAge + 17 + Math.floor(rng() * 8));
   draft.originId = pick(ORIGINS, rng).id;

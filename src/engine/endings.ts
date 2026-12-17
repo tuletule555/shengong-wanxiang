@@ -1,0 +1,42 @@
+import type { GameState } from '@/types/game';
+
+export function hasEndingItem(state: GameState, id: string) {
+  return state.items.some((item) => item.id === id && item.qty > 0);
+}
+
+export function trustedOfficials(state: GameState, threshold = 72) {
+  return state.courtOfficials.filter((official) => official.bond >= threshold && official.clanRel !== 'feud').length;
+}
+
+export function successionReady(state: GameState) {
+  const rivalSupport = Math.max(60, ...state.otherHeirs.filter((heir) => heir.gender === 'male' && !heir.adopted)
+    .map((heir) => heir.support));
+  return state.year >= 5 && (state.emp.age >= 50 || state.emp.age >= 42 && state.coup.empWeakened) &&
+    state.pc.rankIdx >= 6 && trustedOfficials(state) >= 2 &&
+    state.children.some((heir) => heir.gender === 'male' && heir.age >= 15 && heir.support >= Math.max(78, rivalSupport + 5) &&
+      heir.virtue >= 70 && heir.health >= 50 && heir.titled);
+}
+
+export function canTakeThrone(state: GameState) {
+  return state.pc.military >= 80 && state.pc.popularity >= 70 && trustedOfficials(state) >= 2 &&
+    hasEndingItem(state, 'rare_edict_blank');
+}
+
+export function canHoldRegency(state: GameState) {
+  const minister = state.relationships.rom_minister?.committed && state.storyHistory.minister_names;
+  return state.pc.rankIdx >= 5 && state.pc.ruthless >= 65 && trustedOfficials(state) >= (minister ? 1 : 2) &&
+    state.children.some((heir) => heir.gender === 'male' && heir.age >= 6 && heir.virtue >= 60 && heir.support >= 70);
+}
+
+export function hiddenEndingAt(state: GameState, location: string) {
+  if (state.year < 4 || state.crisis.active || state.pc.suspicion > 30) return undefined;
+  const result = (id: string) => state.storyHistory[id]?.result;
+  if (location === 'loc_academy' && result('grain_petition') === 'proof' && result('grain_hearing') === 'merit' &&
+    state.pc.popularity >= 65 && state.pc.prestige >= 65 && state.pc.silver >= 450) return 'end_open_granary';
+  if (location === 'loc_concubines' && result('winter_accounts') === 'shared' && result('old_stove') === 'shared' &&
+    state.pc.rankIdx >= 4 && state.pc.mood >= 80) return 'end_winter_lanterns';
+  if (location === 'loc_teahouse' && result('actor_understudy') === 'ally' && result('opera_notice') === 'shared' &&
+    state.pc.talent >= 80 && (state.relationships.rom_actor?.trust ?? 0) >= 7 &&
+    state.estate.shops.some((shop) => shop.id === 'teahouse' && shop.owned && shop.status === 'open')) return 'end_open_stage';
+  return undefined;
+}

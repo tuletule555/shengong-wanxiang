@@ -530,6 +530,7 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
               <div class="text-[10.5px] sheet-muted">忠诚 {{ sb.loyalty }} · 敬畏 {{ sb.fear }}</div>
             </div>
             <div class="flex gap-1.5">
+              <button class="px-2.5 py-1 rounded-full parchment-subcard font-bold" @click="store.speakWithSupportingCharacter(sb.id)">听回话</button>
               <button class="px-2.5 py-1 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="manageSubordinate(sb.id, 'reward')">赏 30两</button>
               <button class="px-2.5 py-1 rounded-full border border-[#8E2A2A]/40 text-[#8E2A2A] font-bold disabled:opacity-50"
                 :disabled="sb.fear >= 100 || store.state.ap < 1" @click="manageSubordinate(sb.id, 'scold')">敲打 · 1 点</button>
@@ -569,6 +570,7 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
               <div>
                 <div class="font-bold">{{ c.name }} · {{ c.origin }}</div>
                 <div class="text-[10.5px] sheet-muted">当前裁决：{{ c.status }}</div>
+                <button class="mt-1 underline underline-offset-2" @click="store.speakWithSupportingCharacter(c.id)">请她回话</button>
               </div>
             </div>
             <div v-if="!verdictBlock && c.status === '待定'" class="flex gap-1.5">

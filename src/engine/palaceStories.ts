@@ -1,0 +1,83 @@
+import { PALACE_STORIES } from '@/data/palaceStories';
+import type { StoryResult } from '@/data/palaceStories';
+import type { FxRecord, GameState, TheaterState } from '@/types/game';
+import { actionOnCooldown, canSocializeWithNpc, currentTurn, isActiveConsort } from './actionLimits';
+import { deepenTrust } from './relationships';
+
+export const storyEffects: Record<StoryResult, FxRecord> = {
+  proof: { cunning: 2, suspicion: -2 },
+  ally: { mood: 4 },
+  pressure: { suspicion: 5, ruthless: 2, favor: -2 },
+  withdraw: { mood: 1 },
+  secret: { maskCrack: -3, mood: 2 },
+  favor: { favor: 3 },
+  merit: { popularity: 3, prestige: 2 },
+  shared: { prestige: 3, suspicion: -4 }
+};
+
+export function availableStories(state: GameState, id: string, kind: 'personal' | 'audience') {
+  if (state.terminal || state.crisis.active || actionOnCooldown(state, 'stories')) return [];
+  const person = state.npcs.find((npc) => npc.id === id);
+  if (!person || kind === 'personal' && !canSocializeWithNpc(state, person)) return [];
+  return Object.entries(PALACE_STORIES).filter(([key, story]) => {
+    if (story.kind !== kind || story.cast[0] !== id || state.storyHistory[key]) return false;
+    if (story.requires && (state.storyHistory[story.requires[0]]?.result !== story.requires[1] ||
+      currentTurn(state) - state.storyHistory[story.requires[0]].turn < 6)) return false;
+    if (kind === 'audience') return state.pc.favor >= story.bond &&
+      (key === 'night_questions' ? state.pc.suspicion >= 48 : state.pc.suspicion < (key === 'quiet_chamber' ? 32 : 55));
+    return person.bond >= story.bond && person.hostility < 35 &&
+      story.cast.every((npcId) => state.npcs.some((npc) => npc.id === npcId && npc.unlocked));
+  }).map(([key, story]) => ({ id: key, label: story.label }));
+}
+
+function present(state: GameState, id: string, location: string, sub?: number) {
+  const npc = state.npcs.find((entry) => entry.id === id && entry.unlocked);
+  if (!npc || !canSocializeWithNpc(state, npc)) return false;
+  if (!state.court.actors[id]) return npc.loc === location;
+  return isActiveConsort(state, npc) && state.court.schedule.some((intent) =>
+    intent.actor === id && intent.location === location && (sub === undefined || intent.sub === sub) &&
+    intent.turn === currentTurn(state) && intent.status !== 'stopped');
+}
+
+export function groupStoryAt(state: GameState, location: string, sub?: number, rng = Math.random) {
+  if (state.terminal || state.crisis.active || actionOnCooldown(state, 'stories') || rng() >= 0.48) return undefined;
+  const candidates = Object.entries(PALACE_STORIES).filter(([id, story]) => story.kind === 'group' && !state.storyHistory[id] &&
+    story.cast.every((npcId) => present(state, npcId, location, sub)));
+  return candidates[Math.floor(rng() * candidates.length)]?.[0];
+}
+
+export function makeStoryNode(state: GameState, id: string, key: string, audience = false): TheaterState {
+  const story = PALACE_STORIES[id];
+  const node = story.nodes[key];
+  const cast = story.cast.flatMap((npcId) => {
+    const npc = state.npcs.find((person) => person.id === npcId);
+    return npc ? [{ name: npcId === 'emperor' ? state.emp.name : npc.name, sprite: npc.sprite }] : [];
+  });
+  const speaker = cast[node.speaker] ?? cast[0];
+  return {
+    bgKey: story.bg, location: story.title, beatIdx: 0, done: false, event: 'branch', cast,
+    branch: { id, node: key, audience },
+    beats: [{ speaker: speaker.name, sprite: speaker.sprite, text: node.text }],
+    choices: node.choices.map((choice) => ({ label: choice.label, msg: '' }))
+  };
+}
+
+export function recordStoryOutcome(state: GameState, id: string, result: StoryResult) {
+  if (state.storyHistory[id]) return false;
+  state.storyHistory[id] = { result, turn: currentTurn(state) };
+  const story = PALACE_STORIES[id];
+  for (const npcId of story.cast) {
+    const npc = state.npcs.find((person) => person.id === npcId);
+    if (!npc) continue;
+    if (result === 'ally' || result === 'shared' || result === 'secret') {
+      deepenTrust(state, npcId);
+      if (npcId !== 'emperor') {
+        npc.bond = Math.min(100, npc.bond + 3);
+        npc.hostility = Math.max(0, npc.hostility - 4);
+      }
+    }
+    if (result === 'pressure' && npcId !== 'emperor') npc.hostility = Math.min(100, npc.hostility + 8);
+    if (result === 'proof' && isActiveConsort(state, npc) && story.kind === 'group') npc.dirtHeld = true;
+  }
+  return true;
+}

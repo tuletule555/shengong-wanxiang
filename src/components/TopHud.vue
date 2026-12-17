@@ -55,6 +55,10 @@ function openSettings() {
             <span class="text-[11px] text-[#FAF7F0]/90 whitespace-nowrap">
               {{ store.state.era }}{{ store.state.year }}年 · {{ store.state.month }}月
             </span>
+            <button v-if="store.state.playerPoison" class="text-[10px] px-2 py-0.5 rounded-full bg-red-900/90 text-white"
+              @click="store.state.activeRoom = 'hospital'; store.setTab('room')">
+              {{ store.state.playerPoison.diagnosed ? '暗毒未解' : '病势有异' }}
+            </button>
             <button
               v-if="store.state.crisis.active"
               class="hud-crisis px-2 py-0.5 rounded-full bg-red-600/90 hover:bg-red-500 text-white text-[9.5px] font-bold whitespace-nowrap animate-pulse shadow cursor-pointer"

@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue';
 import { X } from 'lucide-vue-next';
 import { DOWAGER_PERSONALITIES } from '@/data/creation';
+import { extraEndings } from '@/data/endingScenes';
+import { canTakeThrone, canHoldRegency } from '@/engine/endings';
 import { ENDINGS } from '@/data/events';
 import { ENDING_EPILOGUES } from '@/data/flavor';
 import { RANKS } from '@/data/items';
@@ -71,12 +73,15 @@ function coupStep2(choice: 'edict' | 'poison' | 'prince') {
   let delta = 0;
   if (choice === 'edict') delta = hasEdict ? 14 : -12;
   else if (choice === 'poison') delta = store.state.coup.empWeakened ? 16 : store.state.pc.ruthless >= 55 ? 6 : -8;
-  else delta = prince && prince.bond >= 65 ? 12 : store.state.pc.military >= 85 ? 8 : -6;
+  else {
+    const pledge = store.state.relationships.rom_prince?.committed && store.state.storyHistory.prince_ledger;
+    delta = pledge ? 16 : prince && prince.bond >= 75 ? 10 : store.state.pc.military >= 85 ? 6 : -8;
+  }
 
   const finalOdds = Math.max(5, Math.min(98, coupMomentum.value + delta));
   coupMomentum.value = finalOdds;
 
-  if (Math.random() * 100 < finalOdds) {
+  if ((canTakeThrone(store.state) || canHoldRegency(store.state)) && Math.random() * 100 < finalOdds) {
     coupStep.value = 3;
     store.sfx('reward');
     return;
@@ -96,7 +101,7 @@ function coupStep2(choice: 'edict' | 'poison' | 'prince') {
         : hostage && hostage.bond >= 75
           ? '赫连烬率北狄死士策应接应出城'
           : '你凭「皇城密道图」于火光中悄然潜出地宫';
-    store.openEndingSettlement('end_tunnel', `${savior}，虽失紫禁城却保全性命远遁江湖。`);
+    store.openEndingSettlement('end_tunnel', `${savior}，虽失紫禁城却保全性命远遁江湖。`, true);
   } else if (hasAmnesty) {
     const it = store.state.items.find((x) => x.id === 'rare_amnesty_plate');
     if (it) it.qty = Math.max(0, it.qty - 1);
@@ -117,16 +122,18 @@ function coupStep2(choice: 'edict' | 'poison' | 'prince') {
 }
 
 function finishCoupEnding(endId: 'end_emperor_female' | 'end_dowager_regent') {
+  if (coupStep.value !== 3 || (endId === 'end_emperor_female' ? !canTakeThrone(store.state) : !canHoldRegency(store.state))) return;
   store.state.pc.rankIdx = 8; // 8 = 太后 / 女帝
   const epilogue =
     endId === 'end_emperor_female'
       ? '铁甲定乾坤，你身披十二章龙袍登临太和殿，改元称帝，成为千古无双的一代女帝！'
       : '传国玉玺入掌，你拥立幼帝登基，自居慈宁珠帘之后垂帘听政，执掌大周朝纲数十载！';
-  store.openEndingSettlement(endId, epilogue);
+  store.openEndingSettlement(endId, epilogue, true);
 }
 
 // --- 结局结算 / 手动退休 / 二周目推演 ---
-const endingMeta = computed(() => ENDINGS.find((e) => e.id === sheet.value.props?.endId));
+const endingMeta = computed(() => ENDINGS.find((e) => e.id === sheet.value.props?.endId) ?? extraEndings[sheet.value.props?.endId]);
+const documentedEndings = computed(() => ENDINGS.filter((ending) => store.state.unlockedEndings.includes(ending.id)).length);
 const qualifiedEndings = computed(() => store.evaluateQualifiedEndings());
 const dynastyDed = computed(() => store.deduceNextDynasty());
 const pcDowagerPers = computed(() => {
@@ -156,6 +163,9 @@ const jsonText = ref('');
           <span class="text-[#8E2A2A]">{{ coupInfo.odds }}%</span>
         </div>
         <div class="sheet-muted">兵权 {{ store.state.pc.military }} · 民望 {{ store.state.pc.popularity }} · 威望 {{ store.state.pc.prestige }}</div>
+        <p v-if="!canTakeThrone(store.state) && !canHoldRegency(store.state)" class="sheet-muted">
+          先备立国法理与朝臣支持，或扶立有足够储望的皇子。否则即便取下宫门，也无人愿承认新朝。
+        </p>
         <div v-if="coupInfo.notes.length" class="flex flex-wrap gap-1 pt-1">
           <span v-for="n in coupInfo.notes" :key="n" class="px-2 py-0.5 rounded-full bg-[#1E423A]/10 text-[10.5px]">{{ n }}</span>
         </div>
@@ -217,10 +227,10 @@ const jsonText = ref('');
         <div class="parchment-subcard rounded-2xl p-3.5 leading-relaxed">
           传国玉玺已落入掌中，养心殿内外百官伏地高呼！你决定如何书写自己的千秋史册：
         </div>
-        <button class="w-full py-3 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="finishCoupEnding('end_emperor_female')">
+        <button v-if="canTakeThrone(store.state)" class="w-full py-3 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="finishCoupEnding('end_emperor_female')">
           👑 废帝自立 · 登基为一代女帝（《铁血逼宫 · 登基女帝》）
         </button>
-        <button class="w-full py-3 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="finishCoupEnding('end_dowager_regent')">
+        <button v-if="canHoldRegency(store.state)" class="w-full py-3 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="finishCoupEnding('end_dowager_regent')">
           🏯 拥立幼帝 · 幕后垂帘听政（《太后 · 垂帘听政》）
         </button>
       </div>
@@ -278,7 +288,7 @@ const jsonText = ref('');
           class="w-full py-2 px-3 rounded-xl bg-[#1E423A] text-[#FBF4E4] font-bold text-left flex justify-between items-center"
           @click="store.openEndingSettlement(q.id, q.note, true)"
         >
-          <span>{{ ENDINGS.find((e) => e.id === q.id)?.name || q.id }}</span>
+          <span>{{ ENDINGS.find((e) => e.id === q.id)?.name || extraEndings[q.id]?.name || q.id }}</span>
           <span class="text-[10px] opacity-85">点击结算 →</span>
         </button>
       </div>
@@ -362,7 +372,7 @@ const jsonText = ref('');
           :class="manualTab === 'endings' ? 'bg-[#1E423A] text-[#FBF4E4]' : 'parchment-subcard'"
           @click="manualTab = 'endings'"
         >
-          20 结局图鉴 ({{ store.state.unlockedEndings.length }}/{{ ENDINGS.length }})
+          结局图鉴（{{ documentedEndings }}/{{ ENDINGS.length }}）
         </button>
         <button
           class="py-2 rounded-full font-bold"

@@ -2,6 +2,8 @@ import { ROMANCE_ROUTES } from '@/data/rosters';
 import { ROMANCE_STAGE_CHAPTERS } from '@/data/romanceStories';
 import type { GameState, NpcState } from '@/types/game';
 import { actionOnCooldown, canSocializeWithNpc, currentTurn } from './actionLimits';
+import { hasEndingItem, trustedOfficials } from './endings';
+import { royalVowEligible } from './royalRelationships';
 import { matchesEmperor } from './imperialAudience';
 
 export const NPC_BUSINESSES: Record<string, { label: string; detail: string; bond?: number }> = {
@@ -25,7 +27,7 @@ export function deepenTrust(state: GameState, id: string) {
 
 export function nextRelationshipChapter(state: GameState, npc: NpcState) {
   const chapters = ROMANCE_STAGE_CHAPTERS[npc.id];
-  if (!chapters || state.crisis.active) return undefined;
+  if (!chapters || state.crisis.active || state.pc.age < 18) return undefined;
   const emperor = npc.id === 'emperor';
   if (emperor ? !matchesEmperor(state) || state.pc.rankIdx >= 8 : !canSocializeWithNpc(state, npc) || npc.hostility >= 35) return undefined;
   const progress = state.relationships[npc.id];
@@ -39,12 +41,27 @@ export function nextRelationshipChapter(state: GameState, npc: NpcState) {
 
 export function relationshipEndings(state: GameState) {
   return Object.entries(state.relationships).flatMap(([npcId, progress]) => {
+    if (royalVowEligible(state, npcId)) {
+      const name = state.npcs.find((entry) => entry.id === npcId)?.name ?? state.otherHeirs.find((entry) => entry.id === npcId)?.name;
+      return [{ id: 'end_royal_vow', npcId, note: `你与${name}完成出宫的准备，决定结伴同游。` }];
+    }
     const npc = state.npcs.find((entry) => entry.id === npcId);
     const route = ROMANCE_ROUTES[npcId];
     if (!npc || !route || !progress.committed || (npcId === 'emperor' ? !matchesEmperor(state) : !canSocializeWithNpc(state, npc))) return [];
-    if (npcId === 'wen' && !state.items.some((item) => item.id === 'anti_fakedeath' && item.qty > 0)) return [];
-    const foreignSeal = state.items.some((item) => item.id === 'rare_foreign_seal' && item.qty > 0);
-    const id = npcId === 'rom_hostage' && foreignSeal ? 'end_steppe_queen' : route.endId;
+    if (progress.trust < 8 || state.pc.suspicion >= 45 || state.crisis.active || state.pc.rankIdx >= 8 ||
+      (npcId !== 'emperor' && (npc.bond < 90 || npc.hostility >= 20))) return [];
+    const item = (id: string) => hasEndingItem(state, id);
+    if (npcId === 'emperor' && (state.pc.favor < 95 || state.pc.suspicion > 25 || !state.storyHistory.quiet_chamber)) return [];
+    if (npcId === 'wen' && (!item('anti_fakedeath') || state.pc.silver < 550 || !state.storyHistory.wen_records)) return [];
+    if (npcId === 'lu' && (!item('rare_map_escape') || state.pc.silver < 650 || !state.storyHistory.lu_gate)) return [];
+    if (npcId === 'rom_concubine' && (state.queenState.holderNpcId !== 'pc' || !npc.allied ||
+      trustedOfficials(state) < 2 || !state.storyHistory.su_winter)) return [];
+    if (npcId === 'rom_hostage' && (!item('rare_foreign_seal') || !state.storyHistory.hostage_trade || state.pc.silver < 850)) return [];
+    if (npcId === 'rom_master' && (!state.storyHistory.master_clock || state.pc.mood < 85 || !item('rare_map_escape'))) return [];
+    if (npcId === 'rom_actor' && (!state.storyHistory.actor_understudy || state.pc.talent < 75 || !item('rare_map_escape'))) return [];
+    // The prince and minister provide support. The actual court transition is decided at the palace coup.
+    if (npcId === 'rom_prince' || npcId === 'rom_minister') return [];
+    const id = npcId === 'rom_hostage' ? 'end_steppe_queen' : route.endId;
     return [{ id, npcId, note: `你选择此时与${npc.name}践行当日的约定。` }];
   });
 }

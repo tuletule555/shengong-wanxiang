@@ -27,5 +27,5 @@ export function canSocializeWithNpc(state: GameState, npc: NpcState): boolean {
 
 export function isActiveConsort(state: GameState, npc: NpcState, includeUnknown = false): boolean {
   return (includeUnknown || npc.unlocked) && isPresent(state, npc) &&
-    (npc.group === 'harem' || npc.id === state.queenState.holderNpcId);
+    (npc.group === 'harem' || npc.id === 'rom_concubine' || npc.id === state.queenState.holderNpcId);
 }

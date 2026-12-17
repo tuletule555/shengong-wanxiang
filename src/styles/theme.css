@@ -204,10 +204,22 @@ img {
     }
 
     @media (max-width: 520px) {
-      #app { --frame-gutter: 0px; }
+      html body #app {
+        --frame-gutter: 0px;
+        --frame-bottom: 0px;
+        --game-bottom-inset: env(safe-area-inset-bottom, 0px);
+        position: fixed;
+        inset: 0;
+        height: auto;
+        grid-template-rows: minmax(0, 1fr);
+      }
+      .game-overlay {
+        padding-bottom: calc(var(--overlay-bottom-gap, 0px) + var(--game-bottom-inset));
+      }
       .app-shell {
         max-width: 100%;
-        height: calc(100dvh - var(--frame-top) - var(--frame-bottom));
+        height: 100%;
+        padding-bottom: var(--game-bottom-inset);
         border-radius: 0;
         box-shadow: none;
       }
@@ -222,6 +234,9 @@ img {
       inset: 0;
       height: auto;
       grid-template-rows: minmax(0, 1fr);
+    }
+    @supports (-webkit-touch-callout: none) {
+      html.is-immersive body #app { min-height: var(--standalone-height, 100dvh); }
     }
     .is-immersive .app-shell {
       height: 100%;

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useGameStore } from '@/stores/gameStore';
 
 const store = useGameStore();
+const seal = computed(() => [...(store.activeEdict?.seal ?? '')]);
 </script>
 
 <template>
@@ -27,10 +29,10 @@ const store = useGameStore();
           <span class="text-xs opacity-70 font-serif-cn">
             {{ store.state.era }}{{ store.state.year }}年 · {{ store.state.month }}月吉日
           </span>
-          <div
-            class="w-16 h-16 rounded-lg border-2 border-[#A62323] text-[#A62323] flex items-center justify-center font-serif-cn font-bold text-xs leading-tight p-1 bg-[#A62323]/10 anim-seal shadow-inner select-none"
-          >
-            {{ store.activeEdict.seal }}
+          <div class="imperial-seal anim-seal" role="img" :aria-label="store.activeEdict.seal">
+            <div class="seal-script" aria-hidden="true">
+              <span v-for="(glyph, index) in seal" :key="index">{{ glyph }}</span>
+            </div>
           </div>
         </div>
         <div class="pt-2">
@@ -46,3 +48,40 @@ const store = useGameStore();
     </div>
   </div>
 </template>
+
+<style scoped>
+.imperial-seal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: clamp(3.9rem, 18vw, 5rem);
+  aspect-ratio: 1;
+  flex: none;
+  color: #832d27;
+  border: 3px solid currentColor;
+  outline: 1px solid rgb(131 45 39 / 55%);
+  outline-offset: 1px;
+  background: repeating-linear-gradient(163deg, rgb(131 45 39 / 3%) 0 1px, transparent 1px 4px);
+  box-shadow: inset 0 0 0 2px rgb(131 45 39 / 12%);
+  transform: rotate(-6deg);
+}
+.imperial-seal::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgb(131 45 39 / 58%);
+  pointer-events: none;
+}
+.seal-script {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, 1fr);
+  grid-template-columns: repeat(2, 1fr);
+  direction: rtl;
+  padding: 5px;
+  font-family: 'STKaiti', 'KaiTi', 'Kaiti SC', var(--font-serif);
+  font-size: clamp(1.08rem, 4.6vw, 1.35rem);
+  font-weight: 900;
+  line-height: 1.02;
+}
+</style>

@@ -125,6 +125,7 @@ function blindExploreLoc() {
   }
   if (loc.id === 'loc_emperor') return store.openSheet('yangxin_gate');
   if (!store.consumeAp(1)) return;
+  if (store.discoverHiddenEnding(loc.id)) return;
   if (store.exploreCourt(loc.id)) return;
   const pool = LOC_THEATER_POOLS[loc.id] || (loc.theater ? [loc.theater] : []);
   if (pool.length && Math.random() < 0.5) {
@@ -168,6 +169,9 @@ function hospitalAction(doctor: 'wen' | 'zhang' | 'lin' | 'chen') {
     return;
   }
   if (doctor === 'lin') {
+    if (store.state.pc.cunning < 45 || store.state.pc.suspicion >= 70) {
+      return store.showToast('林太医不肯担这桩风险。须有 45 心计，且御前忌惮低于 70。');
+    }
     if (store.state.pc.silver < 60) return store.showToast('银两不足（林太医伪造脉案需 60 两）');
     if (store.state.pregnancy.active && store.state.pregnancy.isAffair && store.state.pregnancy.empCoverOk) {
       return store.showToast('此胎的脉案已遮掩。');
@@ -187,6 +191,7 @@ function hospitalAction(doctor: 'wen' | 'zhang' | 'lin' | 'chen') {
     return;
   }
   // chen
+  if (store.state.pc.suspicion >= 65) return store.showToast('近来有人盯着药房，陈药童不肯收银。');
   if (store.state.pc.silver < 25) return store.showToast('银两不足（打探各宫抓药情报需 25 两）');
   const hidden = store.state.npcs.find((npc) => isActiveConsort(store.state, npc) && !npc.dirtHeld);
   if (!hidden) return store.showToast('最近没有新的抓药情报。');
@@ -212,6 +217,9 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
   const dw = store.state.npcs.find((n) => n.id === 'dowager');
   if (kind === 'pray') {
     if (dw) dw.bond = Math.min(100, dw.bond + 3);
+    if (store.state.month >= 10 && dw && dw.bond >= 65) {
+      store.state.storyHistory[`cining-vow-${store.state.year}`] = { result: 'prayer', turn: store.currentTurn() };
+    }
     store.applyPcFx({ mood: 5, maskCrack: -3, prestige: 1 });
     store.sfx('reward');
     store.showToast('在慈宁佛堂焚香祈福，周太后颇感欣慰（太后好感+3 · 破绽-3）');
@@ -240,6 +248,9 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
       </div>
       <div class="room-actions ink-card-strong rounded-3xl p-3.5 thin-scroll">
     <!-- 太医院四位医官 -->
+    <div v-if="store.state.activeRoom === 'hospital' && store.state.playerPoison" class="p-2 mb-2 rounded-xl ink-card-strong text-xs">
+      <button class="w-full py-1.5 rounded-full cream-card font-bold" @click="store.treatPoisonAtHospital()">请太医院验看突发病症</button>
+    </div>
     <div v-if="store.state.activeRoom === 'hospital'" class="grid grid-cols-1 @sm:grid-cols-2 gap-2 text-xs">
       <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="flex items-center gap-3">
@@ -259,6 +270,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="hospitalAction('zhang')">
           请张院正权威诊脉 (-1 AP)
         </button>
+        <button class="text-[11px] underline underline-offset-2" @click="store.speakWithSupportingCharacter('doctor_zhang')">请其回话</button>
       </div>
 
       <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
@@ -267,6 +279,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="hospitalAction('lin')">
           密托林太医做局改脉案 (-1 AP · 60两)
         </button>
+        <button class="text-[11px] underline underline-offset-2" @click="store.speakWithSupportingCharacter('doctor_lin')">请其回话</button>
       </div>
 
       <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
@@ -275,6 +288,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="hospitalAction('chen')">
           打点陈药童探查药单 (-1 AP · 25两)
         </button>
+        <button class="text-[11px] underline underline-offset-2" @click="store.speakWithSupportingCharacter('doctor_chen')">请其回话</button>
       </div>
     </div>
 

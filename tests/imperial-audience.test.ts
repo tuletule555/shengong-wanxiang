@@ -14,6 +14,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('御前与可重复收益', () => {
   it('翻牌先经过帝王意愿，清冷帝王有连续数旬的静养期，打点不能跳过性向', () => {
     const state = createInitialGameState();
+    state.pc.age = 21;
     state.emp.persId = 'emp_ascetic';
     state.emp.orientation = 'female';
     state.pc.gender = 'female';
@@ -39,6 +40,7 @@ describe('御前与可重复收益', () => {
 
   it('妃嫔参与翻牌竞争，退出六宫后释放份额', () => {
     const state = createInitialGameState();
+    state.pc.age = 21;
     initCourt(state);
     state.emp.persId = 'emp_kind';
     state.emp.orientation = 'female';
@@ -53,6 +55,7 @@ describe('御前与可重复收益', () => {
   it('御前政治奏对与性向分离，同旬仅通传一次，留宿不能重复结算', () => {
     setActivePinia(createPinia());
     const store = useGameStore();
+    store.state.pc.age = 21;
     store.state.pc.gender = 'female';
     store.state.emp.orientation = 'male';
     vi.spyOn(Math, 'random').mockReturnValue(0);
@@ -85,6 +88,7 @@ describe('御前与可重复收益', () => {
 
   it('两个召幸来源共享结算，避子汤覆盖同月多次承恩', () => {
     const state = createInitialGameState();
+    state.pc.age = 21;
     state.pc.gender = 'female';
     state.emp.orientation = 'both';
     state.consort.avoidConceive = true;
@@ -101,6 +105,7 @@ describe('御前与可重复收益', () => {
 
   it('御前举证改变目标实有圣宠，已呈把柄不能当新证据反复使用', () => {
     const state = createInitialGameState();
+    state.pc.age = 21;
     initCourt(state);
     const rival = state.npcs.find((npc) => npc.id === 'hua')!;
     const actor = state.court.actors[rival.id];
@@ -119,6 +124,7 @@ describe('御前与可重复收益', () => {
 
   it('保留跨月的行动间隔，从旧档读取时使用默认值', () => {
     const state = createInitialGameState();
+    state.pc.age = 21;
     state.month = 12;
     state.xun = 2;
     state.consort.audienceTurn = 35;
@@ -143,7 +149,9 @@ describe('御前与可重复收益', () => {
   it('天子不能通过普通调停或名册绕过通传，也不能只靠高圣宠领走专属结局', () => {
     setActivePinia(createPinia());
     const store = useGameStore();
+    store.state.pc.age = 21;
     store.state.pc.favor = 100;
+    store.state.pc.age = 22;
     store.openSheet('appease', { npcId: 'emperor' });
     expect(store.activeSheet).toBeNull();
     store.romanceDate('emperor');
@@ -155,6 +163,7 @@ describe('御前与可重复收益', () => {
 
   it('骰面与结果一致，押大排除围骰，错误筹码不会改变银两', () => {
     const state = createInitialGameState();
+    state.pc.age = 21;
     state.pc.silver = 500;
     expect(playCasinoRoll(state, 'big', -50, () => 0.9).ok).toBe(false);
     expect(state.pc.silver).toBe(500);

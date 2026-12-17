@@ -297,6 +297,8 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('family')">替母族求情</button>
       <button v-if="store.emperorChapterAvailable()" class="w-full py-2 rounded-full parchment-subcard font-bold"
         @click="store.romanceDate('emperor')">与圣上叙话</button>
+      <button v-for="story in store.availableStories('emperor', 'audience')" :key="story.id"
+        class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openPalaceStory(story.id)">{{ story.label }}</button>
       <div v-if="courtRivals.length" class="parchment-subcard rounded-2xl p-3 space-y-2">
         <label for="imperial-rival" class="font-bold">给其他妃嫔上眼药</label>
         <select id="imperial-rival" v-model="accusationTarget" :disabled="accusationCooling"

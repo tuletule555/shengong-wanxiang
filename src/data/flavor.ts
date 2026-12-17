@@ -96,6 +96,10 @@ export const ENDING_EPILOGUES: Record<string, { poem: string; chronicle: string 
     poem: '「一盏残茶销玉骨，半帘冷月葬芳魂。」',
     chronicle: '深宫毒计防不胜防，太医院倾尽良药终究回天乏术。翠微宫白绫高悬那日，御花园梅花正好，却再无人驻足折枝。'
   },
+  end_murder: {
+    poem: '「檐下余灯在，深宫旧案长。」',
+    chronicle: '宫门已阖，旧案从此无人当面作证。'
+  },
   end_execution: {
     poem: '「朱门一夕霜雪满，白绫三尺断红尘。」',
     chronicle: '圣心猜忌终成滔天大祸，慎刑司铁卷定案，三尺白绫赐下之时，往日荣宠尽数化作过眼云烟，唯留宫人口中几声唏嘘。'

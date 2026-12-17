@@ -18,9 +18,14 @@ export function initializeDisplayMode() {
     installed.value = legacyStandalone || appModes.some((query) => query.matches) && !inFullscreen.value;
     fullscreenAvailable.value = Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen);
     document.documentElement.classList.toggle('is-immersive', installed.value || inFullscreen.value);
+    const safeHeight = window.visualViewport?.height;
+    const height = Math.max(window.innerHeight, safeHeight ?? 0);
+    document.documentElement.style.setProperty('--standalone-height', `${height}px`);
   }
 
   document.addEventListener('fullscreenchange', updateDisplayMode);
+  window.addEventListener('resize', updateDisplayMode);
+  window.visualViewport?.addEventListener('resize', updateDisplayMode);
   for (const query of appModes) query.addEventListener('change', updateDisplayMode);
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
