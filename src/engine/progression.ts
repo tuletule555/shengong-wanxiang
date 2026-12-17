@@ -13,6 +13,7 @@ import {
   rollChildOrientation
 } from './formulas';
 import { generateRandomEmpName, generateRandomEra, generateRandomPcName } from './names';
+import { deposeQueenBlock, empressSelectionBlock, isCourtDraftMonth, resetCourtCandidates } from './palaceAccess';
 import {
   addChronicle,
   deepClone,
@@ -411,6 +412,7 @@ export function checkMonthlyRankAndDanger(
       state.queenState = { status: 'vacant', holderName: '中宫空悬', holderNpcId: '', vacantMonths: 0 };
       const qNpc = state.npcs.find((n) => n.id === 'queen');
       if (qNpc) qNpc.title = '废后（帝后失和）';
+      if (state.court.actors.queen) state.court.actors.queen.status = 'exiled';
       state.chronicles.unshift({
         date: `${state.era}${state.year}年·${state.month}月`,
         title: '【暴君废后】中宫凤位空悬！',
@@ -623,6 +625,8 @@ export function settleEmpressSelection(
   state: GameState,
   extraPts = 0
 ): { winnerId: string; winnerName: string; edict?: EdictNotification; toast: string } {
+  const block = empressSelectionBlock(state);
+  if (block) return { winnerId: '', winnerName: '', toast: block };
   const race = calcEmpressRace(state);
   const pcEntry = race.candidates.find((c) => c.id === 'pc');
   if (pcEntry && extraPts) pcEntry.score += extraPts;
@@ -663,6 +667,8 @@ export function settleEmpressSelection(
     holderNpcId: winner.id,
     vacantMonths: 0
   };
+  const queen = state.court.actors[winner.id];
+  if (queen) queen.profile.rankIdx = 7;
   addChronicle(state, `立后廷议落定，由「${wName}」力压群芳荣登新任中宫皇后，六宫格局重塑。`, '立后廷议');
   return {
     winnerId: winner.id,
@@ -677,16 +683,13 @@ export function attemptDeposeQueen(
 ): { ok: boolean; success: boolean; toast: string } {
   ensureImperialPolitics(state);
   ensureWorldRosters(state);
-  if (state.queenState.status === 'vacant') {
-    return { ok: false, success: false, toast: '中宫当前已经空悬，可直接开启立后大议' };
-  }
-  if (state.queenState.holderNpcId === 'pc') {
-    return { ok: false, success: false, toast: '你已是中宫皇后，凤印在握！' };
-  }
+  const block = deposeQueenBlock(state);
+  if (block) return { ok: false, success: false, toast: block };
   if (!consumeAp(state, 1, rng)) {
     return { ok: false, success: false, toast: '本旬行动点已耗尽，请点击右上角推进至下一旬' };
   }
-  const qNpc = state.npcs.find((n) => n.id === 'queen');
+  const holderId = state.queenState.holderNpcId;
+  const qNpc = state.npcs.find((n) => n.id === holderId);
   const chance = calcDeposeQueenChance(state);
   if (rng() * 100 < chance) {
     state.queenState = { status: 'vacant', holderName: '中宫空悬', holderNpcId: '', vacantMonths: 0 };
@@ -694,6 +697,7 @@ export function attemptDeposeQueen(
       qNpc.title = '废后（幽禁冷宫）';
       qNpc.hostility = 100;
     }
+    if (state.court.actors[holderId]) state.court.actors[holderId].status = 'exiled';
     applyFx(state, { prestige: 10, cunning: 6, ruthless: 8 });
     addChronicle(state, '联手前朝弹劾中宫实锤罪证，圣上震怒下旨废黜皇后、打入冷宫！中宫凤位正式空悬！', '弹劾废后');
     return {
@@ -725,7 +729,7 @@ export function findPendingFixedEvent(state: GameState): FixedAnnualEventRuntime
     (e) => e.year === state.year && e.month === state.month && !state.triggeredFixedEvents.includes(e.id)
   );
   // 每隔 3 年（第 6、9、12 年 3 月）自动循环触发三年大选秀
-  if (!ev && state.month === 3 && state.year >= 6 && state.year % 3 === 0) {
+  if (!ev && state.year >= 6 && isCourtDraftMonth(state)) {
     const dynId = `fy_y${state.year}_m3`;
     if (!state.triggeredFixedEvents.includes(dynId)) {
       const base = FIXED_ANNUAL_EVENTS.find((e) => e.id === 'fy_y3_m3');
@@ -1126,6 +1130,7 @@ export function launchSecondGen(
   state.ap = state.maxAp;
   state.unlockedEndings = keptEndings;
   state.triggeredFixedEvents = [];
+  resetCourtCandidates(state.courtCandidates);
   state.recentEncounterKeys = [];
   state.outerPass = { grantedXunKey: '', method: '' };
   state.coup = { empWeakened: false, attempts: 0 };

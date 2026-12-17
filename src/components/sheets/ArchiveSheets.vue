@@ -4,6 +4,7 @@ import { X } from 'lucide-vue-next';
 import { getHeadUrl } from '@/data/assets';
 import { RECRUITABLE_SERVANTS, ROMANCE_ROUTES } from '@/data/rosters';
 import { getPrincessMarriageFx, getRomanceStage } from '@/engine/formulas';
+import { canPetitionCourt } from '@/engine/palaceAccess';
 import { useGameStore } from '@/stores/gameStore';
 
 const store = useGameStore();
@@ -84,11 +85,16 @@ function tryAppease(method: 'gift' | 'elder') {
 const official = computed(() =>
   store.state.courtOfficials.find((o) => o.id === sheet.value.props?.officialId)
 );
+const canBorrowImpeachment = computed(() => canPetitionCourt(store.state) &&
+  !!official.value && (official.value.bond >= 50 || official.value.dirtFound));
 const unmarriedKids = computed(() => store.state.children.filter((c) => !c.spouse));
 
 function officialAction(act: 'clan' | 'befriend' | 'perk' | 'impeach' | 'investigate') {
   const o = official.value;
   if (!o) return;
+  if (act === 'impeach' && !canBorrowImpeachment.value) {
+    return store.showToast('借刀参劾须达到妃位，并与该官员交情达到 50 或握有其把柄。');
+  }
   if (!store.consumeAp(1)) return;
 
   if (act === 'clan') {
@@ -170,10 +176,6 @@ function officialAction(act: 'clan' | 'befriend' | 'perk' | 'impeach' | 'investi
     store.addChronicle(`动用前朝暗线「${o.name}（${o.title}）」职权请托：${o.perkLabel}`, '前朝请托');
     store.showToast(`「${o.name}」已应允请托：${o.perkLabel}`);
   } else if (act === 'impeach') {
-    if (o.bond < 50 && !o.dirtFound) {
-      store.state.ap = Math.min(store.state.maxAp, store.state.ap + 1);
-      return store.showToast('需交情≥50 或握有其把柄方可借刀参劾');
-    }
     const rival = store.state.npcs
       .filter((n) => n.group === 'harem' && n.unlocked)
       .sort((a, b) => (b.hostility || 0) - (a.hostility || 0))[0];
@@ -387,7 +389,7 @@ function ownServantAct(svId: string, act: 'reward' | 'task' | 'check' | 'feed_fa
 
 function recruitServant(id: string) {
   const tpl = RECRUITABLE_SERVANTS.find((r) => r.id === id);
-  if (!tpl) return;
+  if (!tpl || store.state.servants.some((servant) => servant.id === id)) return;
   if (store.state.pc.silver < tpl.cost) return store.showToast(`收编需银 ${tpl.cost} 两`);
   store.state.pc.silver -= tpl.cost;
   store.state.servants.push({
@@ -576,7 +578,10 @@ function adoptOtherHeir() {
         <button class="py-2 rounded-full parchment-subcard font-bold" @click="officialAction('investigate')">
           {{ official.dirtFound ? '亮把柄胁迫 (+18交情)' : '暗查贪腐把柄' }}
         </button>
-        <button class="py-2 rounded-full parchment-subcard font-bold" @click="officialAction('impeach')">借刀朝堂参劾</button>
+        <button class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-50"
+          :disabled="!canBorrowImpeachment" @click="officialAction('impeach')">
+          {{ canBorrowImpeachment ? '借刀朝堂参劾' : '参劾需妃位及交情 / 把柄' }}
+        </button>
         <button
           class="py-2 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold"
           @click="store.openSheet('official_marriage', { officialId: official.id })"

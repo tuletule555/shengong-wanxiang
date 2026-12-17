@@ -20,6 +20,7 @@ import {
   counterCourtPlot, findCourtEvent, runCourtTurn, settleCourtEvent, tradeCourtMarket, useCourtEvidence, witnessCourtIntent, yearlyCourtReview
 } from '@/engine/court';
 import { acceptCourtPlan, initCourt, makeCourtPackage } from '@/engine/courtPlan';
+import { canUseHerbGarden, coupBlock, empressSelectionBlock, hasCourtAlly, isCourtDraftMonth, resetCourtCandidates } from '@/engine/palaceAccess';
 import {
   borrowLoan,
   buyOrReopenShop,
@@ -381,6 +382,18 @@ export const useGameStore = defineStore('game', () => {
   function openSheet(name: SheetName, props: Record<string, any> = {}, modern = false) {
     if (state.terminal && name !== 'ending_settlement' && name !== 'ng_plus' &&
       !(name === 'import_json' && (state.tab === 'load' || state.tab === 'settings'))) return;
+    const block = name === 'empress_selection' ? empressSelectionBlock(state)
+      : name === 'coup_prep' || name === 'coup_battle' ? coupBlock(state) : '';
+    if (block) {
+      showToast(block);
+      return;
+    }
+    if (name === 'casino' || name === 'brothel') {
+      if (!hasSafeOuterPass(state).ok) {
+        openSheet('palace_exit', { targetLocId: 'loc_blackmarket' });
+        return;
+      }
+    }
     activeSheet.value = { name, props, modern };
   }
 
@@ -824,6 +837,7 @@ export const useGameStore = defineStore('game', () => {
 
   function triggerFixedEvent(ev: FixedAnnualEventRuntime) {
     if (!state.triggeredFixedEvents.includes(ev.id)) {
+      if (isCourtDraftMonth(state) && ev.id === `fy_y${state.year}_m3`) resetCourtCandidates(state.courtCandidates);
       state.triggeredFixedEvents.push(ev.id);
     }
     activeFixedEvent.value = ev;
@@ -1324,6 +1338,9 @@ export const useGameStore = defineStore('game', () => {
 
   // --- 寝殿沉浸起居（四时加成 + 丰富随机文案）与三日危机破局 ---
   function performDailyAction(actionId: string, baseFx: FxRecord, actionName: string) {
+    if (actionId === 'garden_herb' && !canUseHerbGarden(state)) {
+      return showToast('晋升至贵人后才可在寝宫药圃采药。');
+    }
     if (!consumeAp(1)) return;
     const pool = DAILY_FLAVOR_LOGS[actionId] || [];
     const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
@@ -1478,6 +1495,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function handleBorrowLoan() {
+    if (activeSheet.value?.name !== 'casino' || !hasSafeOuterPass(state).ok) return;
     const res = borrowLoan(state);
     sfx(res.ok ? 'click' : 'warn');
     showToast(res.message);
@@ -1490,6 +1508,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function handleCasinoPlay(mode: 'big' | 'triple' | 'cheat', bet: number) {
+    if (activeSheet.value?.name !== 'casino' || !hasSafeOuterPass(state).ok) return;
     const res = playCasinoRoll(state, mode, bet);
     sfx(res.ok ? (res.win ? 'reward' : 'drama') : 'warn');
     showToast(res.message);
@@ -1504,6 +1523,13 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function handleEmpressBoost(kind: 'court' | 'dowager') {
+    const sheet = activeSheet.value;
+    if (sheet?.name !== 'empress_selection') return;
+    const block = empressSelectionBlock(state);
+    if (block) return showToast(block);
+    if (kind === 'court' && !hasCourtAlly(state)) return showToast('须有交情达到 65 的朝臣保举。');
+    const used: string[] = sheet.props.usedBoosts || [];
+    if (used.includes(kind)) return showToast('本次立后大议已请过这方保举。');
     const cost = kind === 'court' ? 100 : 120;
     const pts = kind === 'court' ? 16 : 18;
     if (state.pc.silver < cost) {
@@ -1512,15 +1538,18 @@ export const useGameStore = defineStore('game', () => {
     }
     state.pc.silver -= cost;
     sfx('reward');
-    const prevExtra = activeSheet.value?.props?.extraPts || 0;
+    const prevExtra = sheet.props.extraPts || 0;
     openSheet('empress_selection', {
       bonusNote: kind === 'court' ? '已获前朝暗盟联名保举（+16筹）' : '已得慈宁宫太后懿旨力挺（+18筹）',
-      extraPts: prevExtra + pts
+      extraPts: prevExtra + pts,
+      usedBoosts: [...used, kind]
     });
   }
 
-  function handleSettleEmpress(extraPts = 0) {
-    const res = settleEmpressSelection(state, extraPts);
+  function handleSettleEmpress() {
+    const sheet = activeSheet.value;
+    if (sheet?.name !== 'empress_selection') return;
+    const res = settleEmpressSelection(state, sheet.props.extraPts || 0);
     closeSheet();
     if (res.edict) openEdict(res.edict);
     else showToast(res.toast);

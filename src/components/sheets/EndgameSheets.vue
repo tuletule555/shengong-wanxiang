@@ -5,6 +5,7 @@ import { DOWAGER_PERSONALITIES } from '@/data/creation';
 import { ENDINGS } from '@/data/events';
 import { ENDING_EPILOGUES } from '@/data/flavor';
 import { RANKS } from '@/data/items';
+import { coupBlock } from '@/engine/palaceAccess';
 import { mapPcToDowagerPers } from '@/engine/progression';
 import { useGameStore } from '@/stores/gameStore';
 
@@ -13,11 +14,14 @@ const sheet = computed(() => store.activeSheet!);
 
 // --- 紫禁宫变筹备与三阶段决战 ---
 const coupInfo = computed(() => store.calcCoupOdds());
+const blockedCoup = computed(() => coupBlock(store.state));
 const coupStep = ref<1 | 2 | 3>(1);
 const coupMomentum = ref<number>(50);
 const coupLogs = ref<string[]>([]);
 
 function startCoupBattle() {
+  if (sheet.value.name !== 'coup_prep') return;
+  if (blockedCoup.value) return store.showToast(blockedCoup.value);
   store.state.coup.attempts++;
   coupStep.value = 1;
   coupMomentum.value = coupInfo.value.odds;
@@ -156,10 +160,11 @@ const jsonText = ref('');
         </div>
       </div>
       <button
-        class="w-full py-3 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-serif-cn font-bold tracking-widest shadow-lg"
+        class="w-full py-3 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-serif-cn font-bold tracking-widest shadow-lg disabled:opacity-50"
+        :disabled="!!blockedCoup"
         @click="startCoupBattle"
       >
-        今夜子时起兵 · 发动紫禁宫变！
+        {{ blockedCoup || '今夜子时起兵 · 发动紫禁宫变！' }}
       </button>
     </div>
   </template>

@@ -1,0 +1,106 @@
+import { createPinia, setActivePinia } from 'pinia';
+import { describe, expect, it } from 'vitest';
+import { courtDraftBlock, judgeCourtCandidate, resetCourtCandidates } from '@/engine/palaceAccess';
+import { attemptDeposeQueen, settleEmpressSelection } from '@/engine/progression';
+import { createInitialGameState, createSnapshot, restoreSnapshot } from '@/engine/stateFactory';
+import { useGameStore } from '@/stores/gameStore';
+
+describe('宫务行动权限', () => {
+  it('第三年三月殿选开幕后妃位可掌眼，实际中宫只能裁定一次', () => {
+    const state = createInitialGameState();
+    const id = state.courtCandidates[0].id;
+    state.year = 3;
+    state.month = 3;
+    state.triggeredFixedEvents.push('fy_y3_m3');
+    const prestige = state.pc.prestige;
+    expect(judgeCourtCandidate(state, id, '留牌子').ok).toBe(false);
+    state.pc.rankIdx = 4;
+    expect(courtDraftBlock(state)).toBe('');
+    expect(judgeCourtCandidate(state, id, '留牌子').ok).toBe(false);
+    state.pc.rankIdx = 7;
+    expect(judgeCourtCandidate(state, id, '留牌子').ok).toBe(false);
+    state.queenState.holderNpcId = 'pc';
+    state.month = 4;
+    expect(judgeCourtCandidate(state, id, '留牌子').ok).toBe(false);
+    expect(state.pc.prestige).toBe(prestige);
+    state.month = 3;
+    expect(judgeCourtCandidate(state, id, '留牌子').ok).toBe(true);
+    const save = createSnapshot(state, '殿选');
+    const loaded = createInitialGameState();
+    restoreSnapshot(loaded, save);
+    expect(judgeCourtCandidate(loaded, id, '撂牌子').ok).toBe(false);
+    expect(loaded.courtCandidates[0].status).toBe('留牌子');
+    expect(loaded.pc.prestige).toBe(state.pc.prestige);
+    resetCourtCandidates(loaded.courtCandidates);
+    loaded.year = 6;
+    expect(judgeCourtCandidate(loaded, id, '撂牌子').ok).toBe(false);
+    loaded.triggeredFixedEvents.push('fy_y6_m3');
+    expect(judgeCourtCandidate(loaded, id, '撂牌子').ok).toBe(true);
+  });
+
+  it('皇贵妃和朝臣支持缺一不可，参劾命中的是现任中宫', () => {
+    const state = createInitialGameState();
+    state.courtOfficials[0].bond = 65;
+    expect(attemptDeposeQueen(state, () => 0).ok).toBe(false);
+    state.pc.rankIdx = 6;
+    state.courtOfficials[0].bond = 64;
+    expect(attemptDeposeQueen(state, () => 0).ok).toBe(false);
+    expect(state.ap).toBe(3);
+    state.courtOfficials[0].bond = 65;
+    state.queenState.holderNpcId = 'hua';
+    expect(attemptDeposeQueen(state, () => 0).success).toBe(true);
+    expect(state.ap).toBe(2);
+    expect(state.npcs.find((npc) => npc.id === 'hua')?.title).toContain('废后');
+    expect(state.npcs.find((npc) => npc.id === 'queen')?.title).not.toContain('废后');
+  });
+
+  it('威望不足或中宫有主时无法跳过立后资格，保举来源各可用一次', () => {
+    setActivePinia(createPinia());
+    const store = useGameStore();
+    store.state.pc.prestige = 89;
+    store.state.pc.silver = 999;
+    store.state.queenState.status = 'vacant';
+    expect(settleEmpressSelection(store.state, 100).winnerId).toBe('');
+    store.openSheet('empress_selection');
+    expect(store.activeSheet).toBeNull();
+    store.state.pc.prestige = 90;
+    store.state.queenState.status = 'active';
+    expect(settleEmpressSelection(store.state, 100).winnerId).toBe('');
+    store.state.queenState.status = 'vacant';
+    store.openSheet('empress_selection');
+    store.handleEmpressBoost('court');
+    expect(store.state.pc.silver).toBe(999);
+    store.state.courtOfficials[0].bond = 65;
+    store.handleEmpressBoost('court');
+    store.handleEmpressBoost('court');
+    store.handleEmpressBoost('dowager');
+    store.handleEmpressBoost('dowager');
+    expect(store.state.pc.silver).toBe(779);
+    expect(store.activeSheet?.props.extraPts).toBe(34);
+  });
+
+  it('宫变双门槛和宫外门禁覆盖直接入口，低位采药不消耗行动点', () => {
+    setActivePinia(createPinia());
+    const store = useGameStore();
+    store.state.pc.rankIdx = 1;
+    store.performDailyAction('garden_herb', { silver: 35 }, '药圃采药');
+    expect(store.state.ap).toBe(3);
+    store.state.pc.military = 60;
+    store.state.pc.popularity = 49;
+    store.openSheet('coup_prep');
+    store.openSheet('coup_battle');
+    expect(store.activeSheet).toBeNull();
+    store.state.pc.popularity = 50;
+    store.state.pc.military = 59;
+    store.openSheet('coup_prep');
+    expect(store.activeSheet).toBeNull();
+    store.state.pc.military = 60;
+    store.openSheet('coup_prep');
+    expect(store.activeSheet?.name).toBe('coup_prep');
+    store.openSheet('casino');
+    expect(store.activeSheet?.name).toBe('palace_exit');
+    store.state.outerPass.grantedXunKey = store.getCurXunKey();
+    store.openSheet('brothel');
+    expect(store.activeSheet?.name).toBe('brothel');
+  });
+});

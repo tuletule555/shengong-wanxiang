@@ -3,10 +3,13 @@ import { computed, ref } from 'vue';
 import { X } from 'lucide-vue-next';
 import { getBgUrl, getHeadUrl, getSpriteUrl } from '@/data/assets';
 import { MAP_LOCATIONS } from '@/data/map';
+import { empressSelectionBlock, hasCourtAlly } from '@/engine/palaceAccess';
 import { useGameStore } from '@/stores/gameStore';
 
 const store = useGameStore();
 const sheet = computed(() => store.activeSheet!);
+const selectionBlock = computed(() => empressSelectionBlock(store.state));
+const courtAlly = computed(() => hasCourtAlly(store.state));
 
 // --- 养心殿通传门禁 ---
 const yangxinRate = computed(() => store.calcYangxinPassRate(0));
@@ -76,6 +79,7 @@ function requestOuterPass(method: 'edict' | 'bribe' | 'sneak') {
 const outerLoc = computed(() => MAP_LOCATIONS.find((l) => l.id === sheet.value.props?.locId) || MAP_LOCATIONS[10]);
 
 function outerHubAction(kind: string) {
+  if (!store.hasSafeOuterPass().ok) return store.openSheet('palace_exit', { targetLocId: outerLoc.value.id });
   if (kind === 'casino') return store.openSheet('casino');
   if (kind === 'brothel') return store.openSheet('brothel');
   if (kind === 'shop_rare') {
@@ -121,6 +125,7 @@ function outerHubAction(kind: string) {
 // --- 醉月画舫 ---
 const brothelRivals = computed(() => store.state.npcs.filter((n) => n.group === 'harem' && n.unlocked));
 function brothelAction(act: 'dirt' | 'wash' | 'rumor', rivalId?: string) {
+  if (!store.hasSafeOuterPass().ok) return store.openSheet('palace_exit', { targetLocId: 'loc_blackmarket' });
   if (act === 'dirt') {
     if (store.state.pc.silver < 90) return store.showToast('套取实锤把柄需银 90 两');
     store.state.pc.silver -= 90;
@@ -427,18 +432,21 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
         </div>
       </div>
       <div class="grid grid-cols-2 gap-2">
-        <button class="py-2 rounded-full parchment-subcard font-bold" @click="store.handleEmpressBoost('court')">
-          前朝暗盟保举 -100两 (+16筹)
+        <button class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-50"
+          :disabled="!!selectionBlock || !courtAlly || sheet.props.usedBoosts?.includes('court')" @click="store.handleEmpressBoost('court')">
+          {{ !courtAlly ? '需朝臣交情 ≥ 65' : sheet.props.usedBoosts?.includes('court') ? '前朝保举已用' : '前朝暗盟保举 -100两 (+16筹)' }}
         </button>
-        <button class="py-2 rounded-full parchment-subcard font-bold" @click="store.handleEmpressBoost('dowager')">
-          重礼叩请太后 -120两 (+18筹)
+        <button class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-50"
+          :disabled="!!selectionBlock || sheet.props.usedBoosts?.includes('dowager')" @click="store.handleEmpressBoost('dowager')">
+          {{ sheet.props.usedBoosts?.includes('dowager') ? '太后保举已用' : '重礼叩请太后 -120两 (+18筹)' }}
         </button>
       </div>
       <button
-        class="w-full py-2.5 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold"
-        @click="store.handleSettleEmpress(sheet.props?.extraPts || 0)"
+        class="w-full py-2.5 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold disabled:opacity-50"
+        :disabled="!!selectionBlock"
+        @click="store.handleSettleEmpress()"
       >
-        呈递御前 · 宣诏揭晓新任中宫皇后！
+        {{ selectionBlock || '呈递御前 · 宣诏揭晓新任中宫皇后！' }}
       </button>
     </div>
   </template>

@@ -11,6 +11,7 @@ import {
   Stamp
 } from 'lucide-vue-next';
 import { getSpriteUrl } from '@/data/assets';
+import { canUseHerbGarden } from '@/engine/palaceAccess';
 import { getNextFixedEvent } from '@/engine/progression';
 import { useGameStore } from '@/stores/gameStore';
 import type { FxRecord } from '@/types/game';
@@ -19,6 +20,7 @@ const store = useGameStore();
 const pc = computed(() => store.isPcMode);
 const nextEvent = computed(() => getNextFixedEvent(store.state));
 const seasonInfo = computed(() => store.getMonthSeason());
+const herbGardenUnlocked = computed(() => canUseHerbGarden(store.state));
 
 const dailyActions: { id: string; name: string; sub: string; fx: FxRecord }[] = [
   { id: 'mirror', name: '对镜习仪', sub: '容貌+3 · 降破绽', fx: { beauty: 3, maskCrack: -4 } },
@@ -139,11 +141,12 @@ function quickGotoRoom(roomKey: string) {
           <button
             v-for="a in dailyActions"
             :key="a.id"
-            class="p-2.5 rounded-2xl bg-black/25 hover:bg-white/10 border border-[#DFC793]/25 text-left transition"
+            class="p-2.5 rounded-2xl bg-black/25 hover:bg-white/10 border border-[#DFC793]/25 text-left transition disabled:opacity-50"
+            :disabled="a.id === 'garden_herb' && !herbGardenUnlocked"
             @click="doDaily(a)"
           >
             <div class="font-serif-cn font-bold text-xs text-[#FAF7F0]">{{ a.name }}</div>
-            <div class="text-[10.5px] opacity-75 mt-0.5">{{ a.sub }}</div>
+            <div class="text-[10.5px] opacity-75 mt-0.5">{{ a.id === 'garden_herb' && !herbGardenUnlocked ? '贵人位解锁' : a.sub }}</div>
           </button>
         </div>
 

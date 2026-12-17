@@ -6,6 +6,10 @@ import { EMP_PERSONALITIES, LOOKS, ORIGINS, PC_PERSONALITIES, TRAITS } from '@/d
 import { POETRY_QUIZ_POOL, type PoetryQuestion } from '@/data/flavor';
 import { MASKS, MASK_EFFECTS, PROMO_RULES, RANKS } from '@/data/items';
 import { calcGreenTabletRate } from '@/engine/formulas';
+import {
+  canManagePalace, canUseHerbGarden, courtDraftBlock, courtDraftVerdictBlock,
+  deposeQueenBlock, empressSelectionBlock, judgeCourtCandidate
+} from '@/engine/palaceAccess';
 import { useGameStore } from '@/stores/gameStore';
 import type { FxRecord } from '@/types/game';
 
@@ -15,6 +19,12 @@ const seasonInfo = computed(() => store.getMonthSeason());
 
 const invCat = ref('全部');
 const phoenixTab = ref<string>(sheet.value.props?.tab || 'rank');
+const palaceUnlocked = computed(() => canManagePalace(store.state));
+const herbGardenUnlocked = computed(() => canUseHerbGarden(store.state));
+const draftBlock = computed(() => courtDraftBlock(store.state));
+const verdictBlock = computed(() => courtDraftVerdictBlock(store.state));
+const deposeBlock = computed(() => deposeQueenBlock(store.state));
+const selectionBlock = computed(() => empressSelectionBlock(store.state));
 const wardrobeSub = ref<'looks' | 'outfits'>('looks');
 
 const invCats = ['全部', '调香养颜', '医理子嗣', '毒药秘药', '解药急救', '礼品教具', '做局嫁祸', '情报出宫', '绝版终局'];
@@ -245,21 +255,22 @@ function pickOutfit(id: string) {
 }
 
 function buyDecor(id: string) {
+  if (!palaceUnlocked.value) return store.showToast('晋升至嫔后方可装潢本宫。');
   const dc = store.state.palaceDecors.find((d) => d.id === id);
-  if (!dc) return;
+  if (!dc || store.state.palaceDecorId === id) return;
   if (!dc.owned) {
-    if (store.state.pc.rankIdx < 3) return store.showToast('须晋升至「嫔」（一宫主位）方可装潢本宫');
     if (store.state.pc.silver < dc.cost) return store.showToast(`装潢需银 ${dc.cost} 两`);
     store.state.pc.silver -= dc.cost;
     dc.owned = true;
+    store.applyPcFx({ prestige: 4, mood: 4 });
   }
   store.state.palaceDecorId = dc.id;
-  store.applyPcFx({ prestige: 4, mood: 4 });
   store.sfx('reward');
   store.showToast(`翠微宫已焕新装潢为「${dc.name}」！`);
 }
 
 function manageSubordinate(id: string, kind: 'reward' | 'scold') {
+  if (!palaceUnlocked.value) return store.showToast('晋升至嫔后方可管辖同宫小主。');
   const sb = store.state.subordinates.find((x) => x.id === id);
   if (!sb) return;
   if (kind === 'reward') {
@@ -270,6 +281,7 @@ function manageSubordinate(id: string, kind: 'reward' | 'scold') {
     store.sfx('reward');
     store.showToast(`赏赐「${sb.name}」，忠诚升至 ${sb.loyalty}${sb.vassal ? '（已收为死忠附庸！）' : ''}`);
   } else {
+    if (sb.fear >= 100 || !store.consumeAp(1)) return;
     sb.fear = Math.min(100, sb.fear + 18);
     store.applyPcFx({ prestige: 3, ruthless: 2 });
     store.sfx('click');
@@ -278,12 +290,9 @@ function manageSubordinate(id: string, kind: 'reward' | 'scold') {
 }
 
 function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
-  const c = store.state.courtCandidates.find((x) => x.id === id);
-  if (!c) return;
-  c.status = status;
-  store.applyPcFx({ prestige: 4, family: status === '留牌子' ? 4 : 0 });
-  store.sfx('reward');
-  store.showToast(`已裁定秀女「${c.name}」——【${status}】`);
+  const result = judgeCourtCandidate(store.state, id, status);
+  store.sfx(result.ok ? 'reward' : 'warn');
+  store.showToast(result.message);
 }
 </script>
 
@@ -306,11 +315,12 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
         <button
           v-for="a in dailyList"
           :key="a.id"
-          class="parchment-subcard rounded-2xl p-3 text-left hover:brightness-95"
+          class="parchment-subcard rounded-2xl p-3 text-left hover:brightness-95 disabled:opacity-50"
+          :disabled="a.id === 'garden_herb' && !herbGardenUnlocked"
           @click="doDaily(a)"
         >
           <div class="font-bold">{{ a.name }}</div>
-          <div class="text-[10.5px] sheet-muted mt-0.5">{{ a.sub }} (-1 AP)</div>
+          <div class="text-[10.5px] sheet-muted mt-0.5">{{ a.id === 'garden_herb' && !herbGardenUnlocked ? '贵人位解锁' : a.sub + ' (-1 AP)' }}</div>
         </button>
       </div>
       <div class="grid grid-cols-3 gap-2">
@@ -336,8 +346,9 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
             <div class="text-[10.5px] sheet-muted">{{ pet.desc }}</div>
           </div>
           <button
-            class="px-3 py-1 rounded-full font-bold shrink-0 text-[11px]"
+            class="px-3 py-1 rounded-full font-bold shrink-0 text-[11px] disabled:opacity-50"
             :class="pet.owned ? 'bg-[#1E423A] text-[#FBF4E4]' : 'border border-[#1E423A]/40'"
+            :disabled="!pet.owned && !herbGardenUnlocked"
             @click="interactPet(pet.id)"
           >
             {{ pet.owned ? '抚育 (-1AP)' : '领养 120两' }}
@@ -503,43 +514,54 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
             当前中宫状态：{{ store.state.queenState.status === 'vacant' ? '【中宫空悬！】' : store.state.queenState.holderName }}
           </div>
           <div class="sheet-muted">
-            暴君暴戾指数：{{ store.state.emp.tyranny }} · 皇后位（rankIdx=7）严禁自动晋升，必须在中宫空悬后通过五维筹码「立后大议」争夺！
+            帝王暴戾 {{ store.state.emp.tyranny }} · 中宫空悬且威望达到 90 时，可参加立后大议。
           </div>
         </div>
         <button
           v-if="store.state.queenState.status === 'active' && store.state.queenState.holderNpcId !== 'pc'"
-          class="w-full py-2.5 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold"
+          class="w-full py-2.5 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold disabled:opacity-50"
+          :disabled="!!deposeBlock"
           @click="store.handleDeposeQueen()"
         >
           联手前朝参劾废后（-1 AP）
         </button>
+        <p v-if="store.state.queenState.status === 'active' && store.state.queenState.holderNpcId !== 'pc' && deposeBlock" class="sheet-muted">
+          {{ deposeBlock }}
+        </p>
         <button
           v-if="store.state.queenState.status === 'vacant'"
-          class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
+          class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold disabled:opacity-50"
+          :disabled="!!selectionBlock"
           @click="store.openSheet('empress_selection', { bonusNote: '', extraPts: 0 })"
         >
-          立即开启「立后大议 · 角逐中宫皇后」→
+          开启立后大议 →
         </button>
+        <p v-if="store.state.queenState.status === 'vacant' && selectionBlock" class="sheet-muted">{{ selectionBlock }}</p>
       </div>
 
       <div v-else-if="phoenixTab === 'subs'" class="space-y-2">
-        <div
-          v-for="sb in store.state.subordinates"
-          :key="sb.id"
-          class="parchment-subcard rounded-2xl p-3 flex items-center justify-between gap-2"
-        >
-          <div>
-            <div class="font-bold">{{ sb.name }} · {{ sb.title }} <span v-if="sb.vassal" class="sheet-jade">【死忠附庸】</span></div>
-            <div class="text-[10.5px] sheet-muted">忠诚 {{ sb.loyalty }} · 敬畏 {{ sb.fear }}</div>
+        <div v-if="!palaceUnlocked" class="parchment-subcard rounded-2xl p-3 sheet-muted">晋升至嫔后方可管辖同宫小主。</div>
+        <template v-else>
+          <div
+            v-for="sb in store.state.subordinates"
+            :key="sb.id"
+            class="parchment-subcard rounded-2xl p-3 flex items-center justify-between gap-2"
+          >
+            <div>
+              <div class="font-bold">{{ sb.name }} · {{ sb.title }} <span v-if="sb.vassal" class="sheet-jade">【死忠附庸】</span></div>
+              <div class="text-[10.5px] sheet-muted">忠诚 {{ sb.loyalty }} · 敬畏 {{ sb.fear }}</div>
+            </div>
+            <div class="flex gap-1.5">
+              <button class="px-2.5 py-1 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="manageSubordinate(sb.id, 'reward')">赏 30两</button>
+              <button class="px-2.5 py-1 rounded-full border border-[#8E2A2A]/40 text-[#8E2A2A] font-bold disabled:opacity-50"
+                :disabled="sb.fear >= 100 || store.state.ap < 1" @click="manageSubordinate(sb.id, 'scold')">敲打 · 1 点</button>
+            </div>
           </div>
-          <div class="flex gap-1.5">
-            <button class="px-2.5 py-1 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="manageSubordinate(sb.id, 'reward')">赏 30两</button>
-            <button class="px-2.5 py-1 rounded-full border border-[#8E2A2A]/40 text-[#8E2A2A] font-bold" @click="manageSubordinate(sb.id, 'scold')">敲打</button>
-          </div>
-        </div>
+        </template>
       </div>
 
       <div v-else-if="phoenixTab === 'decor'" class="space-y-2">
+        <div v-if="!palaceUnlocked" class="parchment-subcard rounded-2xl p-3 sheet-muted">晋升至嫔后方可装潢本宫。</div>
         <div
           v-for="dc in store.state.palaceDecors"
           :key="dc.id"
@@ -549,31 +571,34 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
             <div class="font-bold">{{ dc.name }} <span v-if="store.state.palaceDecorId === dc.id" class="sheet-jade">（使用中）</span></div>
             <div class="text-[10.5px] sheet-muted">{{ dc.bonus }}</div>
           </div>
-          <button class="px-3 py-1 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="buyDecor(dc.id)">
+          <button v-if="palaceUnlocked && store.state.palaceDecorId !== dc.id" class="px-3 py-1 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="buyDecor(dc.id)">
             {{ dc.owned ? '切换' : `${dc.cost}两装潢` }}
           </button>
         </div>
       </div>
 
       <div v-else class="space-y-2">
-        <div class="sheet-muted">位分 ≥ 妃可入座三年大选秀掌眼，裁决秀女留牌子或撂牌子：</div>
-        <div
-          v-for="c in store.state.courtCandidates"
-          :key="c.id"
-          class="parchment-subcard rounded-2xl p-3 flex items-center justify-between gap-2"
-        >
-          <div class="flex items-center gap-2">
-            <img :src="getHeadUrl(c.look)" class="w-9 h-9 rounded-full object-cover" />
-            <div>
-              <div class="font-bold">{{ c.name }} · {{ c.origin }}</div>
-              <div class="text-[10.5px] sheet-muted">当前裁决：{{ c.status }}</div>
+        <div v-if="draftBlock" class="parchment-subcard rounded-2xl p-3 sheet-muted">{{ draftBlock }}</div>
+        <template v-else>
+          <div v-if="verdictBlock" class="sheet-muted">{{ verdictBlock }}</div>
+          <div
+            v-for="c in store.state.courtCandidates"
+            :key="c.id"
+            class="parchment-subcard rounded-2xl p-3 flex items-center justify-between gap-2"
+          >
+            <div class="flex items-center gap-2">
+              <img :src="getHeadUrl(c.look)" class="w-9 h-9 rounded-full object-cover" />
+              <div>
+                <div class="font-bold">{{ c.name }} · {{ c.origin }}</div>
+                <div class="text-[10.5px] sheet-muted">当前裁决：{{ c.status }}</div>
+              </div>
+            </div>
+            <div v-if="!verdictBlock && c.status === '待定'" class="flex gap-1.5">
+              <button class="px-2.5 py-1 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="judgeCandidate(c.id, '留牌子')">留牌子</button>
+              <button class="px-2.5 py-1 rounded-full border border-[#8E2A2A]/40 text-[#8E2A2A] font-bold" @click="judgeCandidate(c.id, '撂牌子')">撂牌子</button>
             </div>
           </div>
-          <div class="flex gap-1.5">
-            <button class="px-2.5 py-1 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="judgeCandidate(c.id, '留牌子')">留牌子</button>
-            <button class="px-2.5 py-1 rounded-full border border-[#8E2A2A]/40 text-[#8E2A2A] font-bold" @click="judgeCandidate(c.id, '撂牌子')">撂牌子</button>
-          </div>
-        </div>
+        </template>
       </div>
     </div>
   </template>

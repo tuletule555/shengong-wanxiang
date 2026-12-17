@@ -204,7 +204,8 @@ export function calcEmpressRace(state: GameState): {
       score: xianScore,
       detail: '清流文臣推崇 · 端庄贤德少树政敌'
     }
-  ].sort((a, b) => b.score - a.score);
+  ].filter((candidate) => !state.court.actors[candidate.id] || state.court.actors[candidate.id].status === 'active')
+    .sort((a, b) => b.score - a.score);
 
   return { pcScore, courtSupport, candidates };
 }
@@ -212,7 +213,7 @@ export function calcEmpressRace(state: GameState): {
 export function calcDeposeQueenChance(state: GameState): number {
   ensureImperialPolitics(state);
   ensureWorldRosters(state);
-  const qNpc = state.npcs.find((n) => n.id === 'queen');
+  const qNpc = state.npcs.find((n) => n.id === state.queenState.holderNpcId);
   const hasDirt = !!(qNpc && qNpc.dirtHeld);
   const alliedCourt = state.courtOfficials.filter((o) => o.bond >= 65).length;
   return (

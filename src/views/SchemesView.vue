@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { getHeadUrl } from '@/data/assets';
 import { FIXED_ANNUAL_EVENTS } from '@/data/events';
+import { coupBlock } from '@/engine/palaceAccess';
 import { useGameStore } from '@/stores/gameStore';
 import type { SchemesSubTab } from '@/types/game';
 
@@ -148,6 +149,7 @@ const openShops = computed(() => store.state.estate.shops.filter((s) => s.owned 
 const estMinSum = computed(() => openShops.value.reduce((a, b) => a + b.minY, 0));
 const estMaxSum = computed(() => openShops.value.reduce((a, b) => a + b.maxY, 0));
 const coupInfo = computed(() => store.calcCoupOdds());
+const blockedCoup = computed(() => coupBlock(store.state));
 </script>
 
 <template>
@@ -438,12 +440,14 @@ const coupInfo = computed(() => store.calcCoupOdds());
             <div class="text-[11px] opacity-80">当前综合推演胜率：{{ coupInfo.odds }}%（兵权 {{ store.state.pc.military }} · 民望 {{ store.state.pc.popularity }}）</div>
           </div>
           <button
-            class="px-4 py-2 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold"
+            class="px-4 py-2 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold disabled:opacity-50"
+            :disabled="!!blockedCoup"
             @click="store.sfx('drama'); store.openSheet('coup_prep')"
           >
             筹备与起兵逼宫
           </button>
         </div>
+        <p v-if="blockedCoup" class="text-[11px] text-[#F5DC9F]">{{ blockedCoup }}</p>
         <div v-if="coupInfo.notes.length" class="flex flex-wrap gap-1.5">
           <span v-for="n in coupInfo.notes" :key="n" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px]">
             {{ n }}
