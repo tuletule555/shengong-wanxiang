@@ -70,7 +70,8 @@ describe('全量静态配置基线验收（对齐 PRD V3.0 与原原型）', () 
     expect(DEFAULT_OTHER_HEIRS.length).toBe(5);
     expect(FIXED_ANNUAL_EVENTS.length).toBe(18);
     expect(SPECIAL_EVENTS.length).toBeGreaterThanOrEqual(42);
-    expect(ENDINGS.length).toBe(21);
+    expect(ENDINGS.length).toBe(25);
+    expect(new Set(ENDINGS.map(e => e.id)).size).toBe(ENDINGS.length);
     expect(API_PROVIDERS.length).toBe(14);
   });
 

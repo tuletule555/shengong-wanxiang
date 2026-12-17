@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { X } from 'lucide-vue-next';
 import { DOWAGER_PERSONALITIES } from '@/data/creation';
+import { endingCount, secretPages, bondPages } from '@/engine/collections';
 import { extraEndings } from '@/data/endingScenes';
 import { canTakeThrone, canHoldRegency } from '@/engine/endings';
 import { ENDINGS } from '@/data/events';
@@ -133,7 +134,8 @@ function finishCoupEnding(endId: 'end_emperor_female' | 'end_dowager_regent') {
 
 // --- 结局结算 / 手动退休 / 二周目推演 ---
 const endingMeta = computed(() => ENDINGS.find((e) => e.id === sheet.value.props?.endId) ?? extraEndings[sheet.value.props?.endId]);
-const documentedEndings = computed(() => ENDINGS.filter((ending) => store.state.unlockedEndings.includes(ending.id)).length);
+const secrets = computed(() => secretPages(store.collection));
+const bonds = computed(() => bondPages(store.collection));
 const qualifiedEndings = computed(() => store.evaluateQualifiedEndings());
 const dynastyDed = computed(() => store.deduceNextDynasty());
 const pcDowagerPers = computed(() => {
@@ -142,8 +144,8 @@ const pcDowagerPers = computed(() => {
 });
 const inheritSilver = computed(() => Math.max(260, Math.round((store.state.pc.silver || 0) * 0.3)));
 
-// --- 手册与 20 结局图鉴 ---
-const manualTab = ref<'rules' | 'endings'>(sheet.value.props?.tab || 'endings');
+// --- 手册与 结局图鉴 ---
+const manualTab = ref<'rules' | 'endings' | 'bonds'>(sheet.value.props?.tab || 'endings');
 
 // --- JSON 导入 ---
 const jsonText = ref('');
@@ -237,7 +239,7 @@ const jsonText = ref('');
     </div>
   </template>
 
-  <!-- 3. 20 结局统一结算卡 -->
+  <!-- 3. 结局统一结算卡 -->
   <template v-else-if="sheet.name === 'ending_settlement'">
     <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
       <span class="font-serif-cn font-bold text-base">青史定格 · 终局结算</span>
@@ -283,7 +285,7 @@ const jsonText = ref('');
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
       <div class="parchment-subcard rounded-2xl p-3 space-y-2">
         <div class="font-bold sheet-gold">已满足条件的特色结局（点击后结束本世）</div>
-        <p v-if="Object.values(store.state.relationships).some(r => r.committed)" class="sheet-muted">定约后可在三个月后找对方重叙，或相守满一年。还需办妥专属旧事，维持信任与交情，忌惮低于45。</p>
+        <p v-if="Object.values(store.state.relationships).some(r => r.committed)" class="sheet-muted">各人赴约的时节与准备不同，可翻阅宫志中的约定。寻常旧约可在三个月后重叙，或相守满一年。</p>
         <div v-if="!qualifiedEndings.length" class="sheet-muted">
           尚未达成高阶特色结局，仍可直接以「平淡终老」结算，或直接开启二周目传承！
         </div>
@@ -293,10 +295,10 @@ const jsonText = ref('');
           class="w-full py-2 px-3 rounded-xl bg-[#1E423A] text-[#FBF4E4] font-bold text-left flex justify-between items-center"
           @click="q.npcId ? store.triggerRomanceEnding(q.npcId) : store.openEndingSettlement(q.id, q.note, true)"
         >
-          <span>{{ ENDINGS.find((e) => e.id === q.id)?.name || extraEndings[q.id]?.name || q.id }}
+          <span>{{ ENDINGS.find((e) => e.id === q.id)?.name || (store.collection.endings.includes(q.id) ? extraEndings[q.id]?.name : '隐卷 · 赴此约') }}
             <small v-if="q.npcId" class="block mt-1 font-normal">{{ q.note }}</small>
           </span>
-          <span class="text-[10px] opacity-85">点击结算 →</span>
+          <span class="text-[10px] opacity-85">{{ q.id === 'end_guardian' ? '入殿议政' : '点击结算' }} →</span>
         </button>
       </div>
       <div class="space-y-2">
@@ -366,20 +368,23 @@ const jsonText = ref('');
     </div>
   </template>
 
-  <!-- 6. 游戏手册与 20 结局图鉴 -->
+  <!-- 6. 游戏手册与 结局图鉴 -->
   <template v-else-if="sheet.name === 'manual'">
     <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
       <span class="font-serif-cn font-bold text-base">深宫玉典 · 手册与结局图鉴</span>
       <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
     </div>
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-3 gap-1">
         <button
           class="py-2 rounded-full font-bold"
           :class="manualTab === 'endings' ? 'bg-[#1E423A] text-[#FBF4E4]' : 'parchment-subcard'"
           @click="manualTab = 'endings'"
         >
-          结局图鉴（{{ documentedEndings }}/{{ ENDINGS.length }}）
+          结局图鉴 {{ store.collection.endings.length }}/{{ endingCount }}
+        </button>
+        <button class="py-2 rounded-full font-bold" :class="manualTab === 'bonds' ? 'bg-[#1E423A] text-[#FBF4E4]' : 'parchment-subcard'" @click="manualTab = 'bonds'">
+          缘簿与成就
         </button>
         <button
           class="py-2 rounded-full font-bold"
@@ -391,11 +396,21 @@ const jsonText = ref('');
       </div>
 
       <div v-if="manualTab === 'endings'" class="space-y-1.5">
+        <details class="parchment-subcard rounded-xl p-3" open>
+          <summary class="font-bold cursor-pointer sheet-gold">隐卷 · 隐藏结局 {{ secrets.filter(Boolean).length }}/{{ secrets.length }}</summary>
+          <div class="grid grid-cols-2 gap-1.5 mt-2">
+            <div v-for="(page, i) in secrets" :key="i" class="rounded-lg p-2 border border-[var(--sheet-border)]" :class="page ? 'sheet-jade' : 'sheet-muted'">
+              <b class="font-serif-cn">{{ String(i + 1).padStart(2, '0') }} · {{ page?.title || '未揭晓' }}</b>
+              <p v-if="page" class="text-[11px] mt-1">{{ page.text }}</p>
+            </div>
+          </div>
+        </details>
+        <h3 class="pt-2 font-bold sheet-gold">正卷 · 公开结局</h3>
         <div
           v-for="(e, idx) in ENDINGS"
           :key="e.id"
           class="parchment-subcard rounded-xl p-2.5 flex items-center justify-between gap-2"
-          :class="store.state.unlockedEndings.includes(e.id) ? 'ring-1 ring-emerald-700/50' : 'opacity-80'"
+          :class="store.collection.endings.includes(e.id) ? 'ring-1 ring-emerald-700/50' : 'opacity-80'"
         >
           <div>
             <div class="font-bold">
@@ -404,7 +419,7 @@ const jsonText = ref('');
             </div>
             <div class="text-[10.5px] sheet-muted">{{ e.cond }}</div>
             <div
-              v-if="store.state.unlockedEndings.includes(e.id) && ENDING_EPILOGUES[e.id]"
+              v-if="store.collection.endings.includes(e.id) && ENDING_EPILOGUES[e.id]"
               class="text-[11px] font-serif-cn text-[#8E2A2A] mt-0.5"
             >
               {{ ENDING_EPILOGUES[e.id].poem }}
@@ -412,12 +427,27 @@ const jsonText = ref('');
           </div>
           <span
             class="px-2 py-0.5 rounded-full text-[10px] shrink-0 font-bold"
-            :class="store.state.unlockedEndings.includes(e.id) ? 'bg-emerald-700 text-white' : 'bg-black/10'"
+            :class="store.collection.endings.includes(e.id) ? 'bg-emerald-700 text-white' : 'bg-black/10'"
           >
-            {{ store.state.unlockedEndings.includes(e.id) ? '已解锁' : '未达成' }}
+            {{ store.collection.endings.includes(e.id) ? '已解锁' : '未达成' }}
           </span>
         </div>
       </div>
+
+      <section v-else-if="manualTab === 'bonds'" class="space-y-3">
+        <h3 class="font-bold sheet-gold">缘簿 · {{ bonds.filter(Boolean).length }}/{{ bonds.length }}</h3>
+        <p class="sheet-muted">定约后方可落名。另有隐缘，待有心人相逢。历世同类机缘合记一席。</p>
+        <div class="grid grid-cols-2 gap-2">
+          <div v-for="(name, i) in bonds" :key="i" class="parchment-subcard rounded-xl p-2.5 font-serif-cn" :class="name ? 'sheet-jade font-bold' : 'sheet-muted'">
+            {{ String(i + 1).padStart(2, '0') }} · {{ name || '缘未定' }}
+          </div>
+        </div>
+        <h3 class="font-bold sheet-gold">历世成就 · {{ store.collection.achievements.length }}</h3>
+        <div class="flex flex-wrap gap-2">
+          <span v-for="name in store.collection.achievements" :key="name" class="parchment-subcard px-3 py-1.5 rounded-full">{{ name }}</span>
+          <span v-if="!store.collection.achievements.length" class="sheet-muted">尚无题记，等你写下第一笔。</span>
+        </div>
+      </section>
 
       <div v-else class="space-y-2 leading-relaxed">
         <div class="parchment-subcard rounded-2xl p-3">
@@ -427,7 +457,10 @@ const jsonText = ref('');
           <b>2. 暴君机制与三日危机：</b>帝王暴戾值 ≥ 55 激活暴君月度事件（≥72 可能雷霆废后，≥70 宫变胜率+15%）；政敌须有口供或实证，宫中也会先有风声。三日庭审每天可用一策。
         </div>
         <div class="parchment-subcard rounded-2xl p-3">
-          <b>3. 宫外经营与年度推演</b>　持出宫凭证可进入京城行市。AI 推演在开局选择，应用于创世和十二月封册后的下一年图谋，整个游戏可以离线游玩。
+          <b>3. 共议朝政</b>　朝臣交情达到72且无宿仇才肯作保。顾命、议政与公主入阁各有门槛，条件齐备后可在「功成身退」选择。顾命剧场的最后一问将决定本世去向。
+        </div>
+        <div class="parchment-subcard rounded-2xl p-3">
+          <b>4. 宫外经营与年度推演</b>　持出宫凭证可进入京城行市。AI 推演在开局选择，应用于创世和十二月封册后的下一年图谋，整个游戏可以离线游玩。
         </div>
       </div>
     </div>

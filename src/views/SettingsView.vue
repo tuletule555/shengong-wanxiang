@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { BookOpen, ChevronLeft, ChevronRight, Cpu, Crown, Download, LogOut, Maximize, Minimize, Palette, Play, Save, ScrollText, SlidersHorizontal } from 'lucide-vue-next';
 import { API_PROVIDERS, PROTOCOLS } from '@/data/apiProviders';
-import { ENDINGS } from '@/data/events';
+import { endingCount } from '@/engine/collections';
 import { computeRunAchievements } from '@/engine/progression';
 import { AudioEngine } from '@/services/audio';
 import { gameDisplay, installGame, toggleFullscreen } from '@/services/displayMode';
@@ -50,7 +50,7 @@ const groups = computed(() => [
     title: '历世档案与进度',
     items: [
       { id: 'history', label: '历世史册与成就', desc: '查看各周目寿命、位分、达成结局与成就总览（纯览）', badge: `${store.dynastyHistory.length}世记录` },
-      { id: 'action_manual', label: '游戏手册与结局图鉴', desc: '核心玩法与已公开的结局', badge: `${ENDINGS.filter((ending) => store.state.unlockedEndings.includes(ending.id)).length}/${ENDINGS.length}` },
+      { id: 'action_manual', label: '游戏手册与结局图鉴', desc: '结局、缘簿与历世成就', badge: `${store.collection.endings.length}/${endingCount}` },
       { id: 'action_retire', label: '功成身退 · 结算与二周目', desc: '手动结算本周目，或由儿子登基开启王朝二周目', badge: `第${store.state.generation || 1}世` },
       { id: 'action_prologue', label: '重温开局序章与新手引导', desc: '重新播放登基选秀剧场、圣旨宣读与 4 步深宫指南', badge: '沉浸体验' },
       { id: 'saves', label: '存档管理', desc: '手动存档槽位 · 自动年档 · JSON 导入导出', badge: '4槽位' }

@@ -15,6 +15,13 @@ const scenes: Record<string, [string, string, string]> = {
   end_beloved: ['chamber', '皇帝', '昨夜的一盏茶到今早还温着。你翻开那张没有盖过印的旧笺，见到末尾新添的半行字。'],
   end_empress: ['palace_hall', '典礼官', '六宫新册第一次把宫人的冬炭与妃嫔的份例写在同一页。掌印人跪下，请你亲自查过再封。'],
   end_dowager_peace: ['cining', '新帝', '晨钟响起。新君来请安，仍像幼时一样把温热的第一盏茶敬给你。'],
+  end_guardian: ['palace_hall', '新帝', '母后，昨日那封奏章我又读了一遍。这回请让我先说，您坐在帘后听一听。'],
+  end_two_courts: ['cining', '新帝', '两封议帖同时打开。不同的笔迹，竟不约而同地圈住了河图上同一处缺口。'],
+  end_princess: ['palace_hall', '公主', '礼官读到她的封号。她没有往女眷的席位走，抱着量田的册子，站到户部尚书身边。'],
+  end_relief: ['submap_street', '账房先生', '旧银票已经褪了颜色，仓里却年年有新粮。门外的人收起雨伞，给后到的人让出地方。'],
+  end_unveil: ['cining', '新帝', '头一次独自上朝，我还是往身后看了一眼。那儿没有帘子，只有一束晨光。'],
+  end_twin_ink: ['submap_street', '沈知微', '掌柜问诗集该署谁的名字。她将两块印章推过去，笑道，一边一枚。'],
+  end_kites: ['garden', '柳盈盈', '当年那只纸鸢已经飞不动了。她拆下竹骨，替你做了一柄小小的团扇。'],
   end_dowager_regent: ['palace_hall', '礼官', '读到新君的年号时，珠帘后传来一声简短的应诺。尚未获准的公文，还在你手边放得整整齐齐。'],
   end_dual_queen: ['palace_hall', '苏婉清', '苏婉清送来新制定的值册。她翻到最后一页，把签押的位置留成并排两格。'],
   end_emperor_female: ['palace_hall', '礼官', '百官依次唱名。你解下旧制的腰牌，踏过最后一级丹墀，廷议从此奉另一份历法书写。'],
@@ -47,6 +54,9 @@ export const extraEndings: Record<string, { name: string; cat: string; chronicle
   end_fleet: { name: '万帆同契', cat: '旧渡新生', chronicle: '两岸人家共享海路。' },
   end_names: { name: '青史有名', cat: '列传', chronicle: '一卷新史，留住旧年宫人。' },
   end_letters: { name: '尺素还乡', cat: '列传', chronicle: '深宫旧信终归故里。' },
+  end_unveil: { name: '卷帘还政 · 春归慈宁', cat: '顾命', chronicle: '顾命旧誓已践，帘后人亲手交还了御印。' },
+  end_twin_ink: { name: '一卷双印', cat: '相知', chronicle: '两人同刊一部诗集，从此书坊春日常开。' },
+  end_kites: { name: '燕归江南', cat: '相知', chronicle: '红线绕过高墙，终于把两个旧人牵回江南。' },
   end_royal_vow: { name: '宫门之外 · 同游山河', cat: '走出旧约', chronicle: '两人合上旧册，余生只写自己的名字。' }
 };
 

@@ -1,3 +1,4 @@
+import { successionOptions } from './succession';
 import { actionOnCooldown, canSocializeWithNpc, currentTurn, isActiveConsort, lockAction } from './actionLimits';
 import { canStartRivalCrisis, createCrisisState, startCrisis } from './crisis';
 export { resolveCrisisAction } from './crisis';
@@ -848,6 +849,7 @@ export function evaluateQualifiedEndings(state: GameState): { id: string; note: 
   if (successionReady(state) && state.pc.prestige >= 90) {
     list.push({ id: 'end_dowager_peace', note: '所出皇嗣稳承大统，你尊荣晋封圣母皇太后，颐养天年。' });
   }
+  list.push(...successionOptions(state));
   for (const ending of relationshipEndings(state)) {
     list.push(ending);
   }
@@ -1021,6 +1023,15 @@ export function computeRunAchievements(state: GameState, endId = ''): string[] {
   if (endId === 'end_buddha') achs.push('🪷 青灯古佛');
   if ((state.children || []).length >= 3) achs.push('👶 儿孙满堂');
   if ((state.year || 1) >= 8) achs.push('⏳ 深宫常青树');
+  if (['end_guardian', 'end_dowager_regent', 'end_two_courts'].includes(endId)) achs.push('珠帘听政');
+  if (endId === 'end_unveil') achs.push('守诺还政');
+  if (endId === 'end_princess') achs.push('金枝入阁');
+  if (endId === 'end_relief') achs.push('义仓千家');
+  if (state.year >= 30) achs.push('深宫三十春');
+  if (Object.values(state.relationships).some(p => p.committed)) achs.push('一诺千金');
+  if (trustedOfficials(state) >= 5) achs.push('五府同心');
+  if (state.estate.shops.filter(sh => sh.owned && sh.status === 'open').length >= 5 && !state.estate.debt) achs.push('五业俱兴');
+  if (state.children.some(c => c.titled && c.talent >= 90 && c.virtue >= 90)) achs.push('兰桂齐芳');
   if (!achs.length) achs.push('🏮 深宫历世人');
   return achs;
 }

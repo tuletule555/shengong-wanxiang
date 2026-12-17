@@ -4,6 +4,7 @@ import type { GameState, NpcState } from '@/types/game';
 import { actionOnCooldown, canSocializeWithNpc, currentTurn } from './actionLimits';
 import { hasEndingItem, trustedOfficials } from './endings';
 import { royalVowEligible } from './royalRelationships';
+import { secretEnding } from './secretBonds';
 import { matchesEmperor } from './imperialAudience';
 
 export const NPC_BUSINESSES: Record<string, { label: string; detail: string; bond?: number }> = {
@@ -56,6 +57,8 @@ export function relationshipEndings(state: GameState) {
       return [{ id: 'end_royal_vow', npcId, note: `你与${name}完成出宫的准备，决定结伴同游。` }];
     }
     const npc = state.npcs.find((entry) => entry.id === npcId);
+    const special = npc && secretEnding(state, npc);
+    if (special) return [special];
     const route = ROMANCE_ROUTES[npcId];
     if (!npc || !route || !progress.committed || (npcId === 'emperor' ? !matchesEmperor(state) : !canSocializeWithNpc(state, npc))) return [];
     if (progress.trust < 8 || state.pc.suspicion >= 45 || state.crisis.active || state.pc.rankIdx >= 8 ||

@@ -497,6 +497,8 @@ function adoptOtherHeir() {
           @click="store.speakWithRoyalCompanion(npc.id)">往西苑谈旧事</button>
         <button v-if="store.hasRoyalInvitation(npc.id)" class="w-full py-2 rounded-full parchment-subcard font-bold"
           @click="store.openRoyalInvitation(npc.id)">应下回廊邀约</button>
+        <button v-if="store.secretLabel(npc.id)" class="w-full py-2 rounded-full parchment-subcard font-bold"
+          @click="store.openSecret(npc.id)">{{ store.secretLabel(npc.id) }}</button>
         <button v-if="invitation" class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.romanceDate(npc.id)">应下私下邀约</button>
       </div>
 

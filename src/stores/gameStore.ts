@@ -1,3 +1,7 @@
+import { regencyScene } from '@/engine/succession';
+import { secretInvitation, secretScene, resolveSecret } from '@/engine/secretBonds';
+import { collectSaves, mergeCollection, type Collection } from '@/engine/collections';
+import { computeRunAchievements } from '@/engine/progression';
 import { legacyEncounter, decideLegacy, legacySteps } from '@/engine/legacies';
 import { prepareDraft } from '@/engine/courtPlan';
 import { defineStore } from 'pinia';
@@ -92,7 +96,7 @@ import {
 } from '@/engine/stateFactory';
 import { AudioEngine, type SfxKind } from '@/services/audio';
 import {
-  loadDynastyHistory,
+  safeGet, safeSet, loadDynastyHistory,
   loadPersistedSettings,
   loadPresets,
   loadSavesMap,
@@ -262,6 +266,16 @@ export const useGameStore = defineStore('game', () => {
   // Reactive wrappers around localStorage data so views update immediately
   const savesMap = ref<SavesMap>(loadSavesMap());
   const dynastyHistory = ref<DynastyHistoryRecord[]>(loadDynastyHistory());
+  const bookKey = 'sgwx_collection_v1';
+  const previous = safeGet<Collection>(bookKey, { endings: [], bonds: {}, achievements: [] });
+  const collection = ref(collectSaves(mergeCollection(previous, {
+    unlockedEndings: dynastyHistory.value.filter(r => !/^(王朝更迭|王朝传承)/.test(r.endingName)).map(r => r.endingId)
+  }, dynastyHistory.value.flatMap(r => r.achievements ?? [])), savesMap.value));
+
+  function rememberRun(endId = '') {
+    collection.value = mergeCollection(collection.value, state, computeRunAchievements(state, endId));
+    safeSet(bookKey, collection.value);
+  }
   const creationPresets = ref<CreationPreset[]>(loadPresets());
 
   const isPcMode = computed<boolean>(() => {
@@ -411,6 +425,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function openSheet(name: SheetName, props: Record<string, any> = {}, modern = false) {
+    if (name === 'manual' && state.court.id) rememberRun(state.terminal?.endId);
     if (state.crisis.active && ['manual_retire', 'coup_prep', 'coup_battle', 'imperial_audience'].includes(name)) {
       return showToast('当前有御前案件待审。');
     }
@@ -616,6 +631,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function saveToSlot(slotKey: keyof SavesMap, label?: string) {
+    rememberRun(state.terminal?.endId);
     const m = loadSavesMap();
     m[slotKey] = createSnapshot(
       state,
@@ -638,6 +654,7 @@ export const useGameStore = defineStore('game', () => {
     activeSheet.value = null;
     resetTransientStory();
     restoreSnapshot(state, snap);
+    rememberRun();
     if (!state.court.current) initCourt(state);
     state.tab = 'chamber';
     syncBgForTab('chamber');
@@ -677,6 +694,7 @@ export const useGameStore = defineStore('game', () => {
       pendingGeneration = null;
       resetTransientStory();
       restoreSnapshot(state, parsed);
+      rememberRun();
       if (!state.court.current) initCourt(state);
       state.tab = 'chamber';
       syncBgForTab('chamber');
@@ -1277,6 +1295,33 @@ export const useGameStore = defineStore('game', () => {
     if (!vn || vn.beatIdx < vn.beats.length - 1) return;
     const c: TheaterChoice | undefined = vn.choices[idx];
     if (!c) return;
+    if (vn.event === 'private' && vn.npcId) {
+      const note = resolveSecret(state, vn.npcId, Number(vn.eventId), idx);
+      if (note) {
+        addChronicle(state, note, vn.location);
+        showToast(note);
+        rememberRun();
+      }
+      closeTheater();
+      return;
+    }
+    if (vn.event === 'regency') {
+      if (!vn.eventId) {
+        if (idx === 2) return closeTheater();
+        state.vn = regencyScene(state, idx === 0 ? 'council' : 'seal') ?? null;
+        if (!state.vn) closeTheater();
+        return;
+      }
+      const branch = regencyScene(state, vn.eventId === 'council' ? 'council' : 'seal');
+      if (!branch?.choices[idx]) return closeTheater();
+      closeTheater();
+      const end = idx === 1 ? 'end_unveil' : 'end_guardian';
+      state.storyHistory['mandate'] = { result: vn.eventId, turn: currentTurn(state) };
+      openEndingSettlement(end, idx === 1 ? '你剪开帘绳，将幼时替他保管的印，郑重交还到他掌中。' :
+        vn.eventId === 'seal' ? '新君执笔，你掌印。朝中都知道，那架珠帘之后还有一道关。' :
+        '顾命大臣退席，新帝请你留帘。往后朝中大事，须由两宫共同署名。', true);
+      return;
+    }
     if (vn.event === 'legacy' && vn.eventId) {
       const outcome = decideLegacy(state, vn.eventId, idx);
       if (outcome.block) return showToast(outcome.block);
@@ -1334,6 +1379,7 @@ export const useGameStore = defineStore('game', () => {
         deepenTrust(state, id);
         if (stage === 3) {
           progress.committed = true;
+          rememberRun();
           addChronicle(state, `你与${person.name}把约定留在心里，各自照常回宫。`, '宫门之约');
         }
         showToast('你们把今夜的话留给彼此。');
@@ -1368,6 +1414,7 @@ export const useGameStore = defineStore('game', () => {
       if (vn.relationshipStage < 4 || idx === 0) progress.stage = vn.relationshipStage;
       if (vn.relationshipStage === 4 && idx === 0) {
         progress.committed = true;
+        rememberRun();
         addChronicle(state, c.msg, '情义已定');
       }
     }
@@ -1629,6 +1676,15 @@ export const useGameStore = defineStore('game', () => {
     speakWithSupportingCharacter(id);
   }
 
+  function openSecret(id: string) {
+    const vn = secretScene(state, id);
+    if (!vn || state.theaterOpen || activeSheet.value?.name !== 'npc_detail' ||
+      activeSheet.value.props.npcId !== id || !startTimedAction('relationship:' + id, 3)) return;
+    closeSheet();
+    state.vn = vn;
+    state.theaterOpen = true;
+  }
+
   function openRoyalInvitation(id: string) {
     if (state.theaterOpen || !ensureLife()) return;
     const invitation = royalInvitation(state, id);
@@ -1836,13 +1892,25 @@ export const useGameStore = defineStore('game', () => {
   function openEndingSettlement(endId: string, customEpilogue = '', finish = false) {
     if (state.terminal) return resumeTerminal();
     if (state.vn?.event === 'ending') return;
-    if (finish && endId && !['end_execution', 'end_poison', 'end_murder', 'end_cold_palace', 'end_prison_debt',
+    if (finish && endId === 'end_guardian' && !state.storyHistory.mandate) {
+      const vn = regencyScene(state);
+      if (!vn) return showToast('此时尚未具备顾命条件。');
+      closeSheet();
+      state.vn = vn;
+      state.theaterOpen = true;
+      return;
+    }
+    const restoredPower = endId === 'end_unveil' && state.storyHistory.mandate?.result === 'council' &&
+      regencyScene(state, 'council')?.choices.length === 2;
+    if (finish && endId && !restoredPower && !['end_execution', 'end_poison', 'end_murder', 'end_cold_palace', 'end_prison_debt',
       'end_tunnel', 'end_emperor_female', 'end_dowager_regent'].includes(endId) &&
       !evaluateQualifiedEndings(state).some((entry) => entry.id === endId)) return showToast('此时尚未具备结局条件。');
+    if (finish && ['end_guardian', 'end_unveil', 'end_two_courts', 'end_dowager_peace'].includes(endId)) state.pc.rankIdx = 8;
     const scene = endingPresentation(state, endId, customEpilogue);
     const dead = ['end_execution', 'end_poison', 'end_murder'].includes(endId) || state.pc.health <= 0;
     state.lastEndingId = endId;
     if (endId && !state.unlockedEndings.includes(endId)) state.unlockedEndings.push(endId);
+    rememberRun(endId);
     recordDynastyHistory(state, endId || 'custom', scene.title);
     dynastyHistory.value = loadDynastyHistory();
     addChronicle(state, scene.poem + ' ' + scene.finale, '达成终局 · ' + scene.title);
@@ -1922,7 +1990,7 @@ export const useGameStore = defineStore('game', () => {
     const useDeduced = Boolean(state.terminal?.dead) || mode === 'deduced' || childId === 'deduced' || !ded.canPcBeDowager;
     recordDynastyHistory(
       state,
-      state.lastEndingId || 'end_dowager_peace',
+      state.lastEndingId || 'custom',
       useDeduced ? `王朝更迭 · ${ded.deducedPrince.name}登基` : `王朝传承 · 晋尊${state.pc.name[0]}太后`
     );
     dynastyHistory.value = loadDynastyHistory();
@@ -2158,6 +2226,9 @@ export const useGameStore = defineStore('game', () => {
     useEvidence,
     respondCourtEvent,
     courtTrade,
+    collection,
+    openSecret,
+    secretLabel: (id: string) => secretInvitation(state, id)?.scene[0],
     savesMap,
     dynastyHistory,
     creationPresets,

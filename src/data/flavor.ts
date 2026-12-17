@@ -92,6 +92,10 @@ export const POETRY_QUIZ_POOL: PoetryQuestion[] = [
 
 /** 20 支终局专属古风判词与后记 */
 export const ENDING_EPILOGUES: Record<string, { poem: string; chronicle: string }> = {
+  end_guardian: { poem: '「隔帘先问民间事，莫使童心惯听谀。」', chronicle: '奉诏临朝，太后与新君共决国事。' },
+  end_two_courts: { poem: '「一案分陈双笔墨，两宫同听九州声。」', chronicle: '两宫各执议帖，母子共商政务。' },
+  end_princess: { poem: '「金枝也解量田事，朝笏初添女儿名。」', chronicle: '公主凭政绩入阁，后继者自有其路。' },
+  end_relief: { poem: '「丰年收得三仓满，雪夜千门有粥香。」', chronicle: '三仓长设，田药米粮惠及四方。' },
   end_poison: {
     poem: '「一盏残茶销玉骨，半帘冷月葬芳魂。」',
     chronicle: '深宫毒计防不胜防，太医院倾尽良药终究回天乏术。翠微宫白绫高悬那日，御花园梅花正好，却再无人驻足折枝。'
