@@ -202,6 +202,14 @@ export interface RomanceRoute {
   line: string;
 }
 
+export interface Apprenticeship {
+  stage: number;
+  started: number;
+  training: number;
+  trust: number;
+  choices: string[];
+}
+
 export interface CourtOfficial {
   id: string;
   name: string;
@@ -664,6 +672,7 @@ export interface GameState {
   crisis: CrisisState;
   queenState: QueenState;
   servants: ServantState[];
+  apprentices: Record<string, Apprenticeship>;
   courtOfficials: CourtOfficial[];
   palaceServants: PalaceServant[];
   otherHeirs: OtherHeirState[];

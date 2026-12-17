@@ -18,13 +18,24 @@ export function initializeDisplayMode() {
     installed.value = legacyStandalone || appModes.some((query) => query.matches) && !inFullscreen.value;
     fullscreenAvailable.value = Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen);
     document.documentElement.classList.toggle('is-immersive', installed.value || inFullscreen.value);
-    const safeHeight = window.visualViewport?.height;
-    const height = Math.max(window.innerHeight, safeHeight ?? 0);
-    document.documentElement.style.setProperty('--standalone-height', `${height}px`);
+    // 部分 iPhone 主屏应用恢复时，视口会暂时少报一段状态栏高度。
+    // 只在独立竖屏且宽度匹配整屏时补足，分屏、软键盘和网页不套用屏幕尺寸。
+    const viewport = Math.max(window.innerHeight, window.visualViewport?.height ?? 0);
+    const screen = window.screen;
+    const gap = screen.height - viewport;
+    const fill = legacyStandalone && Math.abs(screen.width - window.innerWidth) <= 1 &&
+      screen.height > screen.width && gap > 0 && gap <= 110;
+    document.documentElement.style.setProperty('--screen-extension', (fill ? gap : 0) + 'px');
+    document.documentElement.style.setProperty('--standalone-height', (fill ? screen.height : viewport) + 'px');
   }
 
   document.addEventListener('fullscreenchange', updateDisplayMode);
   window.addEventListener('resize', updateDisplayMode);
+  window.addEventListener('pageshow', updateDisplayMode);
+  window.addEventListener('orientationchange', () => requestAnimationFrame(updateDisplayMode));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) updateDisplayMode();
+  });
   window.visualViewport?.addEventListener('resize', updateDisplayMode);
   for (const query of appModes) query.addEventListener('change', updateDisplayMode);
   window.addEventListener('beforeinstallprompt', (event) => {

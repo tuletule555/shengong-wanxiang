@@ -1103,6 +1103,8 @@ export function launchSecondGen(
   state.consort = createConsortState();
   state.actionReadyTurns = {};
   state.storyHistory = {};
+  state.apprentices = {};
+  state.courtOfficials = state.courtOfficials.filter(o => !o.id.startsWith('pupil_'));
   state.dialogueHistory = {};
   state.playerPoison = null;
   state.relationships = {};

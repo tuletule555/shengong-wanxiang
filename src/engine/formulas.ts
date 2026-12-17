@@ -203,7 +203,7 @@ export function calcDeposeQueenChance(state: GameState): number {
   ensureWorldRosters(state);
   const qNpc = state.npcs.find((n) => n.id === state.queenState.holderNpcId);
   const hasDirt = !!(qNpc && qNpc.dirtHeld);
-  const alliedCourt = state.courtOfficials.filter((o) => o.bond >= 650).length;
+  const alliedCourt = state.courtOfficials.filter((o) => o.bond >= 650 && o.clanRel !== 'feud').length;
   return (
     22 +
     (hasDirt ? 32 : 0) +

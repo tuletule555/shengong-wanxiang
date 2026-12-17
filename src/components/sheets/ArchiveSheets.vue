@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import OfficialBrief from '@/components/OfficialBrief.vue';
+import { contactKey } from '@/engine/courtCareers';
 import { appearance } from '@/engine/appearances';
 import { computed } from 'vue';
 import { X } from 'lucide-vue-next';
@@ -97,6 +99,7 @@ function tryAppease(method: 'gift' | 'elder') {
 const official = computed(() =>
   store.state.courtOfficials.find((o) => o.id === sheet.value.props?.officialId)
 );
+const contactWait = computed(() => official.value ? Math.max(0, (store.state.actionReadyTurns[contactKey(official.value.id)] ?? 0) - store.currentTurn()) : 0);
 const courtPetitionCooling = computed(() => actionOnCooldown(store.state, 'court-petition'));
 const canUseOfficialPerk = computed(() => canPetitionCourt(store.state) && !!official.value &&
   (official.value.bond >= 600 || official.value.dirtFound) && !courtPetitionCooling.value);
@@ -125,7 +128,7 @@ function officialAction(act: 'clan' | 'befriend' | 'perk' | 'impeach' | 'investi
   const rival = act === 'impeach' ? store.state.npcs.filter((npc) => isActiveConsort(store.state, npc))
     .sort((a, b) => b.hostility - a.hostility)[0] : undefined;
   if (act === 'impeach' && !rival) return store.showToast('当前无合适的参劾对象。');
-  const key = act === 'perk' || act === 'impeach' ? 'court-petition' : `court-contact:${o.id}`;
+  const key = act === 'perk' || act === 'impeach' ? 'court-petition' : contactKey(o.id);
   if (!store.startTimedAction(key, act === 'perk' ? 6 : 3)) return;
   if (act === 'befriend' && Math.random() * 100 >= Math.min(90, 58 + o.bond * 0.038)) {
     store.applyPcFx({ suspicion: 2 });
@@ -559,22 +562,26 @@ function adoptOtherHeir() {
         </div>
       </div>
 
+      <OfficialBrief :official="official" />
       <div class="parchment-subcard rounded-2xl p-3 space-y-1">
-        <div class="font-bold">专属职权请托（妃位，交情达到 600 或持有把柄）：<span class="sheet-jade">{{ official.perkLabel }}</span></div>
+        <p>交情 450 可议亲，妃位后 500 可借刀参劾，600 可请托。持有把柄可免这三项交情要求。</p>
+        <p class="sheet-muted">无宿仇且交情达 650 可助晋封，720 可作保。</p>
+        <div class="font-bold">专属职权 · <span class="sheet-jade">{{ official.perkLabel }}</span></div>
         <div class="sheet-muted">把柄：{{ official.dirtFound ? `【已握把柄】${official.secret}` : '尚未查实（可暗查敲打）' }}</div>
         <div class="sheet-muted">适婚子嗣：{{ official.heirMatch.boy }} / {{ official.heirMatch.girl }}</div>
       </div>
 
       <div class="grid grid-cols-2 gap-2">
-        <button class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="officialAction('clan')">
+        <p v-if="contactWait || officialGiftBlock(official)" class="col-span-2 sheet-muted">{{ officialGiftBlock(official) }} {{ contactWait ? '登门、投书、引荐与暗查还需等 ' + contactWait + ' 旬。' : '' }}</p>
+        <button :disabled="!!contactWait" class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold disabled:opacity-55" @click="officialAction('clan')">
           {{ official.clanRel === 'feud' ? '母族登门赔礼破冰 (80两)' : official.clanRel === 'ally' || official.clanRel === 'inlaw' ? '世交/亲家走动 (20两)' : '母族设宴斡旋 (40两)' }}
         </button>
-        <button v-if="!officialGiftBlock(official)" class="py-2 rounded-full parchment-subcard font-bold" @click="officialAction('befriend')">厚礼结交 50两</button>
+        <button v-if="!officialGiftBlock(official)" :disabled="!!contactWait" class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-55" @click="officialAction('befriend')">厚礼结交 50两</button>
         <button class="py-2 rounded-full parchment-subcard font-bold" @click="store.speakWithSupportingCharacter(official.id)">听朝臣回话</button>
         <button class="py-2 rounded-full bg-amber-700 text-white font-bold disabled:opacity-55"
           :disabled="!canUseOfficialPerk" @click="officialAction('perk')">{{ courtPetitionCooling ? '前朝请托冷却中' : '请托专属职权' }}</button>
-        <button class="py-2 rounded-full parchment-subcard font-bold" @click="officialAction('investigate')">
-          {{ official.dirtFound ? '亮把柄胁迫' : '暗查贪腐把柄' }}
+        <button class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-55" :disabled="official.dirtFound || !!contactWait" @click="officialAction('investigate')">
+          {{ official.dirtFound ? '已握把柄' : '暗查贪腐把柄' }}
         </button>
         <button class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-50"
           :disabled="!canBorrowImpeachment || courtPetitionCooling" @click="officialAction('impeach')">

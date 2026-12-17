@@ -238,6 +238,9 @@ const supportingDetails: Record<string, [string, string, string, string, string,
     "宫门入牒",
     "点灯簿"
   ],
+  pupil_wen: ['经筵讲章', '乡试朱卷', '贡院点名簿', '同年进士', '翰林院轮值', '那支磨秃的旧笔'],
+  pupil_guard: ['边营功册', '粮道舆图', '城门值簿', '前哨的老兵', '京营点卯', '这枚旧护腕'],
+  pupil_abacus: ['赈粮底账', '漕运收条', '仓口秤簿', '押船的账房', '户部查仓', '这把缺珠的算盘'],
   "off_lin": [
     "经筵课单",
     "翰林抄本",

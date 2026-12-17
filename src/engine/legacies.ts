@@ -27,7 +27,7 @@ const works: Record<string, Legacy> = {
         ] },
       { wait: 4, month: 8, place: 'loc_academy', title: '墨卷换名',
         text: '头一批学生要应试了。有人拿着一卷好文章来换名，说只要你点头，往后十年的束脩都有了。',
-        need: (s, path) => trustedOfficials(s) >= (path[0] === '0' ? 1 : 2) ? '' : '请' + (path[0] === '0' ? '一' : '两') + '位交情达72的朝臣作保',
+        need: (s, path) => trustedOfficials(s) >= (path[0] === '0' ? 1 : 2) ? '' : '请' + (path[0] === '0' ? '一' : '两') + '位交情达720的朝臣作保',
         choices: [
           ['封存原卷，请礼部重阅', '阅卷官当庭念出原名，席间有人悄然离去。', { prestige: 6, family: -8 }],
           ['退卷，另开一场不署名的乡试', '山长烧掉了请托函。榜上头一名，仍是那卖纸的姑娘。', { silver: -680, popularity: 8 }]
@@ -62,7 +62,7 @@ const works: Record<string, Legacy> = {
       { wait: 6, month: 4, place: 'loc_villa', title: '改道',
         text: '官道要过旧渡。巡河使把图纸铺上石阶，红线恰好穿过当年的系船桩。',
         need: (s, path) => trustedOfficials(s) >= (path[1] === '1' ? 1 : 2) && s.pc.prestige >= 750 ? '' :
-          '威望750，' + (path[1] === '1' ? '一' : '两') + '位交情达72的朝臣支持',
+          '威望750，' + (path[1] === '1' ? '一' : '两') + '位交情达720的朝臣支持',
         choices: [
           ['把官道引上新桥，留下义渡', '桥下第一趟船依旧不收钱。', { silver: -3600, popularity: 9 }],
           ['让商队包下这段河，按年纳税', '第一枚税印落下，旧渡终于有了自己的名字。', { silver: 1500, family: 6, suspicion: 8 }]
@@ -105,7 +105,7 @@ const works: Record<string, Legacy> = {
         text: '当年绣娘的外孙女来了。她说，想在志书里看看外祖母的名字。你打开最后一只木匣。',
         need: (s, path) => s.pc.suspicion <= 300 && trustedOfficials(s) >= (path[2] === '0' ? 1 : 2) &&
           Object.values(s.relationships).some(r => r.trust >= 8) ? '' :
-          '忌惮不高于30，至少一位深交知己，' + (path[2] === '0' ? '一' : '两') + '位交情达72的朝臣作保',
+          '忌惮不高于300，至少一位深交知己，' + (path[2] === '0' ? '一' : '两') + '位交情达720的朝臣作保',
         choices: [
           ['请史官另开一卷，记下每个人', '史官让出笔来，第一页由她亲手写。', { prestige: 10 }],
           ['逐封送归故里，让家人续写', '最后一封信离京时，梅林又落了一场雪。', { silver: -1800, mood: 10 }]

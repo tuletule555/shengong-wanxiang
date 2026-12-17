@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import CourtPatronage from '@/components/CourtPatronage.vue';
+import { currentBrief, pupilStatus } from '@/engine/courtCareers';
+import { prospects } from '@/data/courtCareers';
+import { trustedOfficials } from '@/engine/endings';
 import { appearance } from '@/engine/appearances';
 import { computed, ref } from 'vue';
 import { ChevronRight } from 'lucide-vue-next';
@@ -11,12 +15,15 @@ const store = useGameStore();
 store.ensureWorldRosters();
 
 const pc = computed(() => store.isPcMode);
+const patrons = ref(false);
+const pending = computed(() => currentBrief(store.state));
+const letters = computed(() => prospects.filter(p => pupilStatus(store.state, p).ready).length);
 const officialFactionFilter = ref('全部');
 const servantGroupFilter = ref('全部');
 
 const subTabs: { id: ArchiveSubTab; label: string }[] = [
   { id: 'npcs', label: '后宫知己' },
-  { id: 'officials', label: '前朝百官 (16)' },
+  { id: 'officials', label: '前朝百官' },
   { id: 'servants', label: '宫人暗桩' },
   { id: 'royals', label: '皇嗣宗室' }
 ];
@@ -123,7 +130,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
           :class="store.state.archiveTab === t.id ? 'cream-card font-bold' : 'ink-card'"
           @click="store.sfx('click'); store.state.archiveTab = t.id"
         >
-          {{ t.label }}
+          {{ t.label }}{{ t.id === 'officials' ? ' (' + store.state.courtOfficials.length + ')' : '' }}
         </button>
       </div>
       <button
@@ -251,6 +258,16 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
 
     <!-- 模块 2：前朝百官 (16位 · 5派系) -->
     <div v-else-if="store.state.archiveTab === 'officials'" class="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div class="flex gap-2 text-xs shrink-0">
+        <button class="flex-1 py-2 rounded-xl font-bold" :class="!patrons ? 'cream-card' : 'ink-card'" @click="patrons = false">百官往来 · {{ trustedOfficials(store.state) }} 人可作保</button>
+        <button class="flex-1 py-2 rounded-xl font-bold" :class="patrons ? 'cream-card' : 'ink-card'" @click="patrons = true">识拔寒微{{ letters ? ' · ' + letters + ' 封来信' : '' }}</button>
+      </div>
+      <CourtPatronage v-if="patrons" />
+      <template v-else>
+      <button v-if="pending" class="rounded-xl ink-card-strong text-[#F5DC9F] text-xs py-2" @click="store.openSheet('official_detail', { officialId: pending.owner.id })">
+        {{ pending.owner.name }} · {{ pending.started === store.currentTurn() ? '下旬起可回话' : pending.remaining ? '还剩 ' + pending.remaining + ' 旬回话' : '本旬回话截止' }} →
+      </button>
+      <p v-else class="text-[11px] leading-relaxed opacity-90">初入宫可先找世交林修远投书、接差事。交情达 650 可助晋封，720 可作保，宿仇须先和解。</p>
       <div class="flex flex-wrap gap-1.5 shrink-0">
         <button
           v-for="f in factions"
@@ -279,14 +296,16 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
               </span>
             </div>
             <div class="text-[10.5px] text-[#F5DC9F] truncate">{{ o.title }}（{{ o.rank }}）· {{ o.faction }}</div>
-            <div class="flex items-center gap-2 text-[10.5px]">
+            <div class="flex flex-wrap items-center gap-1 text-[10.5px]">
               <span class="text-[#7CE3CC]">交情 {{ o.bond }} · {{ appearance(store.state, o) }}</span>
+              <span v-if="o.clanRel !== 'feud' && o.bond >= 650" class="text-[#F5DC9F]">{{ o.bond >= 720 ? '可作保' : '助晋封' }}</span>
               <span class="opacity-75">权重 {{ o.power }}</span>
               <span v-if="o.dirtFound" class="text-amber-300 font-bold">已握把柄</span>
             </div>
           </div>
         </button>
       </div>
+      </template>
     </div>
 
     <!-- 模块 3：他宫与六局要职宫人 (8位) + 本殿心腹入口 -->

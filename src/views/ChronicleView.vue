@@ -25,7 +25,7 @@ const ownedShopsCount = computed(() => (store.state.estate.shops || []).filter((
 const openShopsCount = computed(
   () => (store.state.estate.shops || []).filter((s) => s.owned && s.status !== 'closed').length
 );
-const alliedCourtCount = computed(() => store.state.courtOfficials.filter((o) => o.bond >= 650).length);
+const alliedCourtCount = computed(() => store.state.courtOfficials.filter((o) => o.bond >= 650 && o.clanRel !== 'feud').length);
 const spyCount = computed(() => store.state.palaceServants.filter((s) => s.isSpy).length);
 </script>
 

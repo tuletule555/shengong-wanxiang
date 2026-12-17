@@ -134,6 +134,7 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
       { id: 's1', name: '青黛', role: '贴身大宫女', sprite: 'maid_qingdai', loyalty: 88, clever: 82, ambition: 18 },
       { id: 's2', name: '小顺子', role: '内廷小太监', sprite: 'hero_m11', loyalty: 74, clever: 78, ambition: 28 }
     ],
+    apprentices: {},
     courtOfficials: deepClone(DEFAULT_COURT_OFFICIALS),
     palaceServants: deepClone(DEFAULT_PALACE_SERVANTS),
     otherHeirs: deepClone(DEFAULT_OTHER_HEIRS),
@@ -354,6 +355,7 @@ export function createSnapshot(state: GameState, label: string, now: Date = new 
       coup: state.coup,
       outerPass: state.outerPass,
       npcs: state.npcs,
+      apprentices: state.apprentices,
       courtOfficials: state.courtOfficials,
       palaceServants: state.palaceServants,
       otherHeirs: state.otherHeirs,
@@ -447,6 +449,7 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
       return original ? { ...npc, bio: original.bio } : npc;
     });
   }
+  state.apprentices = { ...p.apprentices };
   if (Array.isArray(p.courtOfficials)) state.courtOfficials = p.courtOfficials;
   if (Array.isArray(p.palaceServants)) state.palaceServants = p.palaceServants;
   if (Array.isArray(p.otherHeirs)) state.otherHeirs = p.otherHeirs;

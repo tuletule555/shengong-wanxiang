@@ -205,14 +205,14 @@ img {
 
     @media (max-width: 520px) {
       html body #app {
-        min-height: 100dvh;
         --frame-gutter: 0px;
         --frame-bottom: 0px;
         --game-bottom-inset: env(safe-area-inset-bottom, 0px);
         position: fixed;
-        inset: 0;
-        height: auto;
-        grid-template-rows: minmax(0, 1fr);
+        inset: 0 0 auto;
+        display: block;
+        height: 100vh;
+        height: 100dvh;
       }
       .game-overlay {
         padding-bottom: calc(var(--overlay-bottom-gap, 0px) + var(--game-bottom-inset));
@@ -231,24 +231,34 @@ img {
       --frame-gutter: 0px;
       --frame-bottom: 0px;
       --game-bottom-inset: env(safe-area-inset-bottom, 0px);
+      /* 独立启动时让游戏铺满明确高度，消除 WebKit 对固定定位居中网格的二次留白。 */
+      display: block;
       position: fixed;
-      inset: 0;
-      height: auto;
-      grid-template-rows: minmax(0, 1fr);
+      inset: 0 0 auto;
+      height: var(--standalone-height, 100vh);
+      height: max(100dvh, var(--standalone-height, 100dvh));
+      padding: 0;
     }
-    @supports (-webkit-touch-callout: none) {
-      html.is-immersive body #app { min-height: max(100dvh, var(--standalone-height, 100dvh)); }
-    }
-    .is-immersive .app-shell {
+    html.is-immersive body .app-shell {
+      max-width: none;
       height: 100%;
-      padding-bottom: var(--game-bottom-inset);
+      padding-top: var(--frame-top);
+      padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+      padding-bottom: max(var(--game-bottom-inset), var(--screen-extension, 0px));
       border-radius: 0;
       box-shadow: none;
     }
+    .is-immersive #global-bg, .is-immersive #global-bg-scrim {
+      top: var(--frame-top);
+      height: calc(100% - var(--frame-top));
+      bottom: 0;
+    }
     .is-immersive .app-shell.is-settings { background: var(--set-header); }
-    .is-immersive body.is-pc .app-shell { max-width: 100%; }
     .is-immersive .game-overlay {
-      padding-bottom: calc(var(--overlay-bottom-gap, 0px) + var(--game-bottom-inset));
+      top: var(--frame-top);
+      left: env(safe-area-inset-left, 0px);
+      right: env(safe-area-inset-right, 0px);
+      padding-bottom: calc(var(--overlay-bottom-gap, 0px) + max(var(--game-bottom-inset), var(--screen-extension, 0px)));
     }
 
     #view-root { min-width: 0; }

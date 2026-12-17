@@ -61,7 +61,7 @@ export function resetCourtCandidates(candidates: DraftCandidate[]) {
 }
 
 export function hasCourtAlly(state: GameState) {
-  return state.courtOfficials.some((official) => official.bond >= 650);
+  return state.courtOfficials.some((official) => official.bond >= 650 && official.clanRel !== 'feud');
 }
 
 export function deposeQueenBlock(state: GameState) {
