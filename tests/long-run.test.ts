@@ -1,3 +1,4 @@
+import { requestExit } from '@/engine/outerAccess';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useGameStore } from '@/stores/gameStore';
@@ -37,6 +38,7 @@ describe('跨年游历', () => {
         s.month = step.chapter.month;
         s.selectedLocId = step.place.id;
         s.ap = 3;
+        if(step.place.zone === 'outer') requestExit(s,'rank');
         g.visitLegacy(step.key);
         expect(s.vn?.event, step.name + step.block + g.toasts.at(-1)?.text).toBe('legacy');
         g.chooseTheaterOption(choice);
@@ -73,6 +75,7 @@ describe('跨年游历', () => {
     g.visitLegacy('legacy:school');
     expect(s.vn).toBeNull();
     s.pc.rankIdx = 6;
+    requestExit(s,'rank');
     s.pc.silver = 90;
     g.visitLegacy('legacy:school');
     g.chooseTheaterOption(0);

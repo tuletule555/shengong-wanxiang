@@ -479,6 +479,7 @@ function adoptOtherHeir() {
         </div>
       </div>
 
+      <button v-if="npc.id !== 'emperor' && store.lifeEpisode(npc.id)" class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openLifeEpisode(npc.id)">听其说一桩事 · {{ store.lifeEpisode(npc.id) }}（1 AP）</button>
       <p v-if="promiseHint(store.state, npc.id)" class="sheet-muted">{{ promiseHint(store.state, npc.id) }}</p>
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openPalaceAffairs('pacts', npc.id)">往来小记 · 察人识性</button>
       <div v-if="npc.id === 'emperor'" class="space-y-2">
@@ -580,6 +581,7 @@ function adoptOtherHeir() {
         </button>
         <button v-if="!officialGiftBlock(official, store.state)" :disabled="!!contactWait" class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-55" @click="officialAction('befriend')">厚礼结交 50两</button>
         <button class="py-2 rounded-full parchment-subcard font-bold" @click="store.speakWithSupportingCharacter(official.id)">听朝臣回话</button>
+        <button v-if="store.lifeEpisode(official.id)" class="py-2 rounded-full parchment-subcard" @click="store.openLifeEpisode(official.id)">{{ store.lifeEpisode(official.id) }}（1 AP）</button>
         <button class="py-2 rounded-full bg-amber-700 text-white font-bold disabled:opacity-55"
           :disabled="!canUseOfficialPerk" @click="officialAction('perk')">{{ courtPetitionCooling ? '前朝请托冷却中' : '请托专属职权' }}</button>
         <button class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-55" :disabled="official.dirtFound || !!contactWait" @click="officialAction('investigate')">
@@ -641,6 +643,7 @@ function adoptOtherHeir() {
 
       <div class="grid grid-cols-2 gap-2">
         <button class="py-2 rounded-full parchment-subcard font-bold" @click="store.speakWithSupportingCharacter(palaceSv.id)">听宫人回话</button>
+        <button v-if="store.lifeEpisode(palaceSv.id)" class="py-2 rounded-full parchment-subcard" @click="store.openLifeEpisode(palaceSv.id)">{{ store.lifeEpisode(palaceSv.id) }}（1 AP）</button>
         <button v-if="!servantBribeBlock(store.state, palaceSv)" class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="palaceSvAction('bribe')">
           重银打点收买 40两 (-1AP)
         </button>
@@ -685,6 +688,7 @@ function adoptOtherHeir() {
             </div>
           </div>
           <button class="px-3 py-1.5 rounded-full parchment-subcard text-xs" @click="store.speakWithSupportingCharacter(sv.id)">问几句话</button>
+          <button v-if="store.lifeEpisode(sv.id)" class="py-2 underline" @click="store.openLifeEpisode(sv.id)">{{ store.lifeEpisode(sv.id) }}（1 AP）</button>
           <div v-if="sv.exposed" class="grid grid-cols-2 gap-1.5">
             <button class="py-1.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="ownServantAct(sv.id, 'feed_fake')">
               将计就计喂假情报（反坑政敌）
@@ -712,6 +716,7 @@ function adoptOtherHeir() {
             <div class="font-bold">{{ r.name }} · {{ r.role }}</div>
             <div class="text-[10.5px] sheet-muted">{{ r.perk }}</div>
             <button class="mt-1 underline underline-offset-2" @click="store.speakWithSupportingCharacter(r.id)">先听回话</button>
+            <button v-if="store.lifeEpisode(r.id)" class="mt-1 ml-2 underline" @click="store.openLifeEpisode(r.id)">{{ store.lifeEpisode(r.id) }}（1 AP）</button>
           </div>
           <button
             class="px-3 py-1.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold shrink-0"
@@ -740,6 +745,7 @@ function adoptOtherHeir() {
       </div>
       <div class="grid grid-cols-2 gap-2">
         <button class="py-2.5 rounded-full parchment-subcard font-bold" @click="store.speakWithSupportingCharacter(otherHeir.id)">与皇嗣叙话</button>
+        <button v-if="store.lifeEpisode(otherHeir.id)" class="py-2 rounded-full parchment-subcard" @click="store.openLifeEpisode(otherHeir.id)">{{ store.lifeEpisode(otherHeir.id) }}（1 AP）</button>
         <button class="py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="bondOtherHeir">
           送教具叙礼（1 AP）
         </button>

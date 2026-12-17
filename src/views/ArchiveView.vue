@@ -407,6 +407,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
                 <button class="px-3 py-1.5 rounded-full ink-card" @click="educateChild('nurse')">查验乳母 (-1 AP)</button>
                 <button class="px-3 py-1.5 rounded-full ink-card" @click="educateChild('support')">前朝造势 (-1 AP)</button>
                 <button class="px-3 py-1.5 rounded-full ink-card" @click="store.speakWithSupportingCharacter(selectedChild.id)">听孩子说话</button>
+                <button v-if="store.lifeEpisode(selectedChild.id)" class="px-3 py-1.5 rounded-full ink-card" @click="store.openLifeEpisode(selectedChild.id)">{{ store.lifeEpisode(selectedChild.id) }}（1 AP）</button>
                 <button :disabled="selectedChild.age < 15 || selectedChild.titled" class="px-3 py-1.5 rounded-full ink-card disabled:opacity-55"
                   @click="educateChild('title')">{{ selectedChild.titled ? '已受封' : '请旨封爵（1 AP）' }}</button>
               </div>

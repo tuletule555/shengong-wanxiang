@@ -4,6 +4,7 @@ import { NPC_ACTIVITIES, XUN_RUMORS_POOL } from '@/data/rosters';
 import { DAILY_FLAVOR_LOGS, ENDING_EPILOGUES, MONTH_SEASONS, POETRY_QUIZ_POOL, getMonthSeason } from '@/data/flavor';
 import { ROMANCE_STAGE_CHAPTERS } from '@/data/romanceStories';
 import { MAP_LOCATIONS } from '@/data/map';
+import { requestExit } from '@/engine/outerAccess';
 import { applyCreationBonuses, applyFx, hasSafeOuterPass } from '@/engine/formulas';
 import { advanceXun, resolveCrisisAction } from '@/engine/progression';
 import { createInitialGameState } from '@/engine/stateFactory';
@@ -91,8 +92,9 @@ describe('V3.2 内容扩充与机制合理化', () => {
     const huo = s.courtOfficials.find((o) => o.id === 'off_huo');
     expect(huo).toBeTruthy();
     huo!.bond = 800;
-    const r = hasSafeOuterPass(s);
-    expect(r.ok).toBe(true);
+    expect(hasSafeOuterPass(s).ok).toBe(false);
+    expect(requestExit(s,'marshal').ok).toBe(true);
+    expect(hasSafeOuterPass(s).ok).toBe(true);
   });
 
   it('三日庭审限制每天一策，旧把柄须指向本案，打点可能失败', () => {

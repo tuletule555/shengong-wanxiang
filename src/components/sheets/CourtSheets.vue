@@ -42,7 +42,8 @@ function locationName(id: string, sub: number) {
   <div v-if="sheet.name === 'court_market'" class="p-4 min-h-0 overflow-y-auto thin-scroll space-y-3 text-xs">
     <div class="parchment-subcard p-3 rounded-2xl">
       <div class="font-semibold">私房 {{ store.state.pc.silver }} 两 · 成交契税 3% · 每笔 1 行动点</div>
-      <div v-if="!pass.ok" class="sheet-muted flex items-center gap-1 mt-1"><Lock class="w-3.5 h-3.5" />持出宫凭证可交易</div>
+      <div v-if="!pass.ok" class="sheet-muted flex items-center gap-1 mt-1"><Lock class="w-3.5 h-3.5" />办理本旬通行后可交易</div>
+      <button v-if="!pass.ok" class="mt-2 px-3 py-1.5 rounded-full parchment-subcard" @click="store.openSheet('court_market')">赴宫门验放</button>
       <div v-if="world.market.playerMargin" class="sheet-muted mt-1">一笔漕粮合约持仓中</div>
     </div>
     <div v-for="tip in tips" :key="tip.name" class="parchment-subcard p-2.5 rounded-xl sheet-jade">{{ tip.distance }} 旬后可能传来「{{ tip.name }}」的消息。</div>

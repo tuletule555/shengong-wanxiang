@@ -2,6 +2,7 @@ import { DOWAGER_PERSONALITIES, EMP_PERSONALITIES, ORIGINS, PC_PERSONALITIES, TR
 import { FIXED_ANNUAL_EVENTS } from '@/data/events';
 import { COURT_ACTIONS, COURT_EVENTS, MACRO_TEMPLATES, MARKET_ASSETS } from '@/data/court';
 import { ITEMS_60, MASKS, RANKS } from '@/data/items';
+import { IMPERIAL_PLACES } from './imperialVisits';
 import type { CourtActor, CourtBirth, CourtFact, CourtPackage, CourtWorld } from '@/types/court';
 import type { GameState } from '@/types/game';
 
@@ -318,7 +319,14 @@ export function acceptCourtPlan(state: GameState, base: CourtPackage, output: un
       const row = record(entry);
       return row.kind === 'petition' && inCatalog(petitions, row.template) || row.kind === 'banquet' && inCatalog(banquetThemes, row.template);
     });
-  if (!usable) return null;
+  const imperialVisits = (Array.isArray(root.imperialVisits) ? root.imperialVisits : []).slice(0, 12).flatMap(value => {
+    const row = record(value);
+    return typeof row.month === 'number' && Number.isInteger(row.month) && row.month >= 1 && row.month <= 12 &&
+      IMPERIAL_PLACES.includes(row.location as typeof IMPERIAL_PLACES[number]) &&
+      typeof row.weight === 'number' && Number.isFinite(row.weight) && row.weight >= 1 && row.weight <= 8
+      ? [{ month: row.month, location: row.location as string, weight: row.weight }] : [];
+  });
+  if (!usable && !imperialVisits.length) return null;
   const events = base.events.map((event, i) => {
     const hint = record(proposedEvents[i]);
     const template = inCatalog(COURT_EVENTS, hint.template) && (i < 2) === (Object.keys(COURT_EVENTS).indexOf(hint.template) < 4)
@@ -351,6 +359,6 @@ export function acceptCourtPlan(state: GameState, base: CourtPackage, output: un
     });
     addActors(state, births);
   }
-  return { ...base, source: 'remote' as const, plots: revised, weights, events, macro,
+  return { ...base, source: 'remote' as const, plots: revised, weights, events, macro, imperialVisits,
     affairs: acceptLifeAgenda(state, base.affairs ?? makeLifeAgenda(state, base.year), root.affairs) };
 }

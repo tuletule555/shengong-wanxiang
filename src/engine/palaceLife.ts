@@ -2,6 +2,7 @@ import type { GameState, TheaterState } from '@/types/game';
 import type { Banquet, InnerPerson, LifeAgenda, PalaceDuty, PalaceLife, PalaceStyle, PactTerm, PersonalStat, PersonRole, Petition } from '@/types/palaceLife';
 import { banquetAftermath, banquetThemes, banquetTurns, oldTieStories, palaceStyles, personalStats, petitions, requestGreetings, requestRefusals, type BanquetTheme, type PetitionTemplate } from '@/data/palaceLife';
 import { prospects } from '@/data/courtCareers';
+import { RECRUITABLE_SERVANTS } from '@/data/rosters';
 
 const turn = (s: GameState) => ((s.year - 1) * 12 + s.month - 1) * 3 + s.xun;
 const cap = (v: number, max = 1000) => Math.max(0, Math.min(max, Math.round(v)));
@@ -29,6 +30,10 @@ export function personRoster(s: GameState) {
   for (const n of s.children) add(n.id, n.name, n.age >= 18 ? 'royal' : 'child', n.age, true, s.pc.lookId);
   for (const n of s.otherHeirs) add(canonicalPerson(s, n.id), n.name, 'royal', n.age, true, n.sprite);
   for (const p of prospects) add(p.id, p.name, 'pupil', p.age + s.year - 1, !!s.apprentices[p.id], p.sprite);
+  for (const p of s.subordinates) add(p.id, p.name, 'consort', 22, p.vassal || !!s.life?.people[p.id]?.met, p.sprite);
+  for (const p of RECRUITABLE_SERVANTS) add(p.id, p.name, 'retainer', 22, !!s.life?.people[p.id]?.met, p.sprite);
+  for (const p of s.courtCandidates) add(p.id, p.name, 'consort', 18, !!s.life?.people[p.id]?.met, p.look);
+  for (const [id, name] of [['doctor_zhang', '张院正'], ['doctor_lin', '林太医'], ['doctor_chen', '陈药童']]) add(id, name, 'companion', id === 'doctor_chen' ? 18 : 36, !!s.life?.people[id]?.met, 'wen');
   return list;
 }
 export function canonicalPerson(s: GameState, id: string) {
@@ -45,6 +50,7 @@ export function personAvailable(s: GameState, id: string, known = true) {
   if (actor && (actor.status !== 'active' || actor.profile.health <= 0)) return false;
   if (id === 'emperor' && s.emp.health <= 0) return false;
   if (s.children.some(c => c.id === id && c.health <= 0)) return false;
+  if (s.courtCandidates.some(c => c.id === id && c.status === '撂牌子')) return false;
   return true;
 }
 export function intrinsicPerson(id: string, role: PersonRole = 'companion', seed = ''): InnerPerson {
@@ -251,6 +257,7 @@ export function petitionAction(s: GameState, id: string, mode: 'accept' | 'decli
   if (mode === 'deliver') {
     if (p.progress < 2 || turn(s) <= p.opened) return '事情尚未办妥，不能只凭一句话交差。';
     spend(s); p.status = 'done';
+    profile.resentment = cap(profile.resentment - (p.method === 'bargain' ? 5 : 25));
     profile.owed = Math.min(3, profile.owed + (p.method === 'delegate' ? 0 : 1));
     changeBond(s, p.actor, p.method === 'bargain' ? 10 : 24);
     if (p.method === 'bargain') profile.resentment = cap(profile.resentment + 15);
@@ -431,9 +438,10 @@ export function householdAction(s: GameState, kind: 'style' | 'duty' | 'train', 
   }
   if ((s.actionReadyTurns['household-training'] ?? 0) > turn(s)) return '三旬内已教习过本宫宫人。';
   spend(s); s.actionReadyTurns['household-training'] = turn(s) + 3;
-  const p = s.life.people[value]; p.stats.insight = Math.min(780, p.stats.insight + 12);
-  servant.clever = Math.min(78, servant.clever + 1);
-  if (s.pc.cunning >= 500) servant.loyalty = Math.min(90, servant.loyalty + 1);
+  const p = s.life.people[value];
+  if (p.stats.insight < 780) p.stats.insight = Math.min(780, p.stats.insight + 12);
+  if (servant.clever < 78) servant.clever = Math.min(78, servant.clever + 1);
+  if (s.pc.cunning >= 500 && servant.loyalty < 90) servant.loyalty = Math.min(90, servant.loyalty + 1);
   return '你与' + servant.name + '核了一遍近日的差事。识见略有长进，能否独当一面仍须时日。';
 }
 
@@ -603,6 +611,7 @@ export function tickPalaceLife(s: GameState, generate = true) {
     }
     if (now >= p.expires) {
       p.status = 'kept'; changeBond(s, p.person, 14);
+      w.people[p.person].resentment = cap(w.people[p.person].resentment - 12);
       rememberPerson(s, p.person, '一季之约走到了末尾，双方没有失信。'); note(s, '一季旧约', '与' + personName(s, p.person) + '的约定如期结束。');
     }
   }
@@ -618,7 +627,7 @@ export function tickPalaceLife(s: GameState, generate = true) {
   if (s.year > w.growthYear) {
     const years = Math.min(30, s.year - w.growthYear);
     for (const person of personRoster(s)) {
-      if (person.age < 26) w.people[person.id].stats.insight = Math.min(780, w.people[person.id].stats.insight + 12 * years);
+      if (person.age < 26 && w.people[person.id].stats.insight < 780) w.people[person.id].stats.insight = Math.min(780, w.people[person.id].stats.insight + 12 * years);
     }
     w.growthYear = s.year;
   }

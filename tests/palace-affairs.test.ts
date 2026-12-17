@@ -125,7 +125,8 @@ describe('约定、差使与兑现人情', () => {
     expect(s.life.household.duties.inquiry).toBe('s1');
     const skill=s.life.people.s1.stats.insight;
     householdAction(s,'train','s1'); householdAction(s,'train','s1');
-    expect(s.life.people.s1.stats.insight).toBe(Math.min(780,skill+12));
+    expect(s.life.people.s1.stats.insight).toBe(Math.max(skill,Math.min(780,skill+12)));
+    expect(s.servants[0].clever).toBeGreaterThanOrEqual(82);
     pass(s); s.life.household.duties.steward='s1'; s.servants[0].bribedBy='hua';
     s.life.lastTurn=-1; const id=offer(s); petitionAction(s,id,'accept');
     expect(petitionAction(s,id,'delegate')).toContain('能胜任'); expect(s.ap).toBe(3);

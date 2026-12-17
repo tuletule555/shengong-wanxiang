@@ -1,3 +1,6 @@
+import { rollHomeVisit } from './imperialHome';
+import { recallExpiredOuting } from './outerAccess';
+import { imperialVisit } from './imperialVisits';
 import { successionOptions } from './succession';
 import { emptyPalaceLife } from './palaceLife';
 import { actionOnCooldown, canSocializeWithNpc, currentTurn, isActiveConsort, lockAction } from './actionLimits';
@@ -5,7 +8,7 @@ import { canStartRivalCrisis, createCrisisState, startCrisis } from './crisis';
 export { resolveCrisisAction } from './crisis';
 export type { CrisisActionKind } from '@/types/game';
 import { rollPalaceOrientation } from './palaceBirths';
-import { admitDraft } from './courtPlan';
+import { admitDraft, rngFor } from './courtPlan';
 import { monthlyAllowance, accrueLoanInterest } from './economy';
 import { progressPlayerPoison } from './playerPoison';
 import { createConsortState, rollGreenTablet } from './imperialAudience';
@@ -61,7 +64,7 @@ export function moveNpcsBySchedule(
   rng: () => number = Math.random
 ): void {
   state.npcs.forEach((n) => {
-    if (state.court.actors[n.id]) return;
+    if (n.id === 'emperor' || state.court.actors[n.id]) return;
     const pool = NPC_SCHEDULES[n.id];
     if (!pool || !pool.length) return;
     const alt = pool.filter((l) => l !== n.loc);
@@ -69,6 +72,7 @@ export function moveNpcsBySchedule(
     n.loc = chosenPool[Math.floor(rng() * chosenPool.length)];
     n.activity = NPC_ACTIVITIES[Math.floor(rng() * NPC_ACTIVITIES.length)];
   });
+  imperialVisit(state, rng);
   state.xunRumor = XUN_RUMORS_POOL[Math.floor(rng() * XUN_RUMORS_POOL.length)];
 }
 
@@ -76,7 +80,7 @@ export function driftNpcsSlightly(
   state: GameState,
   rng: () => number = Math.random
 ): void {
-  const movers = state.npcs.filter((n) => n.id !== 'maid_qingdai' && !state.court.actors[n.id]);
+  const movers = state.npcs.filter((n) => n.id !== 'emperor' && n.id !== 'maid_qingdai' && !state.court.actors[n.id]);
   if (!movers.length) return;
   const count = 4 + Math.floor(rng() * 2);
   for (let i = 0; i < count; i++) {
@@ -794,6 +798,8 @@ export function advanceXun(
   moveNpcsBySchedule(state, rng);
   const tablet = rollGreenTablet(state, rng);
   result.tabletToast = tablet.toast;
+  rollHomeVisit(state, rngFor(state.court.id + ':home-roll:' + currentTurn(state)));
+  if (recallExpiredOuting(state)) result.toasts.push('本旬行程已结束，已回内廷。下次出宫请先在宫门验放。');
   state.ap = state.maxAp;
 
   const fixedEv = findPendingFixedEvent(state);
@@ -1102,6 +1108,8 @@ export function launchSecondGen(
     poisoned: null
   };
   state.consort = createConsortState();
+  state.homeVisit = undefined;
+  state.poetryContest = undefined;
   state.actionReadyTurns = {};
   state.storyHistory = {};
   state.apprentices = {};
