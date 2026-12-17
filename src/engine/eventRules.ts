@@ -11,7 +11,7 @@ const AUTUMN_HUNT_MONTHS = new Set([8, 9, 10]);
 /** 判断随机奇遇在当前时间、角色生死、位分与资产状态下是否合理触发 */
 export function isSpecialEventEligible(state: GameState, ev: SpecialEventConfig): boolean {
   const m = state.month;
-  const hasShop = state.estate.shops.some((sh) => sh.owned && !sh.closed);
+  const hasShop = state.estate.shops.some((sh) => sh.owned && sh.status === 'open');
   const hasLivingChild = state.children.some((c) => !c.deceased);
   const empActive = !state.emp.deceased && state.emp.health > 150;
   const queenActive =
