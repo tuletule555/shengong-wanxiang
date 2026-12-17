@@ -194,7 +194,7 @@ export function succeedEmperor(s:GameState){
  const heirs=[...s.children,...s.otherHeirs].filter(h=>!h.deceased&&h.health!==0&&h.gender==='male').sort((a,b)=>b.support-a.support);
  const h=heirs[0],child=h&&s.children.some(c=>c.id===h.id);
  s.pc.courtesyTitle=child?'太后':'先帝太妃';
- s.emp={...s.emp,bond:undefined,orientation:h?.orientation??'unset',name:h?.name??s.pc.name[0]+'承昭',age:h?.age??25,health:h?.health??800,deceased:false,persId:'emp_kind',tyranny:25,reserve:50,taste:50};
+ s.emp={...s.emp,bond:undefined,access:undefined,referrals:undefined,orientation:h?.orientation??'unset',name:h?.name??s.pc.name[0]+'承昭',age:h?.age??25,health:h?.health??800,deceased:false,persId:'emp_kind',tyranny:25,reserve:50,taste:50};
  w.records.emperor=h&&w.records[h.id]?{...w.records[h.id]}:{illness:0,frailty:0,lastTurn:currentTurn(s),warned:false};w.successionPending=false;
  if(h){
   s.children=s.children.filter(c=>c.id!==h.id);s.otherHeirs=s.otherHeirs.filter(c=>c.id!==h.id&&'adopt_'+c.id!==h.id);

@@ -1,3 +1,4 @@
+import { ensureImperialAccess } from './imperialAccess';
 import { ensureEmperorBond } from './emperorBond';
 import { recallExpiredOuting } from './outerAccess';
 import { syncDowager, worldText } from './worldIdentity';
@@ -17,7 +18,7 @@ import type { GameSettings, GameState, SaveSnapshot } from '@/types/game';
 
 import { courtTurn, emptyCourt } from './courtPlan';
 
-export const CURRENT_SCHEMA_VERSION = 9;
+export const CURRENT_SCHEMA_VERSION = 10;
 
 export function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
@@ -248,6 +249,7 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
   ensureImperialPolitics(state);
   ensurePalaceLife(state);
   ensureEmperorBond(state);
+  ensureImperialAccess(state);
   return state;
 }
 
@@ -437,7 +439,7 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
     state.pc.rankIdx = Math.max(0, Math.min(RANKS.length - 1, state.pc.rankIdx));
   }
 
-  if (p.emp) state.emp = { ...state.emp, ...p.emp, bond: p.emp.bond, health: p.emp.health ?? 780, reserve: p.emp.reserve ?? 50, taste: p.emp.taste ?? 50 };
+  if (p.emp) state.emp = { ...state.emp, ...p.emp, bond: p.emp.bond, access:p.emp.access, referrals:p.emp.referrals, health: p.emp.health ?? 780, reserve: p.emp.reserve ?? 50, taste: p.emp.taste ?? 50 };
   if (p.dowager) state.dowager = { ...state.dowager, ...p.dowager, alive:p.dowager.alive !== false };
   if (p.queenState) state.queenState = { ...state.queenState, ...p.queenState };
   state.crisis = { ...createCrisisState(), ...p.crisis };
@@ -501,6 +503,7 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   recallExpiredOuting(state);
   state.schemaVersion = CURRENT_SCHEMA_VERSION;
   ensureEmperorBond(state);
+  ensureImperialAccess(state);
   ensureWorldRosters(state);
   ensureImperialPolitics(state);
   ensurePalaceLife(state);

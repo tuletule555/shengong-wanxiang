@@ -1,4 +1,5 @@
 import type { ConsortState, FxRecord, GameState, NpcState, PregnancyState } from '@/types/game';
+import { referralTabletBonus } from './consortReferrals';
 import { ensureEmperorBond, readEmperorBond, imperialContact, imperialBreach } from './emperorBond';
 import { currentTurn, isActiveConsort } from './actionLimits';
 import { masks } from './appearances';
@@ -70,12 +71,12 @@ function tabletWeight(s: GameState, p: GameState['pc']) {
   return clamp(18 + p.favor * 0.068 + appeal * 0.019 + p.rankIdx * 2 - p.suspicion * 0.043, 5, 125);
 }
 
-function competitors(s: GameState) {
+function competitors(s: GameState, turn=currentTurn(s)) {
   if (readEmperorBond(s).exclusive === 'active') return [];
   return s.npcs.flatMap(n => {
     const p = s.court.actors[n.id]?.profile;
     if (!isActiveConsort(s, n, true) || n.age < 18 || !matchesEmperor(s, p?.gender ?? n.gender ?? 'female')) return [];
-    return [{ npc: n, weight: p ? tabletWeight(s, p) * (p.health < 300 ? 0.5 : 1) : 46 }];
+    return [{ npc: n, weight: p ? (tabletWeight(s, p)+referralTabletBonus(s,n.id,turn)) * (p.health < 300 ? 0.5 : 1) : 46 }];
   });
 }
 
@@ -95,7 +96,7 @@ function tabletShare(state: GameState, others = competitors(state)) {
 
 export function calcGreenTabletRate(state: GameState, ahead = 0): number {
   const turn = currentTurn(state) + ahead;
-  return canAttend(state, turn) ? imperialInterest(state, turn) * tabletShare(state) : 0;
+  return canAttend(state, turn) ? imperialInterest(state, turn) * tabletShare(state,competitors(state,turn)) : 0;
 }
 
 function quietAfterSummoning(state: GameState, turn: number, rng: () => number) {

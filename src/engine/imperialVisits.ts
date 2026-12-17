@@ -1,3 +1,4 @@
+import { referralMeetingLocation } from './consortReferrals';
 import type { GameState } from '@/types/game';
 import { dowagerAlive } from './worldIdentity';
 
@@ -16,6 +17,13 @@ export function imperialVisit(s: GameState, rng = Math.random) {
   if (!emperor) return;
   if (s.emp.deceased || s.terminal || s.crisis.active || s.emp.health < 260) {
     emperor.loc = 'loc_emperor'; emperor.activity = '闭殿静养，暂不见客'; return;
+  }
+  const meeting=referralMeetingLocation(s);
+  if(meeting){
+    emperor.loc=meeting;emperor.activity='依先前荐帖短暂听取回话，未另传留宿';
+    const target=s.npcs.find(n=>n.id===s.emp.referrals?.current?.target);
+    if(target){target.loc=meeting;target.activity='依荐帖短暂回话，稍后仍回原处';}
+    return;
   }
   const away = (routes[s.emp.persId] ?? ['loc_garden']).filter(loc=>loc!=='loc_dowager'||dowagerAlive(s));
   const weights = [{ location: 'loc_emperor', weight: s.emp.persId === 'emp_weak' ? 18 : 10 },
