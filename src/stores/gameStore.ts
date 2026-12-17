@@ -1,3 +1,5 @@
+import { ensureEmperorBond, emperorBondHint, imperialContext, resolveImperialReply, openImperialScene, decideImperialScene, imperialSceneOptions, imperialContact } from '@/engine/emperorBond';
+import type { ImperialReply } from '@/engine/emperorBond';
 import { regencyScene } from '@/engine/succession';
 import { rollDowagerDestiny } from '@/engine/names';
 import { dowagerAlive, recreatedLines, syncDowager, worldText } from '@/engine/worldIdentity';
@@ -590,30 +592,12 @@ export const useGameStore = defineStore('game', () => {
     closeSheet();
   }
 
-  function replyToEmperor(reply: AudienceReply) {
+  function replyToEmperor(reply: ImperialReply) {
     if (activeSheet.value?.name !== 'imperial_audience' || !hasOpenAudience()) return;
-    const trusted = state.pc.suspicion < 450;
-    const favor = state.pc.favor < 700 ? 2 : 1;
-    let message: string;
-    if (reply === 'tea') {
-      applyPcFx({ favor: trusted ? favor : 0, suspicion: -2, mood: 2 });
-      message = trusted ? '天子接过茶盏，神色略缓。' : '天子只命内侍接茶，未多言。';
-    } else if (reply === 'counsel') {
-      const skill = state.pc.cunning * 0.065 + state.pc.talent * 0.035;
-      const hit = Math.random() * 100 < Math.min(85, 28 + skill * 0.65 - state.pc.suspicion * 0.02
-        + (state.emp.persId === 'emp_literary' ? 8 : 0));
-      applyPcFx(hit ? { favor, prestige: 2 } : { suspicion: 2 });
-      message = hit ? '奏对切合时务，天子点头嘉许。' : '奏对未合圣意，天子将折子搁下。';
-    } else {
-      applyPcFx({ family: trusted ? 2 : 1, suspicion: 4 });
-      message = '天子听完对母族的请托，未当场表态。';
-    }
-    if (reply !== 'family' && trusted && !actionOnCooldown(state, 'trust:emperor')) {
-      lockAction(state, 'imperial-service', 7);
-      deepenTrust(state, 'emperor');
-      lockAction(state, 'trust:emperor', 3);
-    }
-    const staying = offerAudienceStay(state, reply);
+    const result = resolveImperialReply(state, reply);
+    if (!result) return;
+    const message = result.message;
+    const staying = result.accepted && offerAudienceStay(state, reply === 'tea' || reply === 'family' ? reply : 'counsel');
     finishAudience();
     if (staying) {
       showToast('圣上命你今旬留宿。可应旨承恩，也可先行退下。');
@@ -628,6 +612,7 @@ export const useGameStore = defineStore('game', () => {
     if (!throughEunuch && (activeSheet.value?.name !== 'imperial_audience' || !hasOpenAudience())) return;
     const npc = state.npcs.find((person) => person.id === npcId);
     if (!npc || !isActiveConsort(state, npc)) return showToast('请选择仍在六宫当值的妃嫔。');
+    if (state.emp.bond?.petition) return showToast('上一桩指摘尚在核查，先等御前回报。');
     if (throughEunuch) {
       const aide = state.palaceServants.find((person) => person.id === 'ps_lidequan');
       if ((aide?.bribe ?? 0) < 65) return showToast('李德全收买度须达到 65 才肯递话。');
@@ -638,7 +623,7 @@ export const useGameStore = defineStore('game', () => {
     breakPact(state, npc.id, '在御前递了针对对方的话。');
     if (!throughEunuch) finishAudience();
     applyPcFx(result.fx);
-    const message = result.hit ? `御前听进了你对${npc.name}的指摘，她的圣宠有所下降。` :
+    const message = result.pending ? result.message! : result.hit ? `御前听进了你对${npc.name}的指摘，她的圣宠有所下降。` :
       `御前未采信你对${npc.name}的指摘，反生疑心。`;
     addChronicle(state, message, '御前递话');
     sfx(result.hit ? 'reward' : 'warn');
@@ -649,7 +634,7 @@ export const useGameStore = defineStore('game', () => {
     const outcome=resolveConsortStay(state);
     if(!outcome)return;
     applyPcFx(outcome.fx);
-    if(!actionOnCooldown(state,'trust:emperor')){deepenTrust(state,'emperor');lockAction(state,'trust:emperor',3);}
+    imperialContact(state);
     addChronicle(state,'今旬'+outcome.source+'，与'+state.emp.name+'伴驾。','承恩侍寝');
   }
   function openPrivate(id:string){
@@ -864,6 +849,7 @@ export const useGameStore = defineStore('game', () => {
       persId: d.dowagerPersId
     };
     syncDowager(state);
+    ensureEmperorBond(state);
     const empNpc = state.npcs.find((n) => n.id === 'emperor');
     if (empNpc) {
       empNpc.name = state.emp.name;
@@ -1438,6 +1424,13 @@ export const useGameStore = defineStore('game', () => {
     if (!vn || vn.beatIdx < vn.beats.length - 1) return;
     const c: TheaterChoice | undefined = vn.choices[idx];
     if (!c) return;
+    if (vn.event === 'emperor_bond') {
+      const result = decideImperialScene(state, idx);
+      if (result.message) return showToast(result.message);
+      if (result.vn) state.vn = result.vn;
+      else { closeTheater(); rememberRun(); }
+      return;
+    }
     if (vn.event === 'palace_petition' && vn.eventId) {
       if (vn.branch?.node !== 'offer') {
         closeTheater(); openSheet('palace_affairs', { tab: 'petitions' }); return;
@@ -1553,7 +1546,7 @@ export const useGameStore = defineStore('game', () => {
       if (!recordStoryOutcome(state, id, branch.result)) return closeTheater();
       applyPcFx(storyEffects[branch.result]);
       addChronicle(state, branch.text, PALACE_STORIES[id].title);
-      const stay = audience && offerAudienceStay(state, branch.result === 'favor' ? 'tea' : 'counsel');
+      const stay = audience && !['pressure','withdraw'].includes(branch.result) && offerAudienceStay(state, branch.result === 'favor' ? 'tea' : 'counsel');
       if (audience) finishAudience();
       state.vn = {
         ...vn, branch: undefined, beatIdx: 0, event: 'branch',
@@ -1875,6 +1868,13 @@ export const useGameStore = defineStore('game', () => {
     return npc ? nextRelationshipChapter(state, npc) : undefined;
   }
 
+  function openEmperorScene(id: string) {
+    if (state.theaterOpen || !hasOpenAudience() || activeSheet.value?.name !== 'imperial_audience') return;
+    const vn = openImperialScene(state, id);
+    if (!vn) return;
+    finishAudience(); state.vn = vn; state.theaterOpen = true;
+  }
+
   function emperorChapterAvailable(): boolean {
     return !!relationshipChapter('emperor');
   }
@@ -2075,6 +2075,7 @@ export const useGameStore = defineStore('game', () => {
     if (state.theaterOpen || state.terminal || state.pc.age < 18) return;
     const npc = state.npcs.find((entry) => entry.id === npcId);
     if (!npc) return;
+    if (npcId === 'emperor' && activeSheet.value?.name === 'imperial_audience' && hasOpenAudience()) return openEmperorScene('chapter');
     if (npcId === 'emperor' && (activeSheet.value?.name !== 'imperial_audience' || !hasOpenAudience())) {
       return openSheet('yangxin_gate');
     }
@@ -2105,8 +2106,8 @@ export const useGameStore = defineStore('game', () => {
     state.theaterOpen = true;
   }
 
-  function triggerRomanceEnding(npcId: string) {
-    const ending = relationshipEndings(state).find((entry) => entry.npcId === npcId);
+  function triggerRomanceEnding(npcId: string, endId?: string) {
+    const ending = relationshipEndings(state).find((entry) => entry.npcId === npcId && (!endId || entry.id === endId));
     if (ending) openEndingSettlement(ending.id, ending.note, true);
   }
 
@@ -2576,6 +2577,10 @@ export const useGameStore = defineStore('game', () => {
     reportConsortToEmperor,
     attendEmperor,
     emperorChapterAvailable,
+    openEmperorScene,
+    emperorBondHint: () => emperorBondHint(state),
+    imperialContext: () => imperialContext(state),
+    imperialSceneOptions: () => imperialSceneOptions(state),
     audienceDialogue,
     relationshipChapter,
     availableStories: (id: string, kind: 'personal' | 'audience') => availableStories(state, id, kind),

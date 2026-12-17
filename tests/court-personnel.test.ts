@@ -81,7 +81,7 @@ describe('仕途循环与终局判词',()=>{
  });
  it('所有公开和隐藏终局均有独立判词、编年与对应剧场',()=>{
   const s=state(),ids=[...new Set([...ENDINGS.map(e=>e.id),...Object.keys(extraEndings)])];
-  expect(ids).toHaveLength(39);const poems=new Set<string>();
+  expect(ids).toHaveLength(41);const poems=new Set<string>();
   for(const id of ids){expect(ENDING_EPILOGUES[id],id).toBeDefined();poems.add(ENDING_EPILOGUES[id].poem);
    const end=endingPresentation(s,id,'');expect(end.beats).toHaveLength(3);expect(end.beats[0].text).not.toContain('今晨庭前的水响');}
   expect(poems.size).toBe(ids.length);

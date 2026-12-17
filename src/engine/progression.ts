@@ -1,3 +1,4 @@
+import { ensureEmperorBond, tickEmperorBond } from './emperorBond';
 import { progressLife, considerSeparation, lifeCycle } from './mortality';
 import { ageWorldOneYear, setVitalHealth, vitalId, isLiving } from './vitals';
 import { startingAbilities } from './startingBalance';
@@ -463,25 +464,7 @@ export function checkMonthlyRankAndDanger(
   }
   if (bonusMsgs.length) floats.push('人脉红利：' + bonusMsgs.slice(0, 3).join(' · '));
 
-  // 帝王性格月度真实动态：风流薄情衰减、偏执深情锁宠、宽厚守成降暴戾
-  if (state.emp.persId === 'emp_playboy' && state.pc.favor > 200) {
-    const recent = state.year * 12 + state.month - state.consort.lastEmpMonth <= 2;
-    const loss = recent || actionOnCooldown(state, 'imperial-service') ? 1 : state.pc.favor > 650 ? 6 : 3;
-    state.pc.favor -= loss;
-    floats.push('风流帝心易移（圣宠-' + loss + '）');
-  } else if (state.emp.persId === 'emp_obsessive' && state.pc.favor >= 800) {
-    state.pc.favor = Math.min(1000, state.pc.favor + 1);
-  } else if (state.emp.persId === 'emp_kind' && state.emp.tyranny > 0) {
-    state.emp.tyranny = Math.max(0, state.emp.tyranny - 1);
-  }
-
-  // Long absences and the duties of a senior post call for continued attention.
-  if (state.pc.favor > 650 && state.year * 12 + state.month - state.consort.lastEmpMonth > 2 &&
-    !actionOnCooldown(state, 'imperial-service') && state.emp.persId !== 'emp_playboy' && state.emp.persId !== 'emp_obsessive') {
-    const loss = state.pc.favor > 850 ? 3 : 1;
-    state.pc.favor -= loss;
-    floats.push('久疏御前，圣宠-' + loss);
-  }
+  if (state.emp.persId === 'emp_kind' && state.emp.tyranny > 0) state.emp.tyranny--;
   const haters = state.npcs.filter((npc) => isActiveConsort(state, npc) && npc.hostility >= 600);
   if (haters.length && !state.crisis.active && rng() < 0.15) {
     const foe = haters[Math.floor(rng() * haters.length)];
@@ -680,6 +663,7 @@ export function advanceXun(
   rng: () => number = Math.random
 ): AdvanceXunResult {
   const result: AdvanceXunResult = { toasts: [], floats: [], sfx: 'advance' };
+  ensureEmperorBond(state);
 
   if (state.crisis.active) {
     const dossier=ensureCrisisDossier(state);
@@ -826,6 +810,7 @@ export function advanceXun(
     return result;
   }
   if (hadPoison) result.toasts.push('病势又重了一些，宜尽快赴太医院。');
+  result.toasts.push(...tickEmperorBond(state));
   moveNpcsBySchedule(state, rng);
   const tablet = rollGreenTablet(state, rng);
   result.tabletToast = tablet.toast;

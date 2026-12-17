@@ -1,3 +1,4 @@
+import { rememberImperial, imperialBreach } from './emperorBond';
 import type { GameState, TheaterState } from '@/types/game';
 import type { Banquet, InnerPerson, LifeAgenda, PalaceDuty, PalaceLife, PalaceStyle, PactTerm, PersonalStat, PersonRole, Petition } from '@/types/palaceLife';
 import { banquetAftermath, banquetThemes, banquetTurns, oldTieStories, palaceStyles, personalStats, petitions, requestGreetings, requestRefusals, type BanquetTheme, type PetitionTemplate } from '@/data/palaceLife';
@@ -265,6 +266,7 @@ export function petitionAction(s: GameState, id: string, mode: 'accept' | 'decli
   if (mode === 'deliver') {
     if (p.progress < 2 || turn(s) <= p.opened) return '事情尚未办妥，不能只凭一句话交差。';
     spend(s); p.status = 'done';
+    if (p.actor === 'emperor') rememberImperial(s,'petition:'+p.id,'responsibility');
     profile.resentment = cap(profile.resentment - (p.method === 'bargain' ? 5 : 25));
     profile.owed = Math.min(3, profile.owed + (p.method === 'delegate' ? 0 : 1));
     changeBond(s, p.actor, p.method === 'bargain' ? 10 : 24);
@@ -598,7 +600,9 @@ export function tickPalaceLife(s: GameState, generate = true) {
     if (!personAvailable(s, p.actor)) { p.status = 'void'; p.result = '当事人已离局，请托自然搁置。'; continue; }
     if (now > (p.status === 'offered' ? p.deadline : p.due)) {
       if (p.status === 'accepted') {
-        p.status = 'broken'; changeBond(s, p.actor, -30); w.people[p.actor].resentment = cap(w.people[p.actor].resentment + 60);
+        p.status = 'broken'; changeBond(s, p.actor, -30);
+        if (p.actor === 'emperor') imperialBreach(s,'答应御前的差事逾期未办，旧约失信。');
+        w.people[p.actor].resentment = cap(w.people[p.actor].resentment + 60);
         p.result = '期限已过。对方不再追问，只将当初那句应承记了下来。'; rememberPerson(s, p.actor, '答应的「' + petitions[p.template as PetitionTemplate].title + '」未能如期兑现。');
         note(s, '私约失期', personName(s, p.actor) + '的请托未能兑现。');
       } else { p.status = 'declined'; p.result = '迟迟未得回话，对方另寻了门路，没有算作失约。'; }

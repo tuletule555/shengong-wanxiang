@@ -206,6 +206,8 @@ export function recreatedLines(s:GameState,id:string):string[] {
     '若想往后仍能见面，今日便别拿不确定的话当约定。'];
 }
 export function officialRequestBlock(s:GameState,id:string,kind:'perk'|'impeach',target?:string) {
+  if(s.pc.suspicion>=650&&['emp_suspicious','emp_disguised','emp_obsessive'].includes(s.emp.persId)&&!s.emp.deceased)
+    return '御前近来留意内外往来，此时不宜私下请托朝臣动用职权。可先循公事往来、澄清旧疑。';
   if(!s.court.identities?.[id])return '';
   const p=s.life.people[id],o=s.courtOfficials.find(o=>o.id===id);if(!p||!o)return '';
   if(p.resentment>=400)return '旧约失信的事尚未解开，对方不愿替你动用职权。';

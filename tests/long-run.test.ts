@@ -132,9 +132,11 @@ describe('跨年游历', () => {
     const favor = s.pc.favor;
     s.xun = 2;
     advanceXun(s, () => 0.6);
+    const afterPassage = s.pc.favor;
+    expect(afterPassage).toBeLessThanOrEqual(favor);
     expect(s.estate.debt).toBe(121);
     settleEstateMonth(s, () => 0.6);
-    expect(s.pc.favor).toBe(favor);
+    expect(s.pc.favor).toBe(afterPassage);
   });
 
   it('亲眼所见可以当庭出证，普通送礼不能用来举报暗害', () => {

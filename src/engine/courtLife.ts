@@ -1,3 +1,4 @@
+import { rememberImperial, imperialBreach, imperialContact } from './emperorBond';
 import type { GameState, TheaterState } from '@/types/game';
 import { MAP_LOCATIONS } from '@/data/map';
 import { isCourtDraftActive } from './palaceAccess';
@@ -195,8 +196,11 @@ export function decideLifeEpisode(s: GameState, index: number): { vn?: TheaterSt
     applyFx(s, choice === 'careful' ? { silver: -20, cunning: 3, popularity: 2, mood: 2 } :
       { family: 4, suspicion: 3, ruthless: 2 });
     if (id === 'emperor') {
+      imperialContact(s, true);
       const pragmatic = ['pragmatic','proud','independent'].includes(disposition(s,id));
       applyFx(s, { favor: choice === 'careful' ? (pragmatic ? 1 : 3) : (pragmatic ? 2 : -2) });
+      if (choice === 'careful' || pragmatic) rememberImperial(s,key,choice === 'careful' ? 'service' : 'candor');
+      else imperialBreach(s, '御前听事未顾及后续，留下了一处失信。');
     }
   }
   const acceptance = choice === 'bold' ? (['pragmatic','independent'].includes(disposition(s,id)) ?

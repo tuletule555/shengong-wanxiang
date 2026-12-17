@@ -1,3 +1,4 @@
+import { tickEmperorBond, imperialContact } from '@/engine/emperorBond';
 import { describe, it, expect } from 'vitest';
 import { createInitialGameState, createSnapshot, restoreSnapshot } from '@/engine/stateFactory';
 import { applyFx, calcCoupOdds, calcYangxinPassRate } from '@/engine/formulas';
@@ -78,11 +79,13 @@ describe('千分属性与六宫争宠', () => {
     s.emp.tyranny = 0;
     s.pc.favor = 500;
     s.consort.lastEmpMonth = s.year * 12 + s.month - 1;
-    checkMonthlyRankAndDanger(s, () => 0.9);
-    expect(s.pc.favor).toBe(499);
-    s.consort.lastEmpMonth = -99;
-    checkMonthlyRankAndDanger(s, () => 0.9);
-    expect(s.pc.favor).toBe(496);
+    imperialContact(s);
+    s.month++;
+    tickEmperorBond(s);
+    expect(s.pc.favor).toBe(500);
+    s.month += 4;
+    tickEmperorBond(s);
+    expect(s.pc.favor).toBeLessThan(500);
   });
   it('当旬脉象可识破伪装，下旬不能沿用', () => {
     const s = ready(), n = s.npcs.find(n => s.court.actors[n.id])!;

@@ -30,6 +30,8 @@ export interface FixedAnnualEventRuntime {
 }
 
 export const ENDINGS: EndingConfig[] = [
+  { id:'end_imperial_confidant',cat:'帝心相知',name:'帝心知己',cond:'与天子积累不同的共同经历，经年相知、旧疑已解；可保持知己，也可继续定情。' },
+  { id:'end_imperial_years',cat:'帝心相知',name:'岁岁同灯',cond:'定情后相守五年，商量过旧有责任与日后照顾，关系仍稳固，由你选择封卷。' },
   {
     "id": "end_poison",
     "cat": "中途折戟",
@@ -88,7 +90,7 @@ export const ENDINGS: EndingConfig[] = [
     "id": "end_beloved",
     "cat": "权倾后宫",
     "name": "白首同心 · 独宠一生",
-    "cond": "与帝王定下承诺，赴残灯夜谈，圣宠至少 950、忌惮不高于 250"
+    "cond": "双方愿意专一，妥善安排六宫责任并践约一年；圣宠至少900、忌惮不高于250，旧疑已解"
   },
   {
     "id": "end_empress",

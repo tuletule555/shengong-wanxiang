@@ -25,6 +25,13 @@ export function imperialVisit(s: GameState, rng = Math.random) {
     if ((hint.location !== 'loc_dowager' || dowagerAlive(s)) && hint.location !== 'loc_home' && hint.month === s.month && IMPERIAL_PLACES.includes(hint.location as typeof IMPERIAL_PLACES[number]) &&
       Number.isFinite(hint.weight) && hint.weight >= 1 && hint.weight <= 8) weights.push(hint);
   }
+  const bond=s.emp.bond,trust=s.relationships.emperor?.trust??0;
+  if(trust>=6&&bond&&(bond.breaches<2)) {
+    const location=s.emp.persId==='emp_literary'||s.emp.persId==='emp_ascetic'?'loc_observatory':
+      s.emp.persId==='emp_weak'||s.emp.persId==='emp_kind'?'loc_hospital':
+      s.emp.persId==='emp_miser'?'loc_queen':'loc_garden';
+    weights.push({location,weight:4});
+  }
   let roll = rng() * weights.reduce((a, r) => a + r.weight, 0);
   emperor.loc = (weights.find(r => (roll -= r.weight) < 0) ?? weights[0]).location;
   emperor.activity = emperor.loc === 'loc_emperor' ? '御案批阅奏章' : emperor.loc === 'loc_hospital' ? '询问药方，屏退闲人' :

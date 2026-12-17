@@ -13,6 +13,8 @@ const scenes: Record<string, [string, string, string]> = {
   end_elope_guard: ['submap_street', '同行者', '最后一道驿门确认过凭牒。递来另一匹马的人问：“这一程，去你想去的地方罢。”'],
   end_elope_other: ['submap_street', '同行者', '城门报晓时，你们已经出了最外一重关。旧名被收进一封信，此后无需再提。'],
   end_fakedeath: ['garden', '掌柜', '姑苏院门打开时，新雇的掌柜提着旧账。他问来日账册该署何名，只在名下留了一格空白。'],
+  end_imperial_confidant: ['palace_hall', '皇帝', '两份不同的意见并排收进匣中。他没有划掉你的异议，只在末尾添上共同核办的日期。'],
+  end_imperial_years: ['chamber', '皇帝', '当年留下的旧茶具又换过一只盖。谁也记不清哪一次先磕了角，却都知道另一人惯常坐在哪里。'],
   end_beloved: ['chamber', '皇帝', '昨夜的一盏茶到今早还温着。你翻开那张没有盖过印的旧笺，见到末尾新添的半行字。'],
   end_empress: ['palace_hall', '典礼官', '六宫新册第一次把宫人的冬炭与妃嫔的份例写在同一页。掌印人跪下，请你亲自查过再封。'],
   end_dowager_peace: ['cining', '新帝', '晨钟响起。新君来请安，仍像幼时一样把温热的第一盏茶敬给你。'],
