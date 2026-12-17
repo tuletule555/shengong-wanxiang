@@ -709,6 +709,21 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
   </template>
 
   <!-- 9. 闭门蛰伏 -->
+  <template v-else-if="sheet.name === 'next_month'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
+      <span class="font-serif-cn font-bold text-base">提前进入下月</span>
+      <button class="p-1" aria-label="继续本月" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 text-xs">
+      <p>本月尚余 {{ store.monthActionsLeft }} 点行动。进入下月将放弃这些行动点，并依序结清余下各旬的宫廷动态。</p>
+      <p class="sheet-muted">若途中遇到案件、节庆或剧情，会先停下处理。案件须逐日应对，不能借此跳过。</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button class="py-2.5 rounded-full parchment-subcard font-bold" @click="store.closeSheet()">继续本月</button>
+        <button class="py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.startNextMonth()">放弃剩余行动，进入下月</button>
+      </div>
+    </div>
+  </template>
+
   <template v-else-if="sheet.name === 'fast_forward'">
     <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
       <span class="font-serif-cn font-bold text-base">闭门蛰伏 · 休养生息快进</span>

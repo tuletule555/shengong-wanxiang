@@ -1,4 +1,5 @@
 import { PALACE_STORIES } from '@/data/palaceStories';
+import { worldText } from './worldIdentity';
 import type { StoryResult } from '@/data/palaceStories';
 import type { FxRecord, GameState, TheaterState } from '@/types/game';
 import { actionOnCooldown, canSocializeWithNpc, currentTurn, isActiveConsort } from './actionLimits';
@@ -31,7 +32,7 @@ export function availableStories(state: GameState, id: string, kind: 'personal' 
       (key === 'night_questions' ? state.pc.suspicion >= 480 : state.pc.suspicion < (key === 'quiet_chamber' ? 320 : 550));
     return person.bond >= story.bond && person.hostility < 350 &&
       story.cast.every((npcId) => state.npcs.some((npc) => npc.id === npcId && npc.unlocked));
-  }).map(([key, story]) => ({ id: key, label: story.label }));
+  }).map(([key, story]) => ({ id: key, label: worldText(state,story.label) }));
 }
 
 function present(state: GameState, id: string, location: string, sub?: number) {

@@ -102,6 +102,12 @@ export function applyIdentityHints(s: GameState, raw: unknown) {
     }
     changed.push(h.id);
   }
+  for(const heir of s.otherHeirs){
+    const identity=s.court.identities[heir.id];if(!identity)continue;
+    const mother=s.npcs.find(n=>n.id===heir.motherNpcId);
+    heir.age=Math.min(heir.age,s.emp.age-16,...(mother?[mother.age-16]:[]));
+    identity.age=heir.age;
+  }
   // Rewrite the saved world as well as new text. IDs and responsibilities remain stable.
   for (const n of s.npcs) { n.title = worldText(s,n.title); n.bio = worldText(s,n.bio ?? ''); n.secret = worldText(s,n.secret); }
   for (const o of s.courtOfficials) { o.bio = worldText(s,o.bio); o.secret = worldText(s,o.secret); }
@@ -110,6 +116,7 @@ export function applyIdentityHints(s: GameState, raw: unknown) {
   for (const c of s.chronicles) { c.title = worldText(s,c.title); c.detail = worldText(s,c.detail); }
   for (const l of s.lettersLog) { l.from=worldText(s,l.from);l.body=worldText(s,l.body); }
   for (const q of s.palaceServants) { q.master=worldText(s,q.master); q.bio=worldText(s,q.bio); q.intelText=worldText(s,q.intelText); }
+  s.queenState.holderName=worldText(s,s.queenState.holderName);
   return changed;
 }
 export function worldText(s: GameState, raw: string) {

@@ -26,7 +26,7 @@ describe('出宫前验放与御驾主动到访',()=>{
   s.items.find(i=>i.id==='intel_disguise_pass')!.qty=0;
   expect(hasSafeOuterPass(s).ok).toBe(true);
  });
- it('同旬只办理一次，换月换年都失效，实际出游先回宫',()=>{
+ it('同月只办理一次，换月换年都失效，实际出游先回宫',()=>{
   const s=state();s.pc.rankIdx=6;
   s.month=12;s.xun=2;expect(requestExit(s,'rank').ok).toBe(true);
   const ap=s.ap,silver=s.pc.silver;requestExit(s,'bribe',()=>0);
@@ -83,7 +83,7 @@ describe('出宫前验放与御驾主动到访',()=>{
   g.state.items.find(i=>i.id==='intel_disguise_pass')!.qty=1;
   g.openSheet('casino');expect(g.activeSheet?.name).toBe('palace_exit');
   g.completeOuterPass('badge');expect(g.activeSheet?.name).toBe('casino');
-  g.closeSheet();g.state.xun=1;
+  g.closeSheet();g.state.month++;
   g.openSheet('court_market');expect(g.activeSheet?.name).toBe('palace_exit');
   g.completeOuterPass('badge');expect(g.activeSheet?.name).toBe('court_market');
  });

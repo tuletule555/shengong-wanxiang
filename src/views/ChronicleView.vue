@@ -141,10 +141,10 @@ const spyCount = computed(() => store.state.palaceServants.filter((s) => s.isSpy
           class="p-2.5 rounded-xl bg-black/25 border border-white/10 space-y-0.5"
         >
           <div class="flex items-center justify-between text-[10.5px]">
-            <span class="font-bold text-[#F5DC9F]">{{ c.title }}</span>
+            <span class="font-bold text-[#F5DC9F]">{{ store.worldText(c.title) }}</span>
             <span class="opacity-70">{{ c.date }}</span>
           </div>
-          <div class="text-[#FAF7F0]/85 leading-relaxed">{{ c.detail }}</div>
+          <div class="text-[#FAF7F0]/85 leading-relaxed">{{ store.worldText(c.detail) }}</div>
         </div>
       </div>
     </div>

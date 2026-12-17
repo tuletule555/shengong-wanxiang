@@ -23,7 +23,7 @@ import { FIXED_ANNUAL_EVENTS, SCENES, SPECIAL_EVENTS, type FixedAnnualEventRunti
 import { CHARACTER_LINES, LOCATION_DIALOGUE } from '@/data/characterDialogue';
 import { RELATIONSHIP_DIALOGUE, supportingDialogue } from '@/data/relationshipDialogue';
 import { offerHomeVisit, decideHomeVisit } from '@/engine/imperialHome';
-import { requestExit, exitRoutes, type ExitMethod } from '@/engine/outerAccess';
+import { requestExit, exitRoutes, outerMonthKey, type ExitMethod } from '@/engine/outerAccess';
 import { startGathering, decideGathering, courtAmbient } from '@/engine/courtGatherings';
 import { lifeLines, drawLifeLine, startLifeEpisode, nextLifeEpisode, decideLifeEpisode } from '@/engine/courtLife';
 import { startContest, answerContest, contestHint } from '@/engine/poetryContest';
@@ -142,6 +142,7 @@ export type SheetName =
   | 'wardrobe'
   | 'protagonist'
   | 'craft'
+  | 'next_month'
   | 'fast_forward'
   | 'npc_detail'
   | 'appease'
@@ -229,6 +230,8 @@ export const useGameStore = defineStore('game', () => {
   const activeEdict = ref<EdictNotification | null>(null);
   const prologueOpen = ref<boolean>(false);
   const guideOpen = ref<boolean>(false);
+  const monthTarget = ref<number | null>(null);
+  let settlingTime = false;
   const activeFixedEvent = ref<FixedAnnualEventRuntime | null>(null);
   const activeSpecialEvent = ref<SpecialEventConfig | null>(null);
   const activeTyrantEvent = ref<TyrantEventPayload | null>(null);
@@ -503,7 +506,7 @@ export const useGameStore = defineStore('game', () => {
     if (!ensureLife()) return false;
     if (!runConsumeAp(state, n)) {
       sfx('warn');
-      showToast('本旬行动点已耗尽，请点击右上角推进至下一旬');
+      showToast(state.ap > 0 ? '本旬只剩'+state.ap+'点，当前行动需要'+n+'点。' : state.xun < 2 ? '本旬行动已尽，当前事务结束后自动换旬。' : '本月行动已尽，可点击右上角「下月」。');
       return false;
     }
     return true;
@@ -788,6 +791,7 @@ export const useGameStore = defineStore('game', () => {
     const empPers = EMP_PERSONALITIES.find((p) => p.id === d.empPersId) || EMP_PERSONALITIES[0];
     const fresh = createInitialGameState(state.settings);
     Object.assign(state, fresh);
+    monthTarget.value=null;
     state.era = d.era || '乾元';
     state.year = 1;
     state.month = 3;
@@ -1240,6 +1244,59 @@ export const useGameStore = defineStore('game', () => {
   function courtTrade(asset: string, order: 'buy' | 'sell' | 'margin') {
     if (!ensureLife()) return;
     showToast(tradeCourtMarket(state, asset, order));
+  }
+
+  const monthActionsLeft = computed(() => (2-state.xun)*state.maxAp+state.ap);
+  const timeBlocked = () => !!(state.terminal || state.theaterOpen || activeSheet.value ||
+    activeEdict.value || prologueOpen.value || guideOpen.value);
+  const settledSheets = new Set<SheetName>(['chamber_daily','inventory','phoenix','mask','wardrobe','protagonist',
+    'craft','npc_detail','official_detail','official_marriage','palace_servant','servants','other_heir','item_detail',
+    'appease','outer_quarter','casino','brothel','court_market','court_intel','palace_exit']);
+  const inPlay = () => ['chamber','map','room','archive','children','schemes','chronicle'].includes(state.tab);
+
+  function requestNextMonth() {
+    if(timeBlocked() || !inPlay())return;
+    if(state.crisis.active)return showToast('当前案件须逐日应对，请先处理御前危机。');
+    if(monthActionsLeft.value>0){openSheet('next_month');return;}
+    startNextMonth();
+  }
+
+  function startNextMonth() {
+    if(activeSheet.value?.name==='next_month')closeSheet();
+    if(timeBlocked() || !inPlay() || state.crisis.active)return;
+    monthTarget.value=(state.year-1)*12+state.month;
+    settleActionTime();
+  }
+
+  function settleActionTime() {
+    if(settlingTime || !inPlay())return;
+    if(state.terminal){monthTarget.value=null;return;}
+    if(!state.crisis.active && state.ap===0 && state.xun===2 && !actionOnCooldown(state,'month-exhausted')) {
+      lockAction(state,'month-exhausted',1);
+      showToast('本月九点行动已全部用完。可查看宫志、整理行囊，准备好后点击右上角「下月」。');
+    }
+    if(state.ap===0 && state.xun<2 && activeSheet.value && settledSheets.has(activeSheet.value.name) &&
+      !state.crisis.active && !state.theaterOpen && !activeEdict.value && !prologueOpen.value && !guideOpen.value)closeSheet();
+    if(timeBlocked())return;
+    if(state.crisis.active){
+      monthTarget.value=null;
+      return;
+    }
+    settlingTime=true;
+    try{
+      if(monthTarget.value!==null) {
+        for(let i=0;i<3;i++){
+          const now=(state.year-1)*12+state.month-1;
+          if(now>=monthTarget.value){monthTarget.value=null;break;}
+          const before=currentTurn(state);
+          advanceXun();
+          if(timeBlocked() || state.crisis.active || currentTurn(state)===before)break;
+        }
+        if((state.year-1)*12+state.month-1 >= (monthTarget.value??Infinity))monthTarget.value=null;
+      } else if(state.ap===0 && state.xun<2) {
+        advanceXun();
+      }
+    }finally{settlingTime=false;}
   }
 
   function welcomeHomeVisit() {
@@ -1917,7 +1974,7 @@ export const useGameStore = defineStore('game', () => {
     if (!npc || !business || !canSocializeWithNpc(state, npc) || state.crisis.active) return;
     if (npc.bond < (business.bond ?? 0) || npc.hostility >= 450) return showToast('交情尚浅，对方暂不便相助。');
     if(npcId==='lu'){
-      if(hasSafeOuterPass(state).ok)return showToast('本旬通行已办妥，无须重复托付。');
+      if(hasSafeOuterPass(state).ok)return showToast('本月通行已办妥，无须重复托付。');
       const block=exitRoutes(state).find(route=>route.id==='guard')!.block;
       if(block)return showToast(block);
     }
@@ -1940,7 +1997,7 @@ export const useGameStore = defineStore('game', () => {
       }
       applyPcFx({ health: 5 });
     } else if (npcId === 'lu') {
-      state.outerPass = { ...state.outerPass, grantedXunKey: getCurXunKey(state), method: '陆统领安排本旬护送，换旬回宫', route:'guard', outside:false };
+      state.outerPass = { ...state.outerPass, grantedXunKey: getCurXunKey(state), grantedMonthKey: outerMonthKey(state), method: '陆统领安排当月护送，换月回宫', route:'guard', outside:false };
     } else if (npcId === 'rom_concubine' && unknown) {
       unknown.dirtHeld = true;
       message = `苏婉清悄悄递来「${unknown.name}」的一份把柄。`;
@@ -2180,6 +2237,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function resetTransientStory() {
+    monthTarget.value=null;
     prologueOpen.value = false;
     guideOpen.value = false;
     activeEdict.value = null;
@@ -2356,6 +2414,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function fastForwardMonths(months: number) {
+    monthTarget.value=null;
     if (!ensureLife()) return;
     closeSheet();
     if (state.playerPoison) return showToast('病因未明，请先到太医院验看。');
@@ -2372,6 +2431,12 @@ export const useGameStore = defineStore('game', () => {
       showToast('蛰伏期间各宫照常运转，已休养 ' + passed + ' 个月。');
     }
   }
+
+  watch(() => [state.ap, state.xun, state.month, state.year, state.theaterOpen, state.crisis.active,
+    state.terminal, activeSheet.value, activeEdict.value, prologueOpen.value, guideOpen.value, state.tab], () => {
+      if(!inPlay()){monthTarget.value=null;return;}
+      settleActionTime();
+    }, {flush:'post'});
 
   return {
     state,
@@ -2504,6 +2569,9 @@ export const useGameStore = defineStore('game', () => {
     triggerRandomSpecialEvent,
     resolveSpecialEventChoice,
     advanceXun,
+    requestNextMonth,
+    startNextMonth,
+    monthActionsLeft,
     triggerTheater,
     chooseTheaterOption,
     closeTheater,

@@ -695,7 +695,7 @@ export interface GameState {
   lettersLog: LetterEntry[];
   scheme: SchemeDraft;
   coup: { empWeakened: boolean; attempts: number };
-  outerPass: { grantedXunKey: string; method: string; route?: import('@/engine/outerAccess').ExitMethod; attemptedXunKey?: string; outside?: boolean };
+  outerPass: { grantedMonthKey?: string; grantedXunKey: string; method: string; route?: import('@/engine/outerAccess').ExitMethod; attemptedXunKey?: string; outside?: boolean };
   triggeredFixedEvents: string[];
   recentEncounterKeys: string[];
   recentSpecialIds?: string[];

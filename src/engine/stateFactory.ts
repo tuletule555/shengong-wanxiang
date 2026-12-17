@@ -1,5 +1,5 @@
 import { recallExpiredOuting } from './outerAccess';
-import { syncDowager } from './worldIdentity';
+import { syncDowager, worldText } from './worldIdentity';
 import { migrateScores } from './scores';
 import { emptyPalaceLife, ensurePalaceLife } from './palaceLife';
 import { createCrisisState } from './crisis';
@@ -321,8 +321,8 @@ export function addChronicle(state: GameState, detail: string, title = '宫廷�
   if (!Array.isArray(state.chronicles)) state.chronicles = [];
   state.chronicles.unshift({
     date: `${state.era}${state.year}年·${state.month}月`,
-    title,
-    detail
+    title:worldText(state,title),
+    detail:worldText(state,detail)
   });
 }
 

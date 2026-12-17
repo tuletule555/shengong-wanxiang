@@ -1,7 +1,8 @@
 import type { GameState } from '@/types/game';
-import { worldText } from './worldIdentity';
+import { dowagerAlive, worldText } from './worldIdentity';
 
 export function drawDialogue(state: GameState, key: string, lines: readonly string[], rng = Math.random): string | undefined {
+  if(!dowagerAlive(state))lines=lines.filter(line=>!/(太后|哀家)/.test(line));
   if (!lines.length) return;
   const used = state.dialogueHistory[key] ?? [];
   const unseen = lines.filter((line) => !used.includes(line));
