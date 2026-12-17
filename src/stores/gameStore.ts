@@ -18,6 +18,9 @@ import { hiddenEndingAt } from '@/engine/endings';
 import { FIXED_ANNUAL_EVENTS, SCENES, SPECIAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
 import { CHARACTER_LINES, LOCATION_DIALOGUE } from '@/data/characterDialogue';
 import { RELATIONSHIP_DIALOGUE, supportingDialogue } from '@/data/relationshipDialogue';
+import { startGathering, decideGathering, courtAmbient } from '@/engine/courtGatherings';
+import { lifeLines, drawLifeLine, startLifeEpisode, nextLifeEpisode, decideLifeEpisode } from '@/engine/courtLife';
+import { startContest, answerContest, contestHint } from '@/engine/poetryContest';
 import { PALACE_STORIES } from '@/data/palaceStories';
 import { NPC_MOOD_LINES } from '@/data/expandedEvents';
 import { birthdayBeats, COURT_MINI_SCENES } from '@/data/festivalScenes';
@@ -1300,6 +1303,19 @@ export const useGameStore = defineStore('game', () => {
     if (!vn || vn.beatIdx < vn.beats.length - 1) return;
     const c: TheaterChoice | undefined = vn.choices[idx];
     if (!c) return;
+    if (vn.event === 'gathering') {
+      const result=decideGathering(state,idx);
+      if(result.message)return showToast(result.message);
+      if(result.vn)state.vn=result.vn;else closeTheater();
+      return;
+    }
+    if (vn.event === 'life') {
+      const result = decideLifeEpisode(state, idx);
+      if (result.message) return showToast(result.message);
+      if (result.vn) state.vn = result.vn;
+      else closeTheater();
+      return;
+    }
     if (vn.event === 'private' && vn.npcId) {
       const note = resolveSecret(state, vn.npcId, Number(vn.eventId), idx);
       if (note) {
@@ -1500,7 +1516,9 @@ export const useGameStore = defineStore('game', () => {
       : disposition === 'trusted' ? [...contextual.slice(0, 3), ...(mood?.warm ?? [])]
       : contextual.slice(7);
     const neutral = [...lines, ...(sub && disposition === 'formal' ? NPC_DYNAMIC_LINES[npc.id] ?? [] : [])];
-    const pool = [...new Set([...fitting, ...neutral])];
+    const pool = [...new Set([...lifeLines(state, npc.id), ...fitting, ...neutral])];
+    const gossip=state.storyHistory['gossip:'+npc.id];
+    if(gossip&&currentTurn(state)-gossip.turn<18)pool.unshift('上回「'+gossip.result.split('|')[0]+'」的事，宫里还在议论。你我说过的话，我并没有忘。');
     const key = npc.id + ':' + disposition;
     const seen = state.dialogueHistory[key]?.length ?? 0;
     const line = drawDialogue(state, key, pool) ?? '“你来得正好，请进来说话。”';
@@ -1511,12 +1529,16 @@ export const useGameStore = defineStore('game', () => {
   }
 
   // --- 舆图地点动态偶遇 ---
-  function tryGroupEncounter(location: string, sub?: number) {
+  function tryGroupEncounter(location: string, sub?: number, alreadyPaid = false) {
     const key = `gathering:${location}:${sub ?? 'all'}`;
     if (actionOnCooldown(state, key)) return false;
     const story = groupStoryAt(state, location, sub);
     lockAction(state, key, 1);
-    if (!story) return false;
+    if (!story) {
+      const vn=startGathering(state,location,sub,Math.random,false,alreadyPaid);
+      if(!vn)return false;
+      closeSheet();state.vn=vn;state.theaterOpen=true;return true;
+    }
     witnessCourtIntent(state, location, sub);
     openPalaceStory(story);
     return true;
@@ -1525,7 +1547,7 @@ export const useGameStore = defineStore('game', () => {
   function triggerDynamicLocEncounter(loc: MapLocation, sub?: MapSubLocation | null, preferredId?: string, visited = false) {
     const subName = sub ? sub.name : loc.name;
     const subIndex = sub ? loc.subs.indexOf(sub) : undefined;
-    if (!visited && (discoverHiddenEnding(loc.id) || tryGroupEncounter(loc.id, subIndex) || exploreCourt(loc.id, subIndex))) return;
+    if (!visited && (discoverHiddenEnding(loc.id) || tryGroupEncounter(loc.id, subIndex, true) || exploreCourt(loc.id, subIndex))) return;
     const present = state.npcs.filter((npc) => {
       if (npc.id === preferredId) return !state.court.actors[npc.id] || isActiveConsort(state, npc, true);
       const actor = state.court.actors[npc.id];
@@ -1533,7 +1555,7 @@ export const useGameStore = defineStore('game', () => {
         (state.court.schedule.some((intent) => intent.actor === npc.id && intent.location === loc.id &&
           (subIndex === undefined || intent.sub === subIndex) && intent.turn === currentTurn(state) && intent.status !== 'stopped') ||
           npc.id.startsWith('court_consort_') && loc.id === 'loc_concubines' && subIndex === undefined) : npc.loc === loc.id;
-      return here && npc.id !== 'maid_qingdai' && npc.id !== 'emperor' &&
+      return here && npc.id !== 'maid_qingdai' &&
         (npc.id !== 'queen' || state.queenState.holderNpcId === 'queen' || state.court.actors.queen?.profile.rankIdx < 7);
     });
     let candidates = present.filter((n) => !(state.recentEncounterKeys || []).includes(n.id));
@@ -1542,7 +1564,7 @@ export const useGameStore = defineStore('game', () => {
     if (!candidates.length) {
       applyPcFx({ mood: 1 });
       sfx('click');
-      showToast(`你在「${subName}」探访一番，未遇熟人。`);
+      showToast(courtAmbient(state,loc.id) ?? `你在「${subName}」探访一番，未遇熟人。`);
       return;
     }
 
@@ -1550,6 +1572,15 @@ export const useGameStore = defineStore('game', () => {
     state.recentEncounterKeys = [npc.id, ...(state.recentEncounterKeys || [])].slice(0, 4);
     const wasLocked = !npc.unlocked;
     if (wasLocked) npc.unlocked = true;
+    if (npc.id === 'emperor') {
+      const vn = startLifeEpisode(state, npc.id, true);
+      if (vn) { closeSheet(); state.vn = vn; state.theaterOpen = true; return; }
+      closeSheet();
+      state.vn = { bgKey: loc.bg, location: '回廊遇驾', beatIdx: 0, done: false, choices: [],
+        beats: [{ speaker: state.emp.name, sprite: 'emperor', text: nextNpcLine(npc, subName, loc.id) }] };
+      state.theaterOpen = true;
+      return;
+    }
     const spoken = nextNpcLine(npc, subName, loc.id);
     const actText = npc.activity || '缓步而行';
     const disposition = socialMood(npc);
@@ -1725,6 +1756,15 @@ export const useGameStore = defineStore('game', () => {
     showToast(npc.name + '愿与你照应。');
   }
 
+  function openLifeEpisode(id: string) {
+    if (!ensureLife() || state.theaterOpen) return;
+    if (id === 'emperor' && !hasOpenAudience()) return;
+    const vn = startLifeEpisode(state, id);
+    if (!vn) return;
+    if (id === 'emperor') finishAudience();
+    closeSheet(); state.vn = vn; state.theaterOpen = true;
+  }
+
   function speakWithSupportingCharacter(id: string) {
     const npc = state.npcs.find((entry) => entry.id === id && entry.unlocked && entry.id.startsWith('court_consort_'));
     const official = state.courtOfficials.find((entry) => entry.id === id);
@@ -1738,7 +1778,7 @@ export const useGameStore = defineStore('game', () => {
     if (!speaker || !ensureLife() || state.theaterOpen || (candidate && !isCourtDraftActive(state))) return;
     const lines = id === 's1' ? CHARACTER_LINES.maid_qingdai : supportingDialogue(id, !!heir);
     if (!lines.length) return;
-    const line = drawDialogue(state, id, lines);
+    const line = drawLifeLine(state, id, !!heir) ?? drawDialogue(state, id, lines);
     if (!line) return;
     const sprite = (person && 'sprite' in person ? person.sprite : undefined) ?? candidate?.look ?? (heir?.gender === 'female' ? 'child_girl' : heir ? 'child_boy' : 'wen');
     closeSheet();
@@ -2257,6 +2297,11 @@ export const useGameStore = defineStore('game', () => {
     relationshipChapter,
     availableStories: (id: string, kind: 'personal' | 'audience') => availableStories(state, id, kind),
     openPalaceStory,
+    openLifeEpisode,
+    lifeEpisode: (id: string) => nextLifeEpisode(state, id)?.scene.title,
+    startPoetry: (difficulty: 'salon' | 'imperial' | 'rare') => startContest(state, difficulty),
+    answerPoetry: (index: number | string) => answerContest(state, index),
+    poetryHint: () => contestHint(state),
     offerNpcFavor,
     showGoodwill,
     speakWithSupportingCharacter,

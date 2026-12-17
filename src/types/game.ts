@@ -580,7 +580,9 @@ export interface TheaterState {
   npcId?: string;
   relationshipStage?: number;
   cast?: { name: string; sprite: string }[];
-  event?: 'regency' | 'private' | 'legacy' | 'birthday' | 'annual_review' | 'court_mini' | 'branch' | 'ending';
+  lifeStep?: number;
+  gathering?: { kind: 'consorts' | 'attendants' | 'daily'; index: number; cast: string[]; location: string; step: number };
+  event?: 'gathering' | 'life' | 'regency' | 'private' | 'legacy' | 'birthday' | 'annual_review' | 'court_mini' | 'branch' | 'ending';
   ending?: { endId: string; epilogue: string };
   royalVow?: { id: string; stage: number };
   branch?: { id: string; node: string; audience?: boolean };
@@ -633,6 +635,7 @@ export interface FixedAnnualEventConfig {
 }
 
 export interface GameState {
+  poetryContest?: import('@/engine/poetryContest').PoetryContest;
   schemaVersion: number;
   court: CourtWorld;
   terminal: { endId: string; epilogue: string; dead: boolean; theaterSeen?: boolean } | null;

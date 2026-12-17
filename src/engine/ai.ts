@@ -1,3 +1,4 @@
+import { IMPERIAL_PLACES } from './imperialVisits';
 import { COURT_ACTIONS, COURT_EVENTS, MACRO_TEMPLATES } from '@/data/court';
 import { ORIGINS, PC_PERSONALITIES, TRAITS } from '@/data/creation';
 import { MASKS } from '@/data/items';
@@ -18,6 +19,8 @@ export async function requestCourtPlan(state: GameState, year: number, genesis: 
   const valid = (items: { id: string; name: string }[]) => items.map(({ id, name }) => [id, name]);
   const userText = JSON.stringify({
     ...generationDigest(state, year, genesis),
+    imperialPlaces: IMPERIAL_PLACES,
+    emperor: { personality: state.emp.persId, age: state.emp.age, health: state.emp.health },
     actions: Object.entries(COURT_ACTIONS).map(([id, action]) => [id, action.label, action.target]),
     events: Object.entries(COURT_EVENTS).map(([id, event]) => [id, event.title]),
     macro: Object.entries(MACRO_TEMPLATES).map(([id, event]) => [id, event.label]),
@@ -30,6 +33,7 @@ export async function requestCourtPlan(state: GameState, year: number, genesis: 
     '你是《深宫万象》的年度战略策划。输出 JSON。用当局事实连接玩家与六宫利益，只用输入的 ID。',
     '格式 {"version":1,"year":目标年,"plots":[{"actor":"妃嫔","target":"妃嫔或pc","ally":"妃嫔","steps":["筹备动作","落地动作","收网动作"],"backup":"动作","causedBy":"事实ID"}],"weights":{"妃嫔":{"动作":1}},"events":[{"template":"事件ID","causedBy":"事实ID"}],"macro":[{"template":"大势ID","causedBy":"事实ID"}]}。',
     '全员每人恰好一条三阶段计划和一个备选。前两个事件对应最突出矛盾，随后六到八个小事件要多数承接当年事实。另交付两至三个大势模板。事件可用 narrative 描述已公开的因由与眼前抉择，限110字。',
+    '可另填 imperialVisits，最多12项，每项 month为1至12整数、location来自imperialPlaces、weight为1至8。按帝王性格、季节与健康安排外出倾向，可留空；不强迫外出。',
     genesis ? '创世另填 births 数组，每项含 actor、origin、personality、traits（两个不同ID）、mask、official、tilt（-8至8）、secret（70字以内）。依玩家、帝王和太后格局设底牌。' : '年度事件应承接记忆与本年战报。'
   ].join('\n');
   const proto = resolveProtocol(active);

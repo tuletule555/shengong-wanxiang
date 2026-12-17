@@ -94,6 +94,7 @@ export interface MacroTemplate {
 }
 
 export interface CourtPackage {
+  imperialVisits?: { month: number; location: string; weight: number }[];
   year: number;
   source: 'local' | 'remote';
   plots: CourtPlot[];

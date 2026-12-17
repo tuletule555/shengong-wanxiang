@@ -7,7 +7,7 @@ import { computed, ref } from 'vue';
 import { X } from 'lucide-vue-next';
 import { getHeadUrl } from '@/data/assets';
 import { EMP_PERSONALITIES, LOOKS, ORIGINS, PC_PERSONALITIES, TRAITS } from '@/data/creation';
-import { POETRY_QUIZ_POOL, type PoetryQuestion } from '@/data/flavor';
+import { currentQuestion } from '@/engine/poetryContest';
 import { MASKS, MASK_EFFECTS, RANKS } from '@/data/items';
 import { actionOnCooldown } from '@/engine/actionLimits';
 import { imperialBribeBlock } from '@/engine/socialRules';
@@ -73,73 +73,13 @@ function doDaily(a: { id: string; name: string; fx: FxRecord }) {
   store.performDailyAction(a.id, a.fx, a.name);
 }
 
-// --- 曲水流觞 · 深宫飞花令 3 轮互动诗词雅集 ---
-const quizActive = ref(false);
-const quizFinished = ref(false);
-const quizQuestions = ref<PoetryQuestion[]>([]);
-const quizIdx = ref(0);
-const quizScore = ref(0);
-const quizLastFeedback = ref('');
-const quizRewardSummary = ref('');
-
-function startPoetryQuiz() {
-  if (!store.startTimedAction('poetry', 3, 1, '近三旬已参加过飞花令。')) return;
-  const shuffled = [...POETRY_QUIZ_POOL].sort(() => Math.random() - 0.5);
-  quizQuestions.value = shuffled.slice(0, 3);
-  quizIdx.value = 0;
-  quizScore.value = 0;
-  quizLastFeedback.value = '';
-  quizRewardSummary.value = '';
-  quizActive.value = true;
-  quizFinished.value = false;
-  store.sfx('click');
-}
-
-function answerPoetryQuiz(optIdx: number) {
-  if (!quizActive.value || quizFinished.value) return;
-  const q = quizQuestions.value[quizIdx.value];
-  if (!q) return;
-  const right = optIdx === q.answerIdx;
-  if (right) {
-    quizScore.value++;
-    quizLastFeedback.value = `妙哉！对句「${q.options[q.answerIdx]}」出自 ${q.source}，满座击节赞叹！`;
-    store.sfx('reward');
-  } else {
-    quizLastFeedback.value = `惜哉微差半字，正句应为「${q.options[q.answerIdx]}」（${q.source}）。`;
-    store.sfx('click');
-  }
-
-  if (quizIdx.value < quizQuestions.value.length - 1) {
-    quizIdx.value++;
-    return;
-  }
-
-  quizFinished.value = true;
-  const s = quizScore.value;
-  const isLitEmp = store.state.emp.persId === 'emp_literary';
-  const isSharp = (store.state.pc.traitIds || []).includes('trait_sharp');
-  const isMidAutumn = store.state.month === 8;
-  const mult = (isLitEmp ? 1.4 : 1) * (isSharp ? 1.15 : 1);
-
-  const fx: FxRecord = {
-    talent: Math.round((1 + s) * mult),
-    mood: 3 + s * 2,
-    favor: s >= 2 ? Math.round((s === 3 ? 3 : 1) * mult) + (isMidAutumn ? 1 : 0) : 0,
-    prestige: s === 3 ? 3 : s === 2 ? 1 : 0,
-    silver: s === 3 ? 40 : s === 2 ? 15 : 0
-  };
-  store.applyPcFx(fx);
-  const bonusNote = [
-    isLitEmp ? '风雅文青帝王偏爱' : '',
-    isMidAutumn ? '桂月清辉加成' : '',
-    isSharp ? '玲珑剔透加成' : ''
-  ].filter(Boolean).join(' · ');
-  quizRewardSummary.value = `三轮飞花令答对 ${s}/3 题！${s === 3 ? '夺得今宵魁首获赐彩头银 40 两！' : s === 2 ? '才思敏捷赢得满堂彩！' : '虽未夺魁亦增几分诗心。'}${bonusNote ? `（${bonusNote}）` : ''}`;
-  if (s === 3) {
-    store.addChronicle(`御前飞花令三战全捷艳压群芳，夺得诗词魁首并获御赐彩头！`, '飞花令夺魁');
-  }
-  store.showToast(quizRewardSummary.value);
-}
+const writtenVerse = ref('');
+const contest = computed(() => store.state.poetryContest);
+const question = computed(() => currentQuestion(store.state));
+const quizActive = computed(() => !!contest.value);
+const quizFinished = computed(() => !!contest.value?.finished);
+const quizScore = computed(() => contest.value?.score ?? 0);
+const quizLastFeedback = computed(() => contest.value?.feedback ?? '');
 
 function interactPet(petId: string) {
   const pet = store.state.pets.find((p) => p.id === petId);
@@ -543,6 +483,7 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
             </div>
             <div class="flex gap-1.5">
               <button class="px-2.5 py-1 rounded-full parchment-subcard font-bold" @click="store.speakWithSupportingCharacter(sb.id)">听回话</button>
+              <button v-if="store.lifeEpisode(sb.id)" class="px-2.5 py-1 rounded-full parchment-subcard" @click="store.openLifeEpisode(sb.id)">{{ store.lifeEpisode(sb.id) }}（1 AP）</button>
               <button class="px-2.5 py-1 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="manageSubordinate(sb.id, 'reward')">赏 30两</button>
               <button class="px-2.5 py-1 rounded-full border border-[#8E2A2A]/40 text-[#8E2A2A] font-bold disabled:opacity-50"
                 :disabled="sb.fear >= 100 || store.state.ap < 1" @click="manageSubordinate(sb.id, 'scold')">敲打 · 1 点</button>
@@ -792,36 +733,43 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
       <div v-if="!quizActive" class="space-y-3">
         <div class="parchment-subcard rounded-2xl p-3 leading-relaxed">
-          御花园曲水亭中，诸位妃嫔以花月为令、流觞接句。三轮对诗答得越多，才艺、心境与圣宠赏赐越丰厚；全中可夺魁首彩头银 40 两。
+          御花园曲水亭中，诸位妃嫔以花月为令、流觞接句。每场五轮，含续句、辨字与典故。清谈可练手，御前争魁无提示全中得七十五两；冷僻典章需直接输入原句，全中得一百二十两。两种争魁都记入年度魁首。直填兼容标点与空格，答完揭晓原句及出处。关闭后可继续，六旬后方可再开席。
           <span class="sheet-gold font-semibold">风雅文青帝王、桂月（八月）与「玲珑剔透」天赋均有额外加成。</span>
         </div>
-        <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold disabled:opacity-55" :disabled="poetryCooling" @click="startPoetryQuiz">
-          {{ poetryCooling ? '近三旬已参加飞花令' : '入席行令（1 AP）' }}
+        <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold disabled:opacity-55" :disabled="poetryCooling" @click="store.startPoetry('salon')">
+          {{ poetryCooling ? '近六旬已参加飞花令' : '清谈试句（五轮 · 1 AP）' }}
         </button>
+        <button class="w-full py-2.5 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold disabled:opacity-55" :disabled="poetryCooling" @click="store.startPoetry('imperial')">御前争魁（难题五轮 · 1 AP）</button>
+        <button class="w-full py-2.5 rounded-full bg-[#6E4D26] text-[#FBF4E4] font-bold disabled:opacity-55" :disabled="poetryCooling" @click="store.startPoetry('rare')">冷僻典章（直填五轮 · 1 AP）</button>
       </div>
-      <div v-else-if="!quizFinished && quizQuestions[quizIdx]" class="space-y-2.5">
+      <div v-else-if="!quizFinished && question && contest" class="space-y-2.5">
         <div class="flex justify-between font-bold">
-          <span class="sheet-gold">第 {{ quizIdx + 1 }} / {{ quizQuestions.length }} 轮 · 「{{ quizQuestions[quizIdx].keyword }}」字令</span>
+          <span class="sheet-gold">第 {{ contest.index + 1 }} / {{ contest.questions.length }} 轮 · 「{{ question.keyword }}」字令</span>
           <span>已对 {{ quizScore }} 句</span>
         </div>
         <div v-if="quizLastFeedback" class="text-[11px] sheet-muted">{{ quizLastFeedback }}</div>
         <div class="parchment-subcard rounded-2xl p-3.5 font-serif-cn text-[13px] leading-relaxed">
-          {{ quizQuestions[quizIdx].prompt }}
+          {{ question.prompt }}
         </div>
-        <button
-          v-for="(opt, oi) in quizQuestions[quizIdx].options"
+        <form v-if="question.input" class="space-y-2" @submit.prevent="store.answerPoetry(writtenVerse); writtenVerse = ''">
+          <label for="written-verse" class="sheet-muted">直接写下一句，标点与空格不计。提交后方可见出处。</label>
+          <input id="written-verse" v-model="writtenVerse" autocomplete="off" class="w-full rounded-xl p-3 parchment-subcard" placeholder="在此续句" />
+          <button type="submit" :disabled="!writtenVerse.trim()" class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold disabled:opacity-50">落笔交卷</button>
+        </form>
+        <button v-for="(opt, oi) in question.input ? [] : question.options"
           :key="oi"
           class="w-full py-2.5 px-3.5 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-serif-cn font-bold text-left"
-          @click="answerPoetryQuiz(oi)"
+          :disabled="contest.omitted === oi" @click="store.answerPoetry(oi)"
         >
-          {{ opt }}
+          {{ contest.omitted === oi ? '已排除' : opt }}
         </button>
+        <button v-if="store.state.pc.talent >= 550 && !contest.hinted && !question.input" class="w-full py-2 rounded-full parchment-subcard" @click="store.poetryHint()">借才思排除一句（每席一次，使用后不计魁首）</button>
       </div>
       <div v-else class="space-y-3">
-        <div class="text-[11px] sheet-muted">{{ quizLastFeedback }}</div>
         <div class="parchment-subcard rounded-2xl p-3.5 font-bold leading-relaxed border border-[#B68938]/50">
-          {{ quizRewardSummary }}
+          {{ quizLastFeedback }}
         </div>
+        <button v-if="!poetryCooling" class="w-full py-2 rounded-full parchment-subcard" @click="store.state.poetryContest = undefined">另开一席</button>
         <div class="grid grid-cols-2 gap-2">
           <button class="py-2 rounded-full parchment-subcard font-bold" @click="store.closeSheet()">离席回宫</button>
         </div>

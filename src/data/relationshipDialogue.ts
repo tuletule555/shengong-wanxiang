@@ -181,7 +181,7 @@ export const RELATIONSHIP_DIALOGUE: Record<string, string[]> = {
   ]
 };
 
-const supportingDetails: Record<string, [string, string, string, string, string, string]> = {
+export const supportingDetails: Record<string, [string, string, string, string, string, string]> = {
   "off_xie": [
     "阁票",
     "朱批",

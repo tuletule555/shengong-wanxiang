@@ -127,7 +127,7 @@ function blindExploreLoc() {
   }
   if (loc.id === 'loc_emperor') return store.openSheet('yangxin_gate');
   if (!store.consumeAp(1)) return;
-  if (store.discoverHiddenEnding(loc.id) || store.tryGroupEncounter(loc.id) || store.exploreCourt(loc.id)) return;
+  if (store.discoverHiddenEnding(loc.id) || store.tryGroupEncounter(loc.id, undefined, true) || store.exploreCourt(loc.id)) return;
   const pool = LOC_THEATER_POOLS[loc.id] || (loc.theater ? [loc.theater] : []);
   if (pool.length && Math.random() < 0.5) {
     const pick = pool[Math.floor(Math.random() * pool.length)];
@@ -277,6 +277,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
           请张院正权威诊脉 (-1 AP)
         </button>
         <button class="text-[11px] underline underline-offset-2" @click="store.speakWithSupportingCharacter('doctor_zhang')">请其回话</button>
+        <button v-if="store.lifeEpisode('doctor_zhang')" class="ml-3 text-[11px] underline underline-offset-2" @click="store.openLifeEpisode('doctor_zhang')">{{ store.lifeEpisode('doctor_zhang') }}（1 AP）</button>
       </div>
 
       <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
@@ -286,6 +287,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
           密托林太医做局改脉案 (-1 AP · 60两)
         </button>
         <button class="text-[11px] underline underline-offset-2" @click="store.speakWithSupportingCharacter('doctor_lin')">请其回话</button>
+        <button v-if="store.lifeEpisode('doctor_lin')" class="ml-3 text-[11px] underline underline-offset-2" @click="store.openLifeEpisode('doctor_lin')">{{ store.lifeEpisode('doctor_lin') }}（1 AP）</button>
       </div>
 
       <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
@@ -295,6 +297,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
           打点陈药童探查药单 (-1 AP · 25两)
         </button>
         <button class="text-[11px] underline underline-offset-2" @click="store.speakWithSupportingCharacter('doctor_chen')">请其回话</button>
+        <button v-if="store.lifeEpisode('doctor_chen')" class="ml-3 text-[11px] underline underline-offset-2" @click="store.openLifeEpisode('doctor_chen')">{{ store.lifeEpisode('doctor_chen') }}（1 AP）</button>
       </div>
     </div>
 

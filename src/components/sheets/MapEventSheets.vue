@@ -287,6 +287,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
     </div>
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
       <p class="sheet-muted whitespace-pre-line">{{ store.audienceDialogue }}</p>
+      <button v-if="store.lifeEpisode('emperor')" class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openLifeEpisode('emperor')">{{ store.lifeEpisode('emperor') }} · 御前听事（1 AP）</button>
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('tea')">奉茶问安</button>
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('counsel')">借奏对为圣上分忧</button>
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('family')">替母族求情</button>
