@@ -3,6 +3,8 @@ import { canStartRivalCrisis, createCrisisState, startCrisis } from './crisis';
 export { resolveCrisisAction } from './crisis';
 export type { CrisisActionKind } from '@/types/game';
 import { rollPalaceOrientation } from './palaceBirths';
+import { admitDraft } from './courtPlan';
+import { monthlyAllowance, accrueLoanInterest } from './economy';
 import { progressPlayerPoison } from './playerPoison';
 import { createConsortState, rollGreenTablet } from './imperialAudience';
 import { DOWAGER_PERSONALITIES, EMP_PERSONALITIES, LOOKS } from '@/data/creation';
@@ -21,7 +23,7 @@ import {
 import { generateRandomEmpName, generateRandomEra, generateRandomPcName } from './names';
 import { hasEndingItem, successionReady, trustedOfficials } from './endings';
 import { relationshipEndings } from './relationships';
-import { deposeQueenBlock, empressSelectionBlock, isCourtDraftMonth, resetCourtCandidates } from './palaceAccess';
+import { seniorRankSupport, vacateThrone, deposeQueenBlock, empressSelectionBlock, isCourtDraftMonth, resetCourtCandidates } from './palaceAccess';
 import {
   addChronicle,
   deepClone,
@@ -44,6 +46,7 @@ export interface AdvanceXunResult {
   triggerTyrantEvent?: boolean;
   triggerMiscarriageFrame?: { poison: PregnancyPoison | null; wasConcealed: boolean };
   autoSaveLabel?: string;
+  tabletToast?: string;
   fixedEvent?: FixedAnnualEventRuntime;
   shouldTrySpecialEvent?: boolean;
   fatalEndingId?: string;
@@ -330,7 +333,7 @@ export function checkMonthlyRankAndDanger(
   // 修复 Off-by-one：rankIdx 0=答应..6=皇贵妃，常规考核仅在 rankIdx < 6 时触发，严禁自动升为 7=皇后
   if (state.pc.rankIdx < 6) {
     const rule = PROMO_RULES[state.pc.rankIdx + 1];
-    if (rule) {
+    if (rule && !seniorRankSupport(state)) {
       const childBonus = Math.min(2, state.children.length);
       const offSu = state.courtOfficials.find((o) => o.id === 'off_su');
       const suHelp = offSu && offSu.bond >= 65 ? 8 : 0;
@@ -405,7 +408,7 @@ export function checkMonthlyRankAndDanger(
   }
 
   // 双向收买机制
-  const rivalPool = state.npcs.filter((n) => n.group === 'harem' && n.unlocked && (n.hostility || 0) >= 45);
+  const rivalPool = state.npcs.filter((n) => isActiveConsort(state, n) && !n.allied && (n.hostility || 0) >= 45);
   (state.servants || []).forEach((sv) => {
     if (sv.bribedBy) {
       state.pc.suspicion = Math.min(100, (state.pc.suspicion || 0) + 7);
@@ -458,6 +461,13 @@ export function checkMonthlyRankAndDanger(
     state.emp.tyranny = Math.max(0, state.emp.tyranny - 1);
   }
 
+  // Long absences and the duties of a senior post call for continued attention.
+  if (state.pc.favor > 65 && state.year * 12 + state.month - state.consort.lastEmpMonth > 2 &&
+    !actionOnCooldown(state, 'imperial-service') && state.emp.persId !== 'emp_playboy' && state.emp.persId !== 'emp_obsessive') {
+    const loss = state.pc.favor > 85 ? 3 : 1;
+    state.pc.favor -= loss;
+    floats.push('久疏御前，圣宠-' + loss);
+  }
   const haters = state.npcs.filter((npc) => isActiveConsort(state, npc) && npc.hostility >= 60);
   if (haters.length && !state.crisis.active && rng() < 0.15) {
     const foe = haters[Math.floor(rng() * haters.length)];
@@ -682,7 +692,11 @@ export function advanceXun(
           result.fatalEndingNote = `在「${crisisTitle}」三日对质中未能扭转劣势，最终罪名坐实被打入冷宫。`;
           result.sfx = 'warn';
         } else {
-          if (state.pc.rankIdx > 0) state.pc.rankIdx--;
+          if (state.pc.rankIdx === 7 && state.queenState.holderNpcId === 'pc') vacateThrone(state);
+          else if (state.pc.rankIdx > 0) {
+            state.pc.rankIdx--;
+            state.pc.monthsInRank = 0;
+          }
           applyFx(state, { prestige: -12, favor: -10 });
           addChronicle(state, `三日危机「${crisisTitle}」应对不力，遭御前降位为「${RANKS[state.pc.rankIdx].name}」以儆效尤！`, '危机受罚');
           result.toasts.push(`危机压迫过高！遭御前重罚降为「${RANKS[state.pc.rankIdx].name}」（威望-12 · 圣宠-10）`);
@@ -713,9 +727,33 @@ export function advanceXun(
   state.xun = (state.xun + 1) as 0 | 1 | 2;
   if ((state.xun as number) > 2) {
     state.xun = 0;
+    if (isCourtDraftMonth(state)) {
+      const count = admitDraft(state);
+      if (count) {
+        const note = '本届有 ' + count + ' 位新人入宫，已分往各处安顿。';
+        result.toasts.push(note);
+        addChronicle(state, note, '春选落定');
+      }
+    }
+    accrueLoanInterest(state);
     state.month++;
+    const newYear = state.month > 12;
+    if (newYear) {
+      state.month = 1;
+      state.year++;
+      state.pc.age++;
+      state.emp.age++;
+      state.dowager.age++;
+      for (const npc of state.npcs) {
+        if (npc.id === 'emperor') npc.age = state.emp.age;
+        else if (npc.id === 'dowager') npc.age = state.dowager.age;
+        else if (!state.court.actors[npc.id]) npc.age++;
+      }
+      for (const official of state.courtOfficials) official.age++;
+      growChildrenOneYear(state, rng);
+    }
     state.consort.avoidConceive = false;
-    const sal = RANKS[state.pc.rankIdx]?.salary || 20;
+    const { upkeep, sal } = monthlyAllowance(state.pc.rankIdx);
     state.pc.silver += sal;
 
     const pregRes = processPregnancyMonth(state, false, rng);
@@ -740,19 +778,13 @@ export function advanceXun(
       return result;
     }
 
-    if (state.month > 12) {
-      state.month = 1;
-      state.year++;
-      state.pc.age++;
-      state.emp.age++;
-      state.dowager.age++;
-      growChildrenOneYear(state, rng);
+    if (newYear) {
       if (state.settings.autoSave) {
         result.autoSaveLabel = `第${state.year}年自动存档`;
       }
-      result.floats.push(`岁序更新 · ${state.era}${state.year}年（已自动存档）`);
+      result.floats.push(`岁序更新 · ${state.era}${state.year}年`);
     } else {
-      result.floats.push(`月例俸银 +${sal} 两`);
+      result.floats.push(`月例入账 +${sal} 两${upkeep ? `（已扣宫务 ${upkeep} 两）` : ''}`);
     }
   }
 
@@ -766,7 +798,7 @@ export function advanceXun(
   if (hadPoison) result.toasts.push('病势又重了一些，宜尽快赴太医院。');
   moveNpcsBySchedule(state, rng);
   const tablet = rollGreenTablet(state, rng);
-  if (tablet.toast) result.toasts.push(tablet.toast);
+  result.tabletToast = tablet.toast;
   state.ap = state.maxAp;
 
   const fixedEv = findPendingFixedEvent(state);
@@ -779,8 +811,8 @@ export function advanceXun(
   return result;
 }
 
-export function evaluateQualifiedEndings(state: GameState): { id: string; note: string }[] {
-  const list: { id: string; note: string }[] = [];
+export function evaluateQualifiedEndings(state: GameState): { id: string; note: string; npcId?: string }[] {
+  const list: { id: string; note: string; npcId?: string }[] = [];
   const ownedShops = (state.estate.shops || []).filter((s) => s.owned && s.status !== 'closed').length;
   const dirtCount = state.npcs.filter((npc) => npc.dirtHeld && isActiveConsort(state, npc)).length;
   const yearsOfPractice = (prefix: string) => Object.keys(state.storyHistory).filter((key) => key.startsWith(prefix)).length;
@@ -792,14 +824,16 @@ export function evaluateQualifiedEndings(state: GameState): { id: string; note: 
   const hasZither = (state.items.find((x) => x.id === 'rare_zither_score')?.qty || 0) > 0;
   const hasFakeDeath = (state.items.find((x) => x.id === 'anti_fakedeath')?.qty || 0) > 0;
 
-  if (state.pc.rankIdx === 7 && state.queenState.holderNpcId === 'pc' && state.pc.monthsInRank >= 9 &&
+  if (state.pc.rankIdx === 7 && state.queenState.holderNpcId === 'pc' && state.pc.monthsInRank >= 24 &&
     state.pc.prestige >= 95 && state.pc.suspicion <= 30 && trustedOfficials(state) >= 2) {
     list.push({ id: 'end_empress', note: '母仪天下六宫倾服，留下千古贤后美名。' });
   }
-  if (ownedShops >= 4 && settledMonths >= 12 && state.pc.silver >= 15000 && state.estate.debt === 0 && state.estate.auditRisk <= 45) {
+  if (ownedShops >= 4 && settledMonths >= 24 && state.estate.ledger.filter(e => /净结算 \+[1-9]/.test(e.text)).length >= 18 && state.pc.silver >= 15000 && state.estate.debt === 0 && state.estate.auditRisk <= 45) {
     list.push({ id: 'end_tycoon', note: '手握京城四大商号与巨万私银，名副其实的京城暗庄首富！' });
   }
-  if (dirtCount >= 4 && state.court.playerEvidence.length >= 3 && trustedOfficials(state) >= 2 && state.pc.cunning >= 95 && state.pc.prestige >= 80) {
+  const witnesses = new Set(state.court.facts.filter(f => f.hostile && state.court.playerEvidence.includes(f.id) &&
+    !state.court.usedEvidence.includes(f.id) && state.court.actors[f.actor]?.status === 'active').map(f => f.actor));
+  if (dirtCount >= 4 && witnesses.size >= 3 && trustedOfficials(state) >= 2 && state.pc.cunning >= 95 && state.pc.prestige >= 80) {
     list.push({ id: 'end_shadow_broker', note: '满朝后宫皆有把柄落于你手，你不争后位却已成紫禁无冕之王。' });
   }
   if (state.pc.talent >= 98 && hasZither && state.pc.popularity >= 70 && yearsOfPoetry >= 3) {
@@ -815,7 +849,7 @@ export function evaluateQualifiedEndings(state: GameState): { id: string; note: 
     list.push({ id: 'end_dowager_peace', note: '所出皇嗣稳承大统，你尊荣晋封圣母皇太后，颐养天年。' });
   }
   for (const ending of relationshipEndings(state)) {
-    if (!list.some((entry) => entry.id === ending.id)) list.push(ending);
+    list.push(ending);
   }
   return list;
 }
@@ -1127,12 +1161,14 @@ export function launchSecondGen(
     family: 35,
     popularity: 20,
     military: 10,
-    favor: 52,
+    favor: 36,
     suspicion: 18
   };
   state.estate.debt = 0;
   state.estate.auditRisk = 10;
   state.estate.collectedMonth = 0;
+  state.estate.lastRecognition = undefined;
+  state.estate.ledger = [];
   state.dynastyNote = `第${nextGen}世 · 新帝${empName} · 慈宁${oldPcName[0]}太后`;
   state.chronicles = [
     {

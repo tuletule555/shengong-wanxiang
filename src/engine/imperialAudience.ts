@@ -163,7 +163,7 @@ export function resolveConsortStay(state: GameState, rng: () => number = Math.ra
 export function accuseConsort(state: GameState, npc: NpcState, throughEunuch: boolean, rng: () => number = Math.random) {
   if (!isActiveConsort(state, npc)) return null;
   const actor = state.court.actors[npc.id];
-  const fact = state.court.facts.find((entry) => entry.actor === npc.id && entry.kind === 'attack' &&
+  const fact = state.court.facts.find((entry) => entry.actor === npc.id && (entry.kind === 'attack' || entry.hostile) &&
     state.court.playerEvidence.includes(entry.id) && !state.court.usedEvidence.includes(entry.id));
   const unusedDirt = npc.dirtHeld && !state.consort.reportedDirt.includes(npc.id);
   const evidence = !!fact || !!unusedDirt;

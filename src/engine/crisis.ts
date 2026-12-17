@@ -29,7 +29,7 @@ export function crisisEvidence(state: GameState) {
   const accuser = state.crisis.accuserId;
   if (!accuser) return undefined;
   const fact = state.court.facts.find((entry) => entry.actor === accuser && entry.target === 'pc' &&
-    entry.kind === 'attack' && state.court.playerEvidence.includes(entry.id) && !state.court.usedEvidence.includes(entry.id));
+    (entry.kind === 'attack' || entry.hostile) && state.court.playerEvidence.includes(entry.id) && !state.court.usedEvidence.includes(entry.id));
   if (fact) return { fact };
   const npc = state.npcs.find((entry) => entry.id === accuser && isActiveConsort(state, entry) &&
     entry.dirtHeld && !state.consort.reportedDirt.includes(entry.id));

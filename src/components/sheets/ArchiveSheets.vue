@@ -8,7 +8,7 @@ import { actionOnCooldown, canSocializeWithNpc, isActiveConsort } from '@/engine
 import { matchesEmperor } from '@/engine/imperialAudience';
 import { canPetitionCourt } from '@/engine/palaceAccess';
 import { canOfferNpcFavor, giftBlock, giftChance, goodwillAction, officialGiftBlock, servantBribeBlock, socialMood } from '@/engine/socialRules';
-import { NPC_BUSINESSES } from '@/engine/relationships';
+import { NPC_BUSINESSES, promiseHint } from '@/engine/relationships';
 import { useGameStore } from '@/stores/gameStore';
 
 const store = useGameStore();
@@ -474,6 +474,7 @@ function adoptOtherHeir() {
         </div>
       </div>
 
+      <p v-if="promiseHint(store.state, npc.id)" class="sheet-muted">{{ promiseHint(store.state, npc.id) }}</p>
       <div v-if="npc.id === 'emperor'" class="space-y-2">
         <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
           @click="store.openSheet('yangxin_gate')">赴养心殿求见</button>

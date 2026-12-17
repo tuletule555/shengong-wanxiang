@@ -110,8 +110,8 @@ export function addMaskCrack(state: GameState, delta: number, reason = ''): Mask
   const prev = state.pc.maskCrack || 0;
   state.pc.maskCrack = Math.min(100, prev + inc);
   if (prev < 85 && state.pc.maskCrack >= 85) {
-    state.pc.suspicion = Math.min(100, (state.pc.suspicion || 0) + 12);
-    state.pc.prestige = Math.max(0, (state.pc.prestige || 0) - 8);
+    state.pc.suspicion = Math.min(100, (state.pc.suspicion ?? 0) + 12);
+    state.pc.prestige = Math.max(0, (state.pc.prestige ?? 0) - 8);
     state.chronicles.unshift({
       date: `${state.era}${state.year}年·${state.month}月`,
       title: '人设崩塌 · 假面彻底碎裂',
@@ -128,7 +128,7 @@ export function addMaskCrack(state: GameState, delta: number, reason = ''): Mask
 
 export function calcYangxinPassRate(state: GameState, extraBonus = 0): number {
   const rankBase = [16, 26, 40, 56, 70, 82, 90, 96, 100][state.pc.rankIdx] ?? 25;
-  let rate = rankBase + Math.round((state.pc.favor || 0) * 0.28) + extraBonus;
+  let rate = rankBase + Math.round((state.pc.favor ?? 0) * 0.28) + extraBonus;
   if (state.consort.yangxinBribed) rate += 30;
   rate -= Math.round(Math.max(0, state.pc.suspicion - 20) * 0.37);
   if (state.emp.tyranny > 55) rate -= 6;
@@ -160,12 +160,12 @@ export function calcEmpressRace(state: GameState): {
   const courtSupport = Math.round(((offSu?.bond || 20) + (offXie?.bond || 20) + (offPei?.bond || 20)) / 3);
   const pcScore = Math.round(
     state.pc.rankIdx * 11 +
-      (state.pc.favor || 40) * 0.45 +
-      (state.pc.prestige || 30) * 0.45 +
+      (state.pc.favor ?? 40) * 0.45 +
+      (state.pc.prestige ?? 30) * 0.45 +
       mySons * 16 +
       (dw?.bond || 30) * 0.25 +
       courtSupport * 0.35 -
-      (state.pc.suspicion || 20) * 0.4
+      (state.pc.suspicion ?? 20) * 0.4
   );
   const hua = state.npcs.find((n) => n.id === 'hua');
   const huaScore = hua ? Math.round(68 + (hua.hostility > 60 ? 12 : 6) + 18) : 78;
@@ -181,11 +181,11 @@ export function calcEmpressRace(state: GameState): {
       id: 'hua',
       name: `${hua ? hua.name : '林疏影'}（华贵妃）`,
       score: huaScore,
-      detail: '外戚军功世家力保 · 膝下育有二皇子'
+      detail: '外戚军功世家力保'
     },
     {
-      id: 'xian',
-      name: '沈静姝（景仁宫贤妃）',
+      id: 'concubine_shen',
+      name: '沈知微（沈贵人）',
       score: xianScore,
       detail: '清流文臣推崇 · 端庄贤德少树政敌'
     }
@@ -217,7 +217,7 @@ export function calcAppeaseGiftRate(state: GameState, n: NpcState): number {
 }
 
 export function calcFrameRate(state: GameState, propItemId?: string): number {
-  let r = 32 + Math.round((state.pc.cunning || 50) * 0.35) + Math.round((state.pc.prestige || 30) * 0.18);
+  let r = 32 + Math.round((state.pc.cunning || 50) * 0.35) + Math.round((state.pc.prestige ?? 30) * 0.18);
   if (propItemId) r += 18;
   r += getMaskMods(state).frame;
   return Math.max(15, Math.min(94, r));
@@ -246,7 +246,7 @@ export function calcCoupOdds(state: GameState): {
   let odds =
     Math.round((state.pc.military || 0) * 0.45) +
     Math.round((state.pc.popularity || 0) * 0.25) +
-    Math.round((state.pc.prestige || 0) * 0.15);
+    Math.round((state.pc.prestige ?? 0) * 0.15);
 
   if (hasEdict) { odds += 14; notes.push('空白圣旨(+14%)'); }
   if (hasPowder) { odds += 16; notes.push('暗卫死士令(+16%)'); }

@@ -383,7 +383,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
     <div class="p-4 space-y-3 text-xs">
       <div class="parchment-subcard rounded-2xl p-3">
         <div class="font-bold">现银 {{ store.state.pc.silver }} 两 · 印子钱欠款 {{ store.state.estate.debt || 0 }} 两 · 查账风险 {{ store.state.estate.auditRisk }}%</div>
-        <div class="text-[10.5px] sheet-muted mt-0.5">欠款 ≥ 800 两且查账风险爆表将触发「债台高筑 · 抄没入狱」结局！</div>
+        <div class="text-[10.5px] sheet-muted mt-0.5">欠款按月加息一成，未收账也计息。换月欠款 ≥ 850 两且查账风险 ≥ 90% 将触发「债台高筑 · 抄没入狱」结局！</div>
       </div>
       <div class="grid grid-cols-2 gap-2">
         <button class="py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.handleCasinoPlay('big', 50)">押大 50 两（非围骰 11 点起）</button>

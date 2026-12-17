@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { legacySteps } from '@/engine/legacies';
 import { computed } from 'vue';
 import { FIXED_ANNUAL_EVENTS } from '@/data/events';
 import { XUN_NAMES } from '@/data/items';
@@ -11,6 +12,7 @@ store.ensureWorldRosters();
 const pc = computed(() => store.isPcMode);
 const curTotalM = computed(() => (store.state.year - 1) * 12 + store.state.month);
 
+const visits = computed(() => legacySteps(store.state));
 const upcoming = computed(() =>
   FIXED_ANNUAL_EVENTS.filter(
     (ev) => !store.state.triggeredFixedEvents.includes(ev.id) && (ev.year - 1) * 12 + ev.month >= curTotalM.value
@@ -97,6 +99,16 @@ const spyCount = computed(() => store.state.palaceServants.filter((s) => s.isSpy
         <span class="px-2 py-0.5 rounded-full bg-white/15 shrink-0">假面 {{ store.currentMask.name }}</span>
       </div>
     </div>
+
+    <section v-if="visits.length" class="ink-card-strong rounded-2xl p-3.5 space-y-2 text-xs">
+      <h3 class="font-serif-cn font-bold text-sm text-[#F5DC9F]">旧约来信</h3>
+      <p class="opacity-80">到期可在对应舆图赴约，若错过，来年同月再会。</p>
+      <article v-for="step in visits" :key="step.key" class="rounded-xl bg-black/25 p-2.5 space-y-1">
+        <b>{{ step.name }} · {{ step.chapter.title }}</b>
+        <p :class="{ 'text-[#7CE3CC]': step.due }">{{ step.due ? '本月' : '第' + step.nextYear + '年' + step.chapter.month + '月' }} · {{ step.place.name }}</p>
+        <p v-if="step.block" class="text-[#F5DC9F]">{{ step.block }}</p>
+      </article>
+    </section>
 
     <!-- 近期固定年节大典预告 -->
     <div v-if="upcoming.length" class="ink-card-strong rounded-2xl p-3.5 space-y-2 text-xs">

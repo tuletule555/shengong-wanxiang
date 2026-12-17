@@ -95,7 +95,7 @@ export const ENDINGS: EndingConfig[] = [
     "id": "end_empress",
     "cat": "权倾后宫",
     "name": "千古贤后 · 母仪天下",
-    "cond": "正式执掌中宫满九个月，威望至少 95、忌惮不高于 30，获两位朝臣支持"
+    "cond": "正式执掌中宫满两年，威望至少 95、忌惮不高于 30，获两位朝臣支持"
   },
   {
     "id": "end_dowager_peace",
@@ -125,7 +125,7 @@ export const ENDINGS: EndingConfig[] = [
     "id": "end_tycoon",
     "cat": "商道传奇",
     "name": "富甲天下 · 京城暗庄首富",
-    "cond": "至少四处商号营业，十二个月有净结算记录，现银至少 15000 两，清偿债务且稽查风险不高于 45"
+    "cond": "至少四处商号营业，二十四个月有净结算记录且至少十八个月盈利，现银至少 15000 两，清偿债务且稽查风险不高于 45"
   },
   {
     "id": "end_buddha",
@@ -143,7 +143,7 @@ export const ENDINGS: EndingConfig[] = [
     "id": "end_shadow_broker",
     "cat": "暗流掌局",
     "name": "幕后黑手 · 紫禁无冕之王",
-    "cond": "握四位在宫妃嫔把柄和至少三份六宫证据，获两位朝臣支持，心计至少 95、威望至少 80"
+    "cond": "握四位在宫妃嫔把柄和三位在宫妃嫔各一份未用的暗害目证，获两位朝臣支持，心计至少 95、威望至少 80"
   },
   {
     "id": "end_master_poet",
@@ -179,7 +179,7 @@ export const SCENES: Record<string, SceneTemplate> = {
           { speaker: '柔嫔 · 苏婉清', sprite: 'rom_concubine', text: '（暗中拉你衣袖，微微摇头示意勿与她硬碰）' }
         ],
         choices: [
-          { label: '巧舌反讽绵里藏针（自由嘴炮）', fx: { prestige: 6, cunning: 4, favor: 3 }, msg: '四两拨千斤令华贵妃吃瘪，威望大涨' },
+          { label: '巧舌反讽，绵里藏针', fx: { prestige: 6, cunning: 4, favor: 3 }, msg: '四两拨千斤令华贵妃吃瘪，威望大涨' },
           { label: '顺势落泪扮弱（假面演艺）', fx: { favor: 6, maskCrack: -4 }, msg: '恰逢御驾经过，圣宠 +6' },
           { label: '礼数周全退避，暗记其把柄', fx: { cunning: 5, mood: 4 }, msg: '全身而退并收获一则宫闱风声' }
         ]
@@ -581,7 +581,7 @@ export const FIXED_ANNUAL_EVENTS: FixedAnnualEventRuntime[] = [
         id: 'fy_y5_m12', year: 5, month: 12, tag: '史册大事件 · 第5年腊月', title: '岁末大封六宫 · 凤印与储君之争',
         desc: '入宫五载，岁末大封六宫在即！朝野上下关于凤印归属与储君人选争论不休，今夜便是决定后宫格局的分水岭。',
         choices: [
-          { label: '借威望与资历力争晋封（威望+15 · 直接晋升一级位分）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { if (state.pc.rankIdx < 6) { state.pc.rankIdx++; state.pc.monthsInRank = 0; } applyFx({ prestige: 15, favor: 8 }); return `册封大典隆重落幕！晋封为「${RANKS[state.pc.rankIdx].name}」（威望+15）`; } },
+          { label: '借威望与资历力争晋封（威望+15 · 妃位以下晋升一级）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { if (state.pc.rankIdx < 4) { state.pc.rankIdx++; state.pc.monthsInRank = 0; } applyFx({ prestige: 15, favor: 8 }); return `册封大典隆重落幕！位列「${RANKS[state.pc.rankIdx].name}」（威望+15）`; } },
           { label: '全力为己出皇嗣造势争储（全部皇嗣势力+20）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { state.children.forEach(c => { c.support = Math.min(100, (c.support || 30) + 20); }); applyFx({ prestige: 10, family: 10 }); return '前朝重臣纷纷倒向你膝下皇嗣，储位呼声高涨！'; } },
           { label: '韬光养晦暗积兵权与民望，静待紫禁宫变', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ military: 14, popularity: 14, suspicion: -8 }); return '不争虚名只握实权，兵权+14、民望+14、忌惮-8！'; } }
         ]

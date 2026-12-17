@@ -12,7 +12,28 @@ export interface StoryDefinition {
     { label: string; result: StoryResult; text: string })[] }>;
 }
 
+// After a promise, the two people must decide how to live with it.
+const vows: Record<string, [string, string, string, string, string, string]> = {
+  emperor: ['灯下留白', '起居注里，这一夜该怎样写？朕想听你的真话。', '请照实记下一同议事的时辰', '朱笔停在你姓名之后。他把笔递来，要你亲手添上最后一句。', '只写今夜落雪', '雪停时，两个人的手炉还放在同一张案上。'],
+  wen: ['药庐的第二把钥匙', '江南来信，旧药庐只够住两个人。若有病家叩门呢？', '把前院辟作义诊间', '他把门槛拆了，说这样轮椅也能进来。', '另租一间铺子，把家留给彼此', '两把钥匙一大一小，拴在了同一根红线上。'],
+  lu: ['交班之前', '今夜我若走了，宫门还有十七个人要替我担责。', '等换防簿上十七人都签了名', '他把最后一班岗守到了天亮。', '将出城的日子另写在家书里', '他当着你的面拆去盔缨，夹在家书中。'],
+  rom_concubine: ['并蒂花签', '人人都叫我倚着你的凤印过活。若意见相左呢？', '把异议也记在宫册里', '她提笔批驳了你头一道采买令，你们一同笑了。', '留一把只有她能开的库锁', '铜钥匙响过，库门从内打开。'],
+  rom_hostage: ['塞外家书', '父王问你愿随我到哪里。边界那头，没有人认识你。', '同去边市，先学会彼此的语言', '你在回函末尾第一次写对了他的乳名。', '把两边的家书收进一个鞍囊', '他把缰绳交给你，自己翻身上了另一匹马。'],
+  rom_master: ['山门问路', '若有一日山雾遮天，看不见星，你可还愿跟我走？', '请他收起星盘，同问樵人', '樵人笑指渡口，国师头一回误了观星的时辰。', '把两人的生辰从签筒里拣出来', '薄木签随溪水远去。你们约好，此后不再占归期。'],
+  rom_actor: ['散场以后', '卸过妆，摘下头面，我该用哪个名字去见你？', '在戏单末尾写下他的本名', '今夜谢幕，他终于听见有人喊出自己的名字。', '递给他一面素镜', '水粉洗净，镜里只剩你们和窗外一树槐花。']
+};
+
+const promises: Record<string, StoryDefinition> = Object.fromEntries(Object.entries(vows).map(([id, [title, text, a, first, b, second]]) =>
+  ['promise_' + id, {
+    title, label: title, kind: id === 'emperor' ? 'audience' : 'personal', bond: 90, cast: [id],
+    bg: id === 'emperor' ? 'palace_hall' : 'garden',
+    nodes: { start: { speaker: 0, text, choices: [
+      { label: a, result: 'shared', text: first }, { label: b, result: 'secret', text: second }
+    ] } }
+  }]));
+
 export const PALACE_STORIES: Record<string, StoryDefinition> = {
+  ...promises,
   "grain_petition": {
     "title": "两本漕粮簿",
     "label": "应下御前的漕粮问对",

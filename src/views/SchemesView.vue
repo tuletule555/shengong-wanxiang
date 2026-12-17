@@ -358,7 +358,7 @@ const blockedCoup = computed(() => coupBlock(store.state));
             v-for="m in ([
               { id: 'safe', label: '明账稳健' },
               { id: 'smuggle', label: '暗渠暴利 (×1.55)' },
-              { id: 'treasury', label: '义捐国库 (降忌惮)' }
+              { id: 'treasury', label: '义捐国库' }
             ] as const)"
             :key="m.id"
             class="py-1.5 rounded-xl border text-[11px] font-semibold"
@@ -405,6 +405,7 @@ const blockedCoup = computed(() => coupBlock(store.state));
             </button>
           </div>
         </div>
+        <p v-if="store.state.estate.mode === 'treasury'" class="text-[11px] opacity-80">捐净利降忌惮，每隔三个月可再记功。净利满 75 两赏格加重，亏损自负。</p>
 
         <div class="flex flex-wrap gap-2">
           <button class="flex-1 py-2.5 rounded-full cream-card font-bold" @click="store.settleEstate()">

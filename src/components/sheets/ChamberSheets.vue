@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { monthlyAllowance } from '@/engine/economy';
+import { seniorRankSupport } from '@/engine/palaceAccess';
 import { computed, ref } from 'vue';
 import { X } from 'lucide-vue-next';
 import { getHeadUrl } from '@/data/assets';
@@ -457,9 +459,10 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
       <div v-if="phoenixTab === 'rank'" class="space-y-2.5">
         <div class="parchment-subcard rounded-2xl p-3 space-y-1">
           <div class="font-bold text-sm">
-            当前位分：{{ store.currentRank.name }}（月例 {{ store.currentRank.salary }} 两 · 在位 {{ store.state.pc.monthsInRank }} 月）
+            当前位分：{{ store.currentRank.name }}（月例净入 {{ monthlyAllowance(store.state.pc.rankIdx).sal }} 两 · 在位 {{ store.state.pc.monthsInRank }} 月）
           </div>
           <div class="sheet-muted">当前特权：{{ store.currentRank.power }}</div>
+          <p v-if="seniorRankSupport(store.state)" class="sheet-muted">{{ seniorRankSupport(store.state) }}。交情70且敌意低于30的知己、交情65且无宿仇的朝臣各计一份，民望70另计一份。</p>
           <div v-if="nextPromoRule" class="pt-1 text-[11px]">
             下一级【{{ nextRankLabel }}】门槛：资历 ≥ {{ nextPromoRule.months }} 月 · 圣宠 ≥ {{ nextPromoRule.favor }} · 威望 ≥ {{ nextPromoRule.prestige }}（子嗣与礼部交情可减免，疑心须 &lt; 55）
           </div>
@@ -474,7 +477,7 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
             class="px-3 py-1.5 rounded-xl flex items-center justify-between text-[11px]"
             :class="idx === store.state.pc.rankIdx ? 'bg-[#1E423A] text-[#FBF4E4] font-bold' : 'parchment-subcard'"
           >
-            <span>{{ idx + 1 }}. {{ rk.name }}（月例 {{ rk.salary }}两）</span>
+            <span>{{ idx + 1 }}. {{ rk.name }}（月例 {{ rk.salary }} 两，宫务 {{ monthlyAllowance(idx).upkeep }} 两）</span>
             <span class="opacity-80">{{ rk.power }}</span>
           </div>
         </div>
@@ -486,7 +489,7 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
             当前中宫状态：{{ store.state.queenState.status === 'vacant' ? '【中宫空悬！】' : store.state.queenState.holderName }}
           </div>
           <div class="sheet-muted">
-            帝王暴戾 {{ store.state.emp.tyranny }} · 中宫空悬且威望达到 90 时，可参加立后大议。
+            帝王暴戾 {{ store.state.emp.tyranny }} · 中宫空悬、位至贵妃且威望达到 90 时，可参加立后大议。
           </div>
         </div>
         <button

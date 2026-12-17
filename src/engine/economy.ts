@@ -1,5 +1,12 @@
 import type { GameState } from '@/types/game';
+import { RANKS } from '@/data/items';
 import { applyFx } from './formulas';
+
+export function monthlyAllowance(rank: number) {
+  const gross = RANKS[rank]?.salary || 20;
+  const upkeep = Math.round(gross * ([0, 0, 0, 0.2, 0.35, 0.5, 0.6, 0.65, 0.65][rank] ?? 0));
+  return { upkeep, sal: gross - upkeep };
+}
 
 export interface EstateSettleResult {
   ok: boolean;
@@ -9,6 +16,12 @@ export interface EstateSettleResult {
   events: string[];
   message: string;
   sfx: 'reward' | 'drama' | 'click';
+}
+
+// Collect once per calendar month, even when the owner skips the ledger.
+export function accrueLoanInterest(state: GameState) {
+  if (!state.estate.debt || state.estate.collectedMonth === state.year * 12 + state.month) return;
+  state.estate.debt = Math.min(Number.MAX_SAFE_INTEGER, Math.round(state.estate.debt * 1.1));
 }
 
 export function settleEstateMonth(
@@ -30,38 +43,8 @@ export function settleEstateMonth(
       sfx: 'click'
     };
   }
+  accrueLoanInterest(state);
   est.collectedMonth = curM;
-
-  // 欠款利滚利（保持与原型一致 10%）
-  if ((est.debt || 0) > 0) {
-    est.debt = Math.round(est.debt * 1.1);
-  }
-
-  if (est.mode === 'treasury') {
-    est.auditRisk = Math.max(0, est.auditRisk - 14);
-    const isMiser = state.emp.persId === 'emp_miser';
-    applyFx(state, {
-      suspicion: isMiser ? -12 : -8,
-      favor: isMiser ? 9 : 5,
-      prestige: isMiser ? 10 : 6
-    });
-    est.ledger.unshift({
-      date: `${state.era}${state.year}年·${state.month}月`,
-      text: isMiser
-        ? '本月暗庄盈余尽数捐充国库（务实帝王大悦！忌惮-12，圣宠+9）'
-        : '本月暗庄盈余尽数捐充国库（忌惮-8，风险-14%）'
-    });
-    return {
-      ok: true,
-      netGain: 0,
-      events: [],
-      message: isMiser
-        ? '义捐国库正中务实圣上心怀！帝王忌惮 -12、圣宠 +9、威望 +10！'
-        : '义捐国库获圣上盛赞！帝王忌惮 -8、圣宠 +5、威望 +6',
-      sfx: 'reward'
-    };
-  }
-
   const mRoll = rng();
   const market =
     mRoll < 0.22
@@ -101,6 +84,23 @@ export function settleEstateMonth(
   });
 
   est.auditRisk = Math.max(0, Math.min(100, est.auditRisk + (est.mode === 'smuggle' ? 12 : -8)));
+  if (est.mode === 'treasury' && netGain > 0) {
+    const notable = netGain >= 75;
+    const recognized = !est.lastRecognition || curM - est.lastRecognition >= 3;
+    const miser = state.emp.persId === 'emp_miser';
+    const effects = applyFx(state, {
+      suspicion: notable ? -5 : -3,
+      favor: recognized ? (notable ? 2 : 1) + Number(miser) : 0,
+      prestige: recognized ? (notable ? 4 : 2) : 0
+    });
+    if (recognized) est.lastRecognition = curM;
+    est.auditRisk = Math.max(0, est.auditRisk - 8);
+    const message = '捐入国库 ' + netGain + ' 两，' + (recognized ? '御前记功' : '距上次记功未满三月') +
+      '。' + effects.join(' · ') + (events.length ? '。' + events.join('，') : '');
+    est.ledger.unshift({ date: state.era + state.year + '年·' + state.month + '月', text: message });
+    return { ok: true, netGain: 0, marketName: market.name, events, message, sfx: 'reward' };
+  }
+  if (est.mode === 'treasury') events.push('本月无盈余可捐');
   state.pc.silver = Math.max(0, state.pc.silver + netGain);
   const sign = netGain >= 0 ? `+${netGain}` : `${netGain}`;
   est.ledger.unshift({

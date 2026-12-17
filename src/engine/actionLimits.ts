@@ -18,7 +18,7 @@ export function lockAction(state: GameState, key: string, turns: number) {
 function isPresent(state: GameState, npc: NpcState): boolean {
   const actor = state.court.actors[npc.id];
   return (!actor || (actor.status === 'active' && actor.profile.health > 0))
-    && (npc.id !== 'queen' || state.queenState.holderNpcId === 'queen');
+    && (npc.id !== 'queen' || state.queenState.holderNpcId === 'queen' || !!actor && actor.profile.rankIdx < 7);
 }
 
 export function canSocializeWithNpc(state: GameState, npc: NpcState): boolean {

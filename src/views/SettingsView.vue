@@ -243,7 +243,7 @@ const slotDefs: { key: keyof SavesMap; title: string }[] = [
               </div>
               <div class="flex gap-2">
                 <button class="flex-1 py-2 rounded-xl modern-btn-soft font-semibold" @click="store.openSheet('manual', { tab: 'endings' })">
-                  查看 20 结局图鉴与手册
+                  查看结局图鉴与手册
                 </button>
                 <button class="flex-1 py-2 rounded-xl modern-btn-primary font-semibold" @click="store.openSheet('manual_retire')">
                   功成身退 / 开启二周目

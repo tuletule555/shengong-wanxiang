@@ -39,6 +39,16 @@ export function nextRelationshipChapter(state: GameState, npc: NpcState) {
   return chapters[stage];
 }
 
+export function promiseHint(state: GameState, id: string) {
+  const progress = state.relationships[id];
+  if (!progress?.committed || !ROMANCE_ROUTES[id]) return '';
+  if (id === 'rom_minister' || id === 'rom_prince') return '彼此已有约定，办妥旧事后，宫变时可相助。';
+  const elapsed = currentTurn(state) - progress.lastChapterTurn;
+  if (state.storyHistory['promise_' + id] || elapsed >= 36) return '约定经得起岁月。临行前，仍要了却旧事，留意御前风声。';
+  return '当日之约仍在。' + (elapsed < 9 ? '相约三个月后' : '此时可') +
+    (id === 'emperor' ? '在御前' : '私下') + '再叙，也可等满一年。';
+}
+
 export function relationshipEndings(state: GameState) {
   return Object.entries(state.relationships).flatMap(([npcId, progress]) => {
     if (royalVowEligible(state, npcId)) {
@@ -50,6 +60,8 @@ export function relationshipEndings(state: GameState) {
     if (!npc || !route || !progress.committed || (npcId === 'emperor' ? !matchesEmperor(state) : !canSocializeWithNpc(state, npc))) return [];
     if (progress.trust < 8 || state.pc.suspicion >= 45 || state.crisis.active || state.pc.rankIdx >= 8 ||
       (npcId !== 'emperor' && (npc.bond < 90 || npc.hostility >= 20))) return [];
+    const promise = state.storyHistory['promise_' + npcId];
+    if (!promise && currentTurn(state) - progress.lastChapterTurn < 36) return [];
     const item = (id: string) => hasEndingItem(state, id);
     if (npcId === 'emperor' && (state.pc.favor < 95 || state.pc.suspicion > 25 || !state.storyHistory.quiet_chamber)) return [];
     if (npcId === 'wen' && (!item('anti_fakedeath') || state.pc.silver < 550 || !state.storyHistory.wen_records)) return [];
@@ -62,6 +74,8 @@ export function relationshipEndings(state: GameState) {
     // The prince and minister provide support. The actual court transition is decided at the palace coup.
     if (npcId === 'rom_prince' || npcId === 'rom_minister') return [];
     const id = npcId === 'rom_hostage' ? 'end_steppe_queen' : route.endId;
-    return [{ id, npcId, note: `你选择此时与${npc.name}践行当日的约定。` }];
+    const memory = promise?.result === 'shared' ? '那一日你们并肩应下的事，如今已有了回音。' :
+      promise ? '从前只说给彼此听的话，终于可以兑现。' : '一年又一年，彼此都守住了那句诺言。';
+    return [{ id, npcId, note: memory + '你选择此时与' + npc.name + '践行当日的约定。' }];
   });
 }

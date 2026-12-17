@@ -1,3 +1,5 @@
+import { legacyEncounter, decideLegacy, legacySteps } from '@/engine/legacies';
+import { prepareDraft } from '@/engine/courtPlan';
 import { defineStore } from 'pinia';
 import { computed, reactive, ref, watch } from 'vue';
 import {
@@ -36,7 +38,7 @@ import {
   counterCourtPlot, findCourtEvent, runCourtTurn, settleCourtEvent, tradeCourtMarket, useCourtEvidence, witnessCourtIntent, yearlyCourtReview
 } from '@/engine/court';
 import { acceptCourtPlan, initCourt, makeCourtPackage } from '@/engine/courtPlan';
-import { canUseHerbGarden, coupBlock, empressSelectionBlock, hasCourtAlly, isCourtDraftActive, isCourtDraftMonth, resetCourtCandidates } from '@/engine/palaceAccess';
+import { canUseHerbGarden, coupBlock, empressSelectionBlock, hasCourtAlly, isCourtDraftActive, isCourtDraftMonth } from '@/engine/palaceAccess';
 import {
   borrowLoan,
   buyOrReopenShop,
@@ -556,6 +558,7 @@ export const useGameStore = defineStore('game', () => {
       message = '天子听完对母族的请托，未当场表态。';
     }
     if (reply !== 'family' && trusted && !actionOnCooldown(state, 'trust:emperor')) {
+      lockAction(state, 'imperial-service', 7);
       deepenTrust(state, 'emperor');
       lockAction(state, 'trust:emperor', 3);
     }
@@ -618,7 +621,10 @@ export const useGameStore = defineStore('game', () => {
       state,
       label || (slotKey === 'auto' ? '自动存档' : `手动存档 ${slotKey.replace('slot', '')}`)
     );
-    persistSavesMap(m);
+    if (!persistSavesMap(m)) {
+      showToast('存档未写入，请检查浏览器可用空间或先导出存档。');
+      return;
+    }
     savesMap.value = m;
     sfx('reward');
     showToast('当前进度已保存');
@@ -643,7 +649,7 @@ export const useGameStore = defineStore('game', () => {
   function deleteSlot(slotKey: keyof SavesMap) {
     const m = loadSavesMap();
     m[slotKey] = null;
-    persistSavesMap(m);
+    if (!persistSavesMap(m)) return showToast('删除失败，请检查浏览器存储权限。');
     savesMap.value = m;
     sfx('click');
     showToast('已删除该存档槽位');
@@ -651,7 +657,7 @@ export const useGameStore = defineStore('game', () => {
 
   function resetAllSaves() {
     const empty: SavesMap = { auto: null, slot1: null, slot2: null, slot3: null };
-    persistSavesMap(empty);
+    if (!persistSavesMap(empty)) return showToast('清空失败，请检查浏览器存储权限。');
     savesMap.value = empty;
     sfx('warn');
     showToast('已清空全部存档');
@@ -761,6 +767,7 @@ export const useGameStore = defineStore('game', () => {
       persId: d.persId,
       traitIds: [...d.traitIds],
       rankIdx: og.rankIdx,
+      favor: 32 + og.rankIdx * 4,
       monthsInRank: 0,
       silver: og.silver,
       family: og.family
@@ -1010,7 +1017,7 @@ export const useGameStore = defineStore('game', () => {
 
   function triggerFixedEvent(ev: FixedAnnualEventRuntime) {
     if (!state.triggeredFixedEvents.includes(ev.id)) {
-      if (isCourtDraftMonth(state) && ev.id === `fy_y${state.year}_m3`) resetCourtCandidates(state.courtCandidates);
+      if (isCourtDraftMonth(state) && ev.id === `fy_y${state.year}_m3`) prepareDraft(state);
       state.triggeredFixedEvents.push(ev.id);
     }
     activeFixedEvent.value = ev;
@@ -1072,11 +1079,11 @@ export const useGameStore = defineStore('game', () => {
     }
     if (ch.npcBond) {
       const t = state.npcs.find((n) => n.id === ch.npcBond!.id);
-      if (t) t.bond = Math.min(100, (t.bond || 40) + ch.npcBond.delta);
+      if (t) t.bond = Math.min(100, (t.bond ?? 40) + ch.npcBond.delta);
     }
     if (ch.npcHostility) {
       const t = state.npcs.find((n) => n.id === ch.npcHostility!.id);
-      if (t) t.hostility = Math.max(0, Math.min(100, (t.hostility || 30) + ch.npcHostility.delta));
+      if (t) t.hostility = Math.max(0, Math.min(100, (t.hostility ?? 30) + ch.npcHostility.delta));
     }
     if (ch.giveItem && ch.giveItem.length) {
       const pickId = ch.giveItem[Math.floor(Math.random() * ch.giveItem.length)];
@@ -1202,7 +1209,15 @@ export const useGameStore = defineStore('game', () => {
     sfx(res.sfx);
     res.floats.forEach((f) => floatMsg(f));
     res.toasts.forEach((t) => showToast(t));
+    if (res.tabletToast && state.consort.summoned) showToast(res.tabletToast);
     if (res.autoSaveLabel) saveToSlot('auto', res.autoSaveLabel);
+    if (!wasCrisis && state.xun === 0) {
+      for (const step of legacySteps(state).filter(x => x.due)) {
+        const reminder = step.name + ' · 本月可赴' + step.place.name + '，细节见宫志。';
+        addChronicle(state, reminder, '旧约来信');
+        showToast(reminder);
+      }
+    }
     if (res.edict) {
       openEdict(res.edict);
     } else if (res.triggerMiscarriageFrame) {
@@ -1248,11 +1263,30 @@ export const useGameStore = defineStore('game', () => {
     state.vn = null;
   }
 
+  function visitLegacy(key: string) {
+    const encounter = legacyEncounter(state, key);
+    if (!encounter) return showToast('此时无法赴约，请核对时节与出宫凭证。');
+    if (!encounter.vn) return showToast(encounter.block);
+    if (!consumeAp(1)) return;
+    state.vn = encounter.vn;
+    state.theaterOpen = true;
+  }
+
   function chooseTheaterOption(idx: number) {
     const vn = state.vn;
     if (!vn || vn.beatIdx < vn.beats.length - 1) return;
     const c: TheaterChoice | undefined = vn.choices[idx];
     if (!c) return;
+    if (vn.event === 'legacy' && vn.eventId) {
+      const outcome = decideLegacy(state, vn.eventId, idx);
+      if (outcome.block) return showToast(outcome.block);
+      closeTheater();
+      if (outcome.ending) {
+        state.storyHistory['ending:' + outcome.ending] = { result: 'discovered', turn: currentTurn(state) };
+        openEndingSettlement(outcome.ending, outcome.text);
+      } else if (outcome.text) showToast(outcome.text);
+      return;
+    }
     if (vn.event === 'ending' && vn.ending) {
       const { endId, epilogue } = vn.ending;
       closeTheater();
@@ -1342,7 +1376,7 @@ export const useGameStore = defineStore('game', () => {
     if (c.npcDelta) {
       const tn = state.npcs.find((n) => n.id === c.npcDelta!.id);
       if (tn) {
-        if (c.npcDelta.bond) tn.bond = Math.max(0, Math.min(100, (tn.bond || 40) + c.npcDelta.bond));
+        if (c.npcDelta.bond) tn.bond = Math.max(0, Math.min(100, (tn.bond ?? 40) + c.npcDelta.bond));
         if (c.npcDelta.hostility) {
           tn.hostility = Math.max(0, Math.min(100, (tn.hostility || 0) + c.npcDelta.hostility));
         }
@@ -1448,7 +1482,7 @@ export const useGameStore = defineStore('game', () => {
           (subIndex === undefined || intent.sub === subIndex) && intent.turn === currentTurn(state) && intent.status !== 'stopped') ||
           npc.id.startsWith('court_consort_') && loc.id === 'loc_concubines' && subIndex === undefined) : npc.loc === loc.id;
       return here && npc.id !== 'maid_qingdai' && npc.id !== 'emperor' &&
-        (npc.id !== 'queen' || state.queenState.holderNpcId === 'queen');
+        (npc.id !== 'queen' || state.queenState.holderNpcId === 'queen' || state.court.actors.queen?.profile.rankIdx < 7);
     });
     let candidates = present.filter((n) => !(state.recentEncounterKeys || []).includes(n.id));
     if (!candidates.length) candidates = present;
@@ -1512,7 +1546,7 @@ export const useGameStore = defineStore('game', () => {
       lockAction(state, key, 3);
       applyPcFx(ch.fx);
       if (ch.npcDelta) {
-        if (ch.npcDelta.bond) npc.bond = Math.max(0, Math.min(100, (npc.bond || 40) + ch.npcDelta.bond));
+        if (ch.npcDelta.bond) npc.bond = Math.max(0, Math.min(100, (npc.bond ?? 40) + ch.npcDelta.bond));
         if (ch.npcDelta.hostility) {
           npc.hostility = Math.max(0, Math.min(100, (npc.hostility || 0) + ch.npcDelta.hostility));
         }
@@ -1896,7 +1930,7 @@ export const useGameStore = defineStore('game', () => {
     state.terminal = null;
     pendingGeneration = null;
     const res = runLaunchSecondGen(state, childId, useDeduced ? 'deduced' : mode);
-    initCourt(state, aiEnabled);
+    initCourt(state, aiEnabled, undefined, true);
     closeSheet();
     syncBgForTab('chamber');
     if (aiEnabled) {
@@ -2087,13 +2121,14 @@ export const useGameStore = defineStore('game', () => {
   function fastForwardMonths(months: number) {
     if (!ensureLife()) return;
     closeSheet();
+    if (state.playerPoison) return showToast('病因未明，请先到太医院验看。');
     const oldHealth = state.pc.health;
     let passed = 0;
     for (let i = 0; i < months * 3; i++) {
       const before = state.month;
       advanceXun();
       if (state.month !== before) passed++;
-      if (state.terminal || state.crisis.active || activeSheet.value || activeEdict.value) break;
+      if (state.terminal || state.crisis.active || state.theaterOpen || state.playerPoison || activeSheet.value || activeEdict.value) break;
     }
     if (ensureLife() && passed > 0) {
       applyPcFx({ health: Math.min(20, passed * 3, 100 - oldHealth), mood: Math.min(20, passed * 3) });
@@ -2203,6 +2238,7 @@ export const useGameStore = defineStore('game', () => {
     romanceDate,
     triggerRomanceEnding,
     openEndingSettlement,
+    visitLegacy,
     discoverHiddenEnding,
     settleDiscoveredEnding,
     performDailyAction,

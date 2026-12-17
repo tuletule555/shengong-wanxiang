@@ -1,4 +1,5 @@
 import { actionOnCooldown, lockAction } from './actionLimits';
+import { vacateThrone } from './palaceAccess';
 import { officialGiftBlock } from './socialRules';
 import { startPlayerPoison } from './playerPoison';
 import { canStartRivalCrisis, startCrisis } from './crisis';
@@ -32,7 +33,10 @@ const apply = (state: GameState, id: string, fx: FxRecord) => {
       Object.assign(actor.profile, { [field]: field === 'silver' ? Math.max(0, current + delta) : bounded(current + delta) });
     }
   }
-  if (actor.profile.health <= 0) actor.status = 'dead';
+  if (actor.profile.health <= 0) {
+    actor.status = 'dead';
+    if (state.queenState.holderNpcId === id) vacateThrone(state);
+  }
 };
 
 const hasEyes = (state: GameState, location: string) => {
@@ -82,7 +86,17 @@ function validAction(state: GameState, actorId: string, actionId: string, target
   if (!reserved && (a.ap < action.ap || action.item && !a.inventory[action.item])) return false;
   if (outer.has(action.location) && a.passUntil < turn) return false;
   if (action.target === 'rival' && (target === actorId || !isActive(state, target))) return false;
-  if (target === 'pc' && seriousAttacks.has(actionId) && actionOnCooldown(state, 'court-serious-attack')) return false;
+  if (target === 'pc' && action.hostile) {
+    const serious = seriousAttacks.has(actionId);
+    if (actionOnCooldown(state, 'court-attack') || serious && actionOnCooldown(state, 'court-serious-attack')) return false;
+    const npc = state.npcs.find((row) => row.id === actorId);
+    const hostility = npc?.hostility ?? 0;
+    if (npc?.allied && hostility < 45) return false;
+    const rivalry = state.pc.rankIdx >= 3 || state.pc.favor >= 65 || hostility >= 40;
+    const plot = state.court.current?.plots.some((entry) => entry.actor === actorId && entry.target === target &&
+      entry.status === 'active' && state.month >= entry.months[entry.stage]);
+    if (!reserved && !rivalry && !plot && actionId !== 'poison') return false;
+  }
   switch (actionId) {
     case 'gift':
     case 'alliance': {
@@ -114,13 +128,14 @@ function validAction(state: GameState, actorId: string, actionId: string, target
       (target === 'pc' ? state.pc.rankIdx === 7 : target === state.queenState.holderNpcId);
     case 'expose': return a.evidence.includes(target) || (target === 'pc' ? state.pc.maskCrack : state.court.actors[target]?.profile.maskCrack || 0) >= 75;
     case 'turn_maid': return state.servants.some((maid) => maid.loyalty < 50 && !maid.bribedBy);
-    case 'poison': return target !== 'pc' || (!state.playerPoison && turn >= 15 &&
+    case 'poison': return target !== 'pc' ? a.profile.ruthless >= 40 && (a.allies[target] ?? 0) < 55 : (!state.playerPoison && turn >= 15 &&
       a.profile.ruthless >= 52 && (a.evidence.includes('pc') ||
         (state.npcs.find((npc) => npc.id === actorId)?.hostility ?? 0) >= 78));
     case 'pass': return a.passUntil < turn + 3;
     case 'shop': return Object.keys(a.shops).length < 3 || Object.values(a.shops).includes('closed');
     case 'loan': return !a.debt && a.profile.silver < 160;
-    case 'intercept': return (a.allies.ps_lidequan || 0) >= 22 && (state.consort.summoned || state.pc.favor >= 45);
+    case 'intercept': return (a.allies.ps_lidequan || 0) >= 22 && !actionOnCooldown(state, 'intercept') &&
+      !state.npcs.find((npc) => npc.id === actorId)?.allied && (state.consort.summoned || state.pc.favor >= 65);
     case 'mask': return a.profile.maskCrack >= 24;
     case 'coup': return canStartRivalCrisis(state) && state.pc.suspicion >= 55 && state.emp.tyranny >= 78 &&
       a.profile.military >= 70 && a.profile.rankIdx >= 4 && turn - a.lastCoup >= 36 &&
@@ -142,7 +157,10 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
     return;
   }
   intent.status = 'done';
-  if (target === 'pc' && seriousAttacks.has(action)) lockAction(state, 'court-serious-attack', 3);
+  if (target === 'pc' && COURT_ACTIONS[action].hostile) {
+    lockAction(state, 'court-attack', state.pc.rankIdx >= 4 ? 3 : 5);
+    if (seriousAttacks.has(action)) lockAction(state, 'court-serious-attack', 9);
+  }
   switch (action) {
     case 'gift':
     case 'alliance':
@@ -213,10 +231,9 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
       apply(state, target, { prestige: -12, suspicion: 10 });
       if (target !== 'pc' && t && t.profile.prestige < 24) {
         t.status = 'exiled';
-        state.queenState.status = 'vacant';
+        vacateThrone(state);
       } else if (target === 'pc' && state.pc.prestige < 25) {
-        state.pc.rankIdx = 6;
-        state.queenState.status = 'vacant';
+        vacateThrone(state);
       }
       break;
     case 'pass': a.passUntil = intent.turn + 8; break;
@@ -232,12 +249,13 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
     }
     case 'loan': a.profile.silver += 125; a.debt = 125; a.loanDue = intent.turn + 9; break;
     case 'intercept':
+      lockAction(state, 'intercept', 6);
       a.profile.favor = bounded(a.profile.favor + 5);
       if (state.consort.summoned && state.consort.source !== '御前留宿') {
         state.consort.summoned = false;
         state.consort.source = '';
       }
-      if (state.pc.favor >= 45) apply(state, 'pc', { favor: -2 });
+      if (state.pc.favor >= 65) apply(state, 'pc', { favor: -2 });
       break;
     case 'mask':
       a.profile.maskId = pick(MASKS.filter((mask) => mask.id !== a.profile.maskId), rng).id;
@@ -263,6 +281,7 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
         state.emp.tyranny = bounded(state.emp.tyranny - 18);
       } else {
         a.status = 'exiled';
+        if (state.queenState.holderNpcId === id) vacateThrone(state);
         a.profile.military = bounded(a.profile.military - 20);
       }
       break;
@@ -369,10 +388,14 @@ function settleMarket(state: GameState, turn: number, rng: () => number) {
   }
   for (const [id, actor] of activeActors(state)) {
     if (state.xun === 0) {
+      if (!actor.debt && actor.profile.silver >= 20 && actor.profile.health < 85) {
+        actor.profile.health = bounded(actor.profile.health + 2);
+        actor.profile.silver -= 5;
+      }
       actor.profile.monthsInRank++;
       actor.profile.silver += (RANKS[actor.profile.rankIdx]?.salary || 20) +
         Object.values(actor.shops).filter((status) => status === 'open').length * 17;
-      if (actor.debt) actor.debt = Math.ceil(actor.debt * 1.1);
+      if (actor.debt) actor.debt = Math.min(Number.MAX_SAFE_INTEGER, Math.ceil(actor.debt * 1.1));
       if (state.month === 1) actor.profile.age++;
     }
     if (actor.debt && turn >= actor.loanDue) {
@@ -381,12 +404,21 @@ function settleMarket(state: GameState, turn: number, rng: () => number) {
         actor.debt = 0;
       } else {
         const shop = Object.keys(actor.shops).find((key) => actor.shops[key] === 'open');
-        if (shop) actor.shops[shop] = 'closed';
-        else if (actor.profile.silver < 20) actor.profile.health = bounded(actor.profile.health - 4);
+        if (shop) {
+          actor.shops[shop] = 'closed';
+          actor.debt = Math.max(0, actor.debt - 120);
+        } else {
+          const paid = Math.max(0, actor.profile.silver - 10);
+          actor.profile.silver -= paid;
+          actor.debt -= paid;
+          if (paid < 10) actor.profile.health = bounded(actor.profile.health - 4);
+        }
+        actor.loanDue = turn + 3;
       }
     }
     if (actor.profile.health <= 0) {
       actor.status = 'dead';
+      if (state.queenState.holderNpcId === id) vacateThrone(state);
       continue;
     }
     if (actor.margin && (turn >= actor.marginDue || market.prices.grain < actor.margin * 1.15)) {
@@ -427,8 +459,16 @@ function settleMarket(state: GameState, turn: number, rng: () => number) {
     apply(state, 'pc', macro.fx || {});
     for (const [id] of activeActors(state)) apply(state, id, macro.fx || {});
     if (macro.amnesty) {
-      const exile = Object.values(world.actors).find((item) => item.status === 'exiled');
-      if (exile) exile.status = 'active';
+      const exile = Object.entries(world.actors).find(([, item]) => item.status === 'exiled');
+      if (exile) {
+        const [id, actor] = exile;
+        actor.status = 'active';
+        if (actor.profile.rankIdx === 7 && state.queenState.holderNpcId !== id) {
+          actor.profile.rankIdx = 3;
+          const npc = state.npcs.find(n => n.id === id);
+          if (npc) npc.title = '嫔（赦归）';
+        }
+      }
     }
     courtFact(state, { actor: '', target: '', kind: 'market', detail: macro.label, public: true });
     tell(state, '天下大势', macro.label + '传入京师，各行市已受影响。');
@@ -568,7 +608,7 @@ export function witnessCourtIntent(state: GameState, location: string, sub?: num
   }
   const plot = state.court.current?.plots.find((entry) => entry.id === intent.plotId);
   if (plot && plot.stage === 2) plot.intercepted = true;
-  const evidence = courtFact(state, { actor: intent.actor, target: intent.target, kind: 'evidence',
+  const evidence = courtFact(state, { actor: intent.actor, target: intent.target, kind: 'evidence', hostile: !!COURT_ACTIONS[intent.action]?.hostile,
     detail: courtNames(state, intent.actor) + '在此' + (intent.marketLabel || COURT_ACTIONS[intent.action].label) + '，你亲眼看见了。', public: true });
   state.court.playerEvidence.unshift(evidence.id);
   tell(state, '现场证实', evidence.detail);
@@ -672,9 +712,10 @@ export function useCourtEvidence(state: GameState, id: string, method: 'confront
   const person = participant(state, fact.actor);
   if (!person) return null;
   const againstPlayer = fact.target === 'pc';
-  if (method === 'report' && !againstPlayer && !world.facts.some((entry) => entry.actor === fact.actor && entry.kind === 'attack' && entry.turn === fact.turn)) {
-    return null;
-  }
+  // Old saves did not distinguish an observed attack from an ordinary visit.
+  const reportable = fact.hostile ?? (againstPlayer || world.facts.some(entry =>
+    entry.actor === fact.actor && entry.kind === 'attack' && entry.turn === fact.turn));
+  if (method === 'report' && !reportable) return null;
   state.ap--;
   world.usedEvidence.push(id);
   const npc = state.npcs.find((entry) => entry.id === fact.actor);

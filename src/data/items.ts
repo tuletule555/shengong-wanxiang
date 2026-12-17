@@ -87,9 +87,9 @@ export const PROMO_RULES: PromoRule[] = [
   { favor: 26, prestige: 18, months: 2 }, // 1 常在
   { favor: 43, prestige: 30, months: 3 }, // 2 贵人
   { favor: 57, prestige: 42, months: 4 }, // 3 嫔
-  { favor: 68, prestige: 54, months: 5 }, // 4 妃
-  { favor: 78, prestige: 66, months: 6 }, // 5 贵妃
-  { favor: 86, prestige: 76, months: 8 }  // 6 皇贵妃（常规封顶）
+  { favor: 68, prestige: 54, months: 8 }, // 4 妃
+  { favor: 78, prestige: 66, months: 12 }, // 5 贵妃
+  { favor: 86, prestige: 76, months: 18 }  // 6 皇贵妃（常规封顶）
 ];
 
 export const MASKS: MaskConfig[] = [

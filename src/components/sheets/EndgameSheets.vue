@@ -282,17 +282,20 @@ const jsonText = ref('');
     </div>
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
       <div class="parchment-subcard rounded-2xl p-3 space-y-2">
-        <div class="font-bold sheet-gold">当前已满足条件的特色结局（点击即可结算定格）：</div>
+        <div class="font-bold sheet-gold">已满足条件的特色结局（点击后结束本世）</div>
+        <p v-if="Object.values(store.state.relationships).some(r => r.committed)" class="sheet-muted">定约后可在三个月后找对方重叙，或相守满一年。还需办妥专属旧事，维持信任与交情，忌惮低于45。</p>
         <div v-if="!qualifiedEndings.length" class="sheet-muted">
           尚未达成高阶特色结局，仍可直接以「平淡终老」结算，或直接开启二周目传承！
         </div>
         <button
           v-for="q in qualifiedEndings"
-          :key="q.id"
+          :key="q.npcId || q.id"
           class="w-full py-2 px-3 rounded-xl bg-[#1E423A] text-[#FBF4E4] font-bold text-left flex justify-between items-center"
-          @click="store.openEndingSettlement(q.id, q.note, true)"
+          @click="q.npcId ? store.triggerRomanceEnding(q.npcId) : store.openEndingSettlement(q.id, q.note, true)"
         >
-          <span>{{ ENDINGS.find((e) => e.id === q.id)?.name || extraEndings[q.id]?.name || q.id }}</span>
+          <span>{{ ENDINGS.find((e) => e.id === q.id)?.name || extraEndings[q.id]?.name || q.id }}
+            <small v-if="q.npcId" class="block mt-1 font-normal">{{ q.note }}</small>
+          </span>
           <span class="text-[10px] opacity-85">点击结算 →</span>
         </button>
       </div>
@@ -324,7 +327,7 @@ const jsonText = ref('');
       <div v-if="dynastyDed.canPcBeDowager && !store.state.terminal?.dead" class="parchment-subcard rounded-2xl p-3 space-y-2 border border-[#B68938]/60">
         <div class="font-bold sheet-gold">路线一：己出登基 · 上一世的你晋尊慈宁太后</div>
         <div class="sheet-muted">
-          你的太后性格将映射为「{{ pcDowagerPers.name }}」，继承 30% 私银（{{ inheritSilver }} 两）并永久保留已解锁的 20 结局图鉴！
+          你的太后性格将映射为「{{ pcDowagerPers.name }}」，继承 30% 私银（{{ inheritSilver }} 两）并永久保留已解锁的结局图鉴！
         </div>
         <div v-if="dynastyDed.mySons.length" class="space-y-1.5">
           <button
@@ -366,7 +369,7 @@ const jsonText = ref('');
   <!-- 6. 游戏手册与 20 结局图鉴 -->
   <template v-else-if="sheet.name === 'manual'">
     <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
-      <span class="font-serif-cn font-bold text-base">深宫玉典 · 手册与 20 结局图鉴</span>
+      <span class="font-serif-cn font-bold text-base">深宫玉典 · 手册与结局图鉴</span>
       <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
     </div>
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">

@@ -47,6 +47,7 @@ export interface CourtIntent {
 }
 
 export interface CourtFact {
+  hostile?: boolean;
   id: string;
   turn: number;
   actor: string;

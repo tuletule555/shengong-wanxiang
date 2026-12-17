@@ -3,6 +3,14 @@ import { applyFx } from './formulas';
 
 const RANK = { noble: 2, palaceHead: 3, consort: 4, imperialConsort: 6, empress: 7 };
 
+export function vacateThrone(state: GameState) {
+  if (state.queenState.holderNpcId === 'pc' && state.pc.rankIdx === RANK.empress) {
+    state.pc.rankIdx = RANK.imperialConsort;
+    state.pc.monthsInRank = 0;
+  }
+  state.queenState = { status: 'vacant', holderNpcId: '', holderName: '中宫空悬', vacantMonths: 0 };
+}
+
 export function canUseHerbGarden(state: GameState) {
   return state.pc.rankIdx >= RANK.noble;
 }
@@ -62,8 +70,19 @@ export function deposeQueenBlock(state: GameState) {
   return '';
 }
 
+export function seniorRankSupport(state: GameState) {
+  const friends = state.npcs.filter(n => n.unlocked && n.bond >= 70 && n.hostility < 30 &&
+    n.id !== 'emperor' && (!state.court.actors[n.id] || state.court.actors[n.id].status === 'active')).length;
+  const officials = state.courtOfficials.filter(o => o.bond >= 65 && o.clanRel !== 'feud').length;
+  const backing = friends + officials + Number(state.pc.popularity >= 70);
+  if (state.pc.rankIdx === 4 && backing < 1) return '晋贵妃须有一份助力';
+  if (state.pc.rankIdx === 5 && backing < 3) return '晋皇贵妃须有三份助力（已有' + backing + '份）';
+  return '';
+}
+
 export function empressSelectionBlock(state: GameState) {
   if (state.queenState.status !== 'vacant') return '中宫空悬时才可参加立后大议。';
+  if (state.pc.rankIdx < 5) return '晋升至贵妃后，才可参加立后大议。';
   if (state.pc.prestige < 90) return '威望达到 90 后，才可参加立后大议。';
   return '';
 }

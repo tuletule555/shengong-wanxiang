@@ -296,6 +296,11 @@ export function ensureImperialPolitics(state: GameState): void {
       vacantMonths: 0
     };
   }
+  if (state.queenState.status === 'vacant' || (state.queenState.holderNpcId === 'pc' && state.pc.rankIdx < 7)) {
+    state.queenState.holderNpcId = '';
+    state.queenState.holderName = '中宫空悬';
+    state.queenState.status = 'vacant';
+  }
   if (state.emp && typeof state.emp.tyranny !== 'number') {
     state.emp.tyranny = getDefaultTyranny(state.emp.persId);
   }

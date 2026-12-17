@@ -21,6 +21,10 @@ export function availableStories(state: GameState, id: string, kind: 'personal' 
   if (!person || kind === 'personal' && !canSocializeWithNpc(state, person)) return [];
   return Object.entries(PALACE_STORIES).filter(([key, story]) => {
     if (story.kind !== kind || story.cast[0] !== id || state.storyHistory[key]) return false;
+    if (key.startsWith('promise_')) {
+      const progress = state.relationships[id];
+      if (!progress?.committed || currentTurn(state) - progress.lastChapterTurn < 9) return false;
+    }
     if (story.requires && (state.storyHistory[story.requires[0]]?.result !== story.requires[1] ||
       currentTurn(state) - state.storyHistory[story.requires[0]].turn < 6)) return false;
     if (kind === 'audience') return state.pc.favor >= story.bond &&

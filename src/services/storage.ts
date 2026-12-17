@@ -62,8 +62,14 @@ export function loadSavesMap(): SavesMap {
   };
 }
 
-export function persistSavesMap(map: SavesMap): void {
-  safeSet(STORE_SAVES, map);
+export function persistSavesMap(map: SavesMap): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    localStorage.setItem(STORE_SAVES, JSON.stringify(map));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function loadDynastyHistory(): DynastyHistoryRecord[] {

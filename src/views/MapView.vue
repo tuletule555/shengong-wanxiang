@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { legacySteps } from '@/engine/legacies';
 import { computed, ref } from 'vue';
 import { ChevronLeft, Lock, Search, X } from 'lucide-vue-next';
 import { getSpriteUrl } from '@/data/assets';
@@ -28,6 +29,7 @@ const currentLoc = computed<MapLocation>(
 );
 const outerPass = computed(() => store.hasSafeOuterPass());
 
+const visits = computed(() => legacySteps(store.state).filter(step => step.due && step.place.id === currentLoc.value.id));
 const selectedSubIdx = computed(() => store.state.selectedSubIdx);
 const selectedSub = computed(() => selectedSubIdx.value === null ? null : currentLoc.value.subs[selectedSubIdx.value]);
 const subActionLabels: Record<MapSubLocation['kind'], string> = {
@@ -421,6 +423,8 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
       </button>
     </header>
 
+    <button v-for="visit in visits" :key="visit.key" class="mx-auto px-4 py-2 rounded-full cream-card font-bold text-xs shrink-0 relative z-10"
+      @click="store.visitLegacy(visit.key)">赴约 · {{ visit.chapter.title }}（1点）</button>
     <div class="map-pins">
       <button
         v-for="(sub, index) in currentLoc.subs"

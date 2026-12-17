@@ -64,6 +64,9 @@ describe('宫务行动权限', () => {
     store.openSheet('empress_selection');
     expect(store.activeSheet).toBeNull();
     store.state.pc.prestige = 90;
+    store.openSheet('empress_selection');
+    expect(store.activeSheet).toBeNull();
+    store.state.pc.rankIdx = 5;
     store.state.queenState.status = 'active';
     expect(settleEmpressSelection(store.state, 100).winnerId).toBe('');
     store.state.queenState.status = 'vacant';

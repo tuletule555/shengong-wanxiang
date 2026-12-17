@@ -5,7 +5,8 @@ import { ITEMS_60, MASKS, RANKS } from '@/data/items';
 import type { CourtActor, CourtBirth, CourtFact, CourtPackage, CourtWorld } from '@/types/court';
 import type { GameState } from '@/types/game';
 
-import { initializePalaceFamily } from './palaceBirths';
+import { generateRandomPcName } from './names';
+import { initializePalaceFamily, rollPalaceOrientation } from './palaceBirths';
 
 export const bounded = (n: number, min = 0, max = 100) => Math.max(min, Math.min(max, n));
 export const courtTurn = (state: GameState) => ((state.year - 1) * 12 + state.month - 1) * 3 + state.xun;
@@ -36,9 +37,23 @@ export function emptyCourt(id = '', aiEnabled = false): CourtWorld {
 export function courtFact(state: GameState, detail: Omit<CourtFact, 'id' | 'turn'>) {
   const turn = courtTurn(state);
   const facts = state.court.facts;
-  const fact = { id: 'f' + turn + '-' + facts.filter((item) => item.turn === turn).length, turn, ...detail };
-  facts.unshift(fact);
-  if (facts.length > 600) facts.length = 600;
+  let index = 0;
+  while (facts[index]?.turn === turn) index++;
+  const fact = { id: 'f' + turn + '-' + index, turn, ...detail };
+  // Keep a rolling log. Save witnessed evidence separately from the rotating tail.
+  const next = [fact, ...facts];
+  if (next.length > 600) {
+    const held = state.court.playerEvidence.filter((id) => !state.court.usedEvidence.includes(id)).slice(0, 60);
+    const tail = next.slice(600).filter((item) => held.includes(item.id));
+    next.length = 600;
+    next.push(...tail);
+    if (state.court.playerEvidence.length > 120) {
+      const retained = new Set(next.map((item) => item.id));
+      state.court.playerEvidence = state.court.playerEvidence.filter((id) => retained.has(id));
+      state.court.usedEvidence = state.court.usedEvidence.filter((id) => retained.has(id));
+    }
+  }
+  state.court.facts = next;
   return fact;
 }
 
@@ -104,6 +119,48 @@ function addActors(state: GameState, births: CourtBirth[]) {
     npc.secret = birth.secret;
     state.court.actors[birth.actor] = actor;
   }
+}
+
+export function prepareDraft(state: GameState) {
+  const rng = rngFor(state.court.id + ':draft:' + state.year);
+  const taken = new Set([state.pc.name, ...state.npcs.map((npc) => npc.name)]);
+  for (const candidate of state.courtCandidates) {
+    candidate.status = '待定';
+    for (let i = 0; i < 30; i++) {
+      const name = generateRandomPcName('female', state.pc.name, rng);
+      if (!taken.has(name)) {
+        candidate.name = name;
+        taken.add(name);
+        break;
+      }
+    }
+  }
+}
+
+export function admitDraft(state: GameState) {
+  const key = 'draft:' + state.year;
+  if (!state.court.id || state.storyHistory[key] || !state.triggeredFixedEvents.includes('fy_y' + state.year + '_m3')) return 0;
+  const rng = rngFor(state.court.id + ':' + key);
+  const confirmed = state.courtCandidates.filter((c) => c.status === '留牌子');
+  const spots = Math.max(0, 7 - activeActors(state).length - confirmed.length);
+  const unjudged = state.courtCandidates.filter((c) => c.status === '待定');
+  const entrants = [...confirmed, ...unjudged.slice(0, Math.min(2, spots))];
+  for (const person of entrants) {
+    person.status = '留牌子';
+    state.npcs.push({
+      id: 'court_consort_' + state.year + '_' + person.id, name: person.name, gender: 'female',
+      orientation: rollPalaceOrientation('female', rng), age: 18 + Math.floor(rng() * 5),
+      sprite: person.look, group: 'harem', title: pick(['答应', '常在', '贵人'], rng),
+      loc: 'loc_concubines', unlocked: false, bond: 15 + Math.floor(rng() * 18), hostility: Math.floor(rng() * 24),
+      personality: pick(['沉静持重', '利落爽直', '工于辞令'], rng),
+      bio: person.origin + '出身，第' + state.year + '年春入宫。',
+      secret: pick(['家中隐下了旧年亏空。', '曾替同乡藏过落榜的试卷。', '与京中票号另有一笔旧账。'], rng)
+    });
+  }
+  for (const c of unjudged) if (c.status === '待定') c.status = '撂牌子';
+  addActors(state, creationPool(state).filter((birth) => !state.court.actors[birth.actor]));
+  state.storyHistory[key] = { turn: courtTurn(state), result: String(entrants.length) };
+  return entrants.length;
 }
 
 export function initCourt(state: GameState, aiEnabled = false, id?: string, newFamily = false) {

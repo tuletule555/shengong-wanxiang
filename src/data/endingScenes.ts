@@ -27,6 +27,12 @@ const scenes: Record<string, [string, string, string]> = {
   end_open_granary: ['garden', '渡口妇人', '新仓上的木牌不写姓氏，只写可领粮的时辰。你把最后一袋米搁到门口，等那个步行很远的人到了再开仓。'],
   end_winter_lanterns: ['submap_palace', '苏婉清', '窗下依次亮起从往年余炭换来的灯。今夜各宫的值谋牌第一次不必悬在门外。'],
   end_open_stage: ['submap_street', '柳惊鸿', '后台换了一块没有主人家名号的牌。师徒依次唱名，台下的空椅依旧为过路人留着。'],
+  end_school: ['garden', '山长', '天才蒙蒙亮，学堂已经开门。门口那把替孩子们挡雨的旧伞，一年一年传到下一届手上。'],
+  end_scholars: ['palace_hall', '新科主考', '金榜揭晓，那些素来排在末尾的村名，这回挤满了头一张红纸。'],
+  end_ferry: ['submap_street', '船娘', '你从袖中摸出船钱，船娘摇头，指了指渡口那块磨平的石碑。'],
+  end_fleet: ['submap_street', '老掌柜', '潮水把船送向海门。两岸人家头一回等着自己的船归港。'],
+  end_names: ['garden', '史官', '案上多了一卷薄薄的列传。她们终于有了自己的生平，连最小的字也刻得清楚。'],
+  end_letters: ['garden', '绣娘的外孙女', '回信一封接着一封，像当年那朵小梅花，一瓣瓣在纸上盛开。'],
   end_royal_vow: ['garden', '同行者', '宫灯的影子渐远。同行的人把旧玉牒交还礼官，取回了从前答应交给你的那半枚签。']
 };
 
@@ -35,6 +41,12 @@ export const extraEndings: Record<string, { name: string; cat: string; chronicle
   end_open_granary: { name: '灯火沿渡 · 十里义仓', cat: '归于寻常', chronicle: '那年空白处补上的名字，后来都能在粮仓领簿里找到。' },
   end_winter_lanterns: { name: '满宫灯暖', cat: '六宫共治', chronicle: '旧年炭簿最终留在六宫互助的新章前面。' },
   end_open_stage: { name: '千人同台', cat: '梨园旧梦', chronicle: '京中最受欢迎的戏台由台上的人同步记账，再无一房私契。' },
+  end_school: { name: '桃李无门第', cat: '百年之计', chronicle: '乡塾长开，檐下坐满读书人。' },
+  end_scholars: { name: '朱笔换春秋', cat: '百年之计', chronicle: '以无名之卷取天下之才。' },
+  end_ferry: { name: '两岸不收钱', cat: '旧渡新生', chronicle: '渡船来去，不问贫富。' },
+  end_fleet: { name: '万帆同契', cat: '旧渡新生', chronicle: '两岸人家共享海路。' },
+  end_names: { name: '青史有名', cat: '列传', chronicle: '一卷新史，留住旧年宫人。' },
+  end_letters: { name: '尺素还乡', cat: '列传', chronicle: '深宫旧信终归故里。' },
   end_royal_vow: { name: '宫门之外 · 同游山河', cat: '走出旧约', chronicle: '两人合上旧册，余生只写自己的名字。' }
 };
 
