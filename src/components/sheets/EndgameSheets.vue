@@ -295,7 +295,7 @@ const jsonText = ref('');
           v-for="q in qualifiedEndings"
           :key="q.npcId || q.id"
           class="w-full py-2 px-3 rounded-xl bg-[#1E423A] text-[#FBF4E4] font-bold text-left flex justify-between items-center"
-          @click="q.npcId ? store.triggerRomanceEnding(q.npcId) : store.openEndingSettlement(q.id, q.note, true)"
+          @click="q.npcId ? store.triggerRomanceEnding(q.npcId, q.id) : store.openEndingSettlement(q.id, q.note, true)"
         >
           <span>{{ ENDINGS.find((e) => e.id === q.id)?.name || (store.collection.endings.includes(q.id) ? extraEndings[q.id]?.name : '隐卷 · 赴此约') }}
             <small v-if="q.npcId" class="block mt-1 font-normal">{{ q.note }}</small>

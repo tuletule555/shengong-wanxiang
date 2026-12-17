@@ -90,6 +90,7 @@ function validAction(state: GameState, actorId: string, actionId: string, target
   const a = state.court.actors[actorId];
   const action = COURT_ACTIONS[actionId];
   const turn = courtTurn(state);
+  if(state.emp.bond?.petition?.procedure==='decision'&&state.emp.bond.petition.target===actorId&&state.emp.bond.petition.due>turn)return false;
   if (!action || !a || a.status !== 'active' || !target || a.profile.silver < (reserved ? 0 : action.silver || 0)) return false;
   if(['official','servant','heir'].includes(action.target)&&!isLiving(state,target))return false;
   if (action.hostile && neutralPact(state, actorId) && (target === 'pc' || actionId === 'turn_maid')) return false;
@@ -145,7 +146,7 @@ function validAction(state: GameState, actorId: string, actionId: string, target
     case 'pass': return a.passUntil < turn + 3;
     case 'shop': return Object.keys(a.shops).length < 3 || Object.values(a.shops).includes('closed');
     case 'loan': return !a.debt && a.profile.silver < 160;
-    case 'intercept': return a.profile.age >= 18 && matchesEmperor(state, a.profile.gender) && (a.allies.ps_lidequan || 0) >= 22 && !actionOnCooldown(state, 'intercept') &&
+    case 'intercept': return state.emp.bond?.exclusive !== 'active' && a.profile.age >= 18 && matchesEmperor(state, a.profile.gender) && (a.allies.ps_lidequan || 0) >= 22 && !actionOnCooldown(state, 'intercept') &&
       !state.npcs.find((npc) => npc.id === actorId)?.allied && state.consort.summoned && state.consort.source === '敬事房翻牌';
     case 'mask': return a.profile.maskCrack >= 24 && !maskWait(state, a.profile);
     case 'coup': return canStartRivalCrisis(state) && state.pc.suspicion >= 550 && state.emp.tyranny >= 78 &&

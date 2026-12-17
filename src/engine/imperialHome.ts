@@ -1,3 +1,4 @@
+import { readEmperorBond, rememberImperial, imperialContact, imperialBreach } from './emperorBond';
 import type { GameState, TheaterState } from '@/types/game';
 import { currentTurn, actionOnCooldown, lockAction } from './actionLimits';
 import { applyFx } from './formulas';
@@ -26,6 +27,9 @@ export function homeVisitChance(s:GameState) {
   let chance=(bases[s.emp.persId]??0.01)*(0.45+s.pc.favor/850);
   if(s.pc.health<350&&['emp_kind','emp_obsessive'].includes(s.emp.persId))chance*=1.6;
   if(s.pc.suspicion>=650)chance*=s.emp.persId==='emp_suspicious'||s.emp.persId==='emp_disguised'?1.7:0.5;
+  const bond=readEmperorBond(s),trusted=(s.relationships.emperor?.trust??0)>=6;
+  if(trusted&&s.relationships.emperor?.committed)chance*=s.emp.persId==='emp_obsessive'?2:1.5;
+  if(bond.breaches>=2)chance*=0.6;
   if(s.emp.age>60)chance*=0.7;
   const hint=s.court.aiEnabled&&s.court.current?.source==='remote'?
     s.court.current.imperialVisits?.find(h=>h.month===s.month&&h.location==='loc_home'):undefined;
@@ -87,12 +91,14 @@ export function decideHomeVisit(s:GameState,index:number):{vn?:TheaterState;mess
     !s.vn.choices[index]||!Number.isInteger(index)||s.terminal||s.crisis.active)return {};
   if(v.step===0&&index===0){v.step=1;return {vn:homeScene(s)};}
   v.status='settled';
+  imperialContact(s);
   let text='';
   if(v.step===0){
     applyFx(s,{mood:2});
     text=v.kind==='care'?'圣上将太医留下，嘱你不必勉强起身，随后回殿。':'宫人照实回禀，圣上点了点头，没有叫你强撑着见驾。';
   } else if(index===0){
-    applyFx(s,{favor:v.kind==='inspection'?1:3,mood:3,suspicion:-2});
+    applyFx(s,{favor:v.kind==='inspection'?1:3,mood:3,suspicion:-1});
+    if(v.kind!=='inspection')rememberImperial(s,'home:'+v.kind+':'+s.year,v.kind==='care'?'care':'daily');
     text=v.kind==='inspection'?'账簿按时日一页页核过，疑处留待复查。圣上没再问宫人为何急着收书。':
       v.kind==='care'?'你说清了病势，圣上听完医嘱，让宫人按时送药，不必日日催你强打精神。':
       v.kind==='poetry'?'你指出那一字的轻重，圣上改过两次，又将原字圈回。素笺就留在你的案上。':
@@ -101,6 +107,7 @@ export function decideHomeVisit(s:GameState,index:number):{vn?:TheaterState;mess
   } else if(index===1){
     const distrust=['emp_suspicious','emp_disguised','emp_miser','emp_literary'].includes(s.emp.persId);
     applyFx(s,{favor:distrust?-2:1,suspicion:distrust?4:2,maskCrack:3});
+    if(distrust)imperialBreach(s,'御驾来访时，关键细节被好听的话搪塞过去。');
     text=distrust?'圣上没有接过那句好听的话，反问方才被略过去的一处细节。告辞时，案上的册子仍被看了一眼。':
       '宫人忙着换茶布置，原本想说的家常却被礼数挤到后头。圣上没再久留。';
   } else {

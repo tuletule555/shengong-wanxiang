@@ -501,6 +501,7 @@ function adoptOtherHeir() {
       <p v-if="promiseHint(store.state, npc.id)" class="sheet-muted">{{ promiseHint(store.state, npc.id) }}</p>
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openPalaceAffairs('pacts', npc.id)">往来小记 · 察人识性</button>
       <div v-if="npc.id === 'emperor'" class="space-y-2">
+        <p class="sheet-muted">{{ store.emperorBondHint() }}</p>
         <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
           @click="store.openSheet('yangxin_gate')">赴养心殿求见</button>
       </div>

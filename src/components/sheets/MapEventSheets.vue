@@ -253,10 +253,20 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
     </div>
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
       <p class="sheet-muted whitespace-pre-line">{{ store.audienceDialogue }}</p>
+      <div class="parchment-subcard rounded-xl p-3 space-y-2" aria-label="御前风声">
+        <p>{{ store.imperialContext().clue }}</p>
+        <p class="sheet-muted">{{ store.emperorBondHint() }}</p>
+      </div>
       <button v-if="store.lifeEpisode('emperor')" class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openLifeEpisode('emperor')">{{ store.lifeEpisode('emperor') }} · 御前听事（1 AP）</button>
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('tea')">奉茶问安</button>
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('counsel')">借奏对为圣上分忧</button>
-      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('family')">替母族求情</button>
+      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('poetry')">论诗对弈 · 说自己的见解</button>
+      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('care')">先问医嘱，再陪伴侍疾</button>
+      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('review')">呈明往来副卷 · 核清疑处（20两）</button>
+      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('remonstrate')">据事劝谏 · 提出不同意见</button>
+      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('family')">替母族请托 · 可能耗用情面</button>
+      <button v-for="option in store.imperialSceneOptions()" :key="option.id"
+        class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openEmperorScene(option.id)">{{ option.label }}</button>
       <button v-if="store.emperorChapterAvailable()" class="w-full py-2 rounded-full parchment-subcard font-bold"
         @click="store.romanceDate('emperor')">与圣上叙话</button>
       <button v-for="story in store.availableStories('emperor', 'audience')" :key="story.id"

@@ -5,7 +5,7 @@ import { actionOnCooldown, canSocializeWithNpc, currentTurn } from './actionLimi
 import { hasEndingItem, trustedOfficials } from './endings';
 import { royalVowEligible } from './royalRelationships';
 import { secretEnding } from './secretBonds';
-import { matchesEmperor } from './imperialAudience';
+import { emperorChapter, emperorBondHint, imperialEndingOptions } from './emperorBond';
 import { relationshipNeeds } from './worldIdentity';
 
 export const NPC_BUSINESSES: Record<string, { label: string; detail: string; bond?: number }> = {
@@ -19,30 +19,31 @@ export const NPC_BUSINESSES: Record<string, { label: string; detail: string; bon
   rom_actor: { label: '向柳惊鸿学易容', detail: '花银习曲与易容', bond: 400 }
 };
 
-const stageBond = [600, 720, 840, 920];
-const stageTrust = [2, 4, 6, 8];
-
 export function deepenTrust(state: GameState, id: string) {
   const progress = state.relationships[id] ??= { trust: 0, stage: 0, lastChapterTurn: -999 };
   progress.trust = Math.min(12, progress.trust + 1);
 }
 
 export function nextRelationshipChapter(state: GameState, npc: NpcState) {
+  if (npc.id === 'emperor') {
+    if (npc.deceased || !npc.unlocked) return undefined;
+    const chapter = emperorChapter(state);
+    return chapter ? { ...chapter, stage: chapter.stage, bgKey:'palace_hall', beats:[], choices:[] } : undefined;
+  }
   const chapters = ROMANCE_STAGE_CHAPTERS[npc.id];
   if (!chapters || state.crisis.active || state.pc.age < 18 || npc.age < 18 || npc.deceased) return undefined;
-  const emperor = npc.id === 'emperor';
-  if (emperor ? !matchesEmperor(state) || state.pc.rankIdx >= 8 : !canSocializeWithNpc(state, npc) || npc.hostility >= 350) return undefined;
+  if (!canSocializeWithNpc(state, npc) || npc.hostility >= 350) return undefined;
   const progress = state.relationships[npc.id];
   const stage = progress?.stage ?? 0;
   const needs = relationshipNeeds(state,npc.id,stage);
-  if (stage >= chapters.length || needs.block || npc.age < 18 || (emperor ? state.pc.favor : npc.bond) < needs.bond ||
+  if (stage >= chapters.length || needs.block || npc.age < 18 || npc.bond < needs.bond ||
     (progress?.trust ?? 0) < needs.trust || (progress && currentTurn(state) - progress.lastChapterTurn < needs.interval) ||
-    (!emperor && actionOnCooldown(state, `relationship:${npc.id}`))) return undefined;
-  if (emperor && stage >= 2 && state.consort.lastEmpMonth !== state.year * 12 + state.month) return undefined;
+    actionOnCooldown(state, `relationship:${npc.id}`)) return undefined;
   return chapters[stage];
 }
 
 export function promiseHint(state: GameState, id: string) {
+  if (id === 'emperor') return emperorBondHint(state);
   const progress = state.relationships[id];
   if (!progress?.committed || !ROMANCE_ROUTES[id]) return '';
   if (id === 'rom_minister' || id === 'rom_prince') return '彼此已有约定，办妥旧事后，宫变时可相助。';
@@ -53,7 +54,8 @@ export function promiseHint(state: GameState, id: string) {
 }
 
 export function relationshipEndings(state: GameState) {
-  return Object.entries(state.relationships).flatMap(([npcId, progress]) => {
+  return [...imperialEndingOptions(state), ...Object.entries(state.relationships).flatMap(([npcId, progress]) => {
+    if (npcId === 'emperor') return [];
     if (royalVowEligible(state, npcId)) {
       const name = state.npcs.find((entry) => entry.id === npcId)?.name ?? state.otherHeirs.find((entry) => entry.id === npcId)?.name;
       return [{ id: 'end_royal_vow', npcId, note: `你与${name}完成出宫的准备，决定结伴同游。` }];
@@ -62,13 +64,12 @@ export function relationshipEndings(state: GameState) {
     const special = npc && secretEnding(state, npc);
     if (special) return [special];
     const route = ROMANCE_ROUTES[npcId];
-    if (!npc || !route || !progress.committed || (npcId === 'emperor' ? !matchesEmperor(state) : !canSocializeWithNpc(state, npc))) return [];
+    if (!npc || !route || !progress.committed || !canSocializeWithNpc(state, npc)) return [];
     if (progress.trust < 8 || state.pc.suspicion >= 450 || state.crisis.active || state.pc.rankIdx >= 8 ||
-      (npcId !== 'emperor' && (npc.bond < 900 || npc.hostility >= 200))) return [];
+      (npc.bond < 900 || npc.hostility >= 200)) return [];
     const promise = state.storyHistory['promise_' + npcId];
     if (!promise && currentTurn(state) - progress.lastChapterTurn < 36) return [];
     const item = (id: string) => hasEndingItem(state, id);
-    if (npcId === 'emperor' && (state.pc.favor < 950 || state.pc.suspicion > 250 || !state.storyHistory.quiet_chamber)) return [];
     if (npcId === 'wen' && (!item('anti_fakedeath') || state.pc.silver < 550 || !state.storyHistory.wen_records)) return [];
     if (npcId === 'lu' && (!item('rare_map_escape') || state.pc.silver < 650 || !state.storyHistory.lu_gate)) return [];
     if (npcId === 'rom_concubine' && (state.queenState.holderNpcId !== 'pc' || !npc.allied ||
@@ -82,5 +83,5 @@ export function relationshipEndings(state: GameState) {
     const memory = promise?.result === 'shared' ? '那一日你们并肩应下的事，如今已有了回音。' :
       promise ? '从前只说给彼此听的话，终于可以兑现。' : '一年又一年，彼此都守住了那句诺言。';
     return [{ id, npcId, note: memory + '你选择此时与' + npc.name + '践行当日的约定。' }];
-  });
+  })];
 }

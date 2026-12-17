@@ -28,7 +28,7 @@ function choose(g: ReturnType<typeof useGameStore>, index: number) {
 describe('隐卷、缘簿与顾命', () => {
   it('未揭晓时只有空位，定约和隐卷解锁彼此独立，能从旧存档恢复', () => {
     const g = ready();
-    expect(endingCount).toBe(39);
+    expect(endingCount).toBe(41);
     expect(secretPages(g.collection)).toEqual(Array(14).fill(null));
     expect(bondPages(g.collection)).toEqual(Array(14).fill(null));
     g.state.relationships.concubine_shen = { stage: 2, trust: 8, lastChapterTurn: 12 };

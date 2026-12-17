@@ -1,3 +1,4 @@
+import { imperialContact, imperialBreach, rememberImperial } from './emperorBond';
 import { PALACE_STORIES } from '@/data/palaceStories';
 import { worldText } from './worldIdentity';
 import type { StoryResult } from '@/data/palaceStories';
@@ -97,8 +98,13 @@ export function recordStoryOutcome(state: GameState, id: string, result: StoryRe
   for (const npcId of storyCast(state, id)) {
     const npc = state.npcs.find((person) => person.id === npcId);
     if (!npc) continue;
+    if (npcId === 'emperor') {
+      imperialContact(state, result !== 'pressure' && result !== 'withdraw');
+      if (result === 'pressure') imperialBreach(state, '御前共议被借来谋取私利，留下旧疑。');
+      else if (result !== 'withdraw') rememberImperial(state, 'story:' + id, result === 'secret' ? 'discretion' : result === 'proof' ? 'candor' : 'service');
+    }
     if (result === 'ally' || result === 'shared' || result === 'secret') {
-      deepenTrust(state, npcId);
+      if (npcId !== 'emperor') deepenTrust(state, npcId);
       if (npcId !== 'emperor') {
         npc.bond = Math.min(1000, npc.bond + 12);
         npc.hostility = Math.max(0, npc.hostility - 40);

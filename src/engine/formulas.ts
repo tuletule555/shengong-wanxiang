@@ -144,6 +144,8 @@ export function calcYangxinPassRate(state: GameState, extraBonus = 0): number {
   if (state.emp.persId === 'emp_ascetic') rate -= 10;
   if (state.emp.persId === 'emp_suspicious') rate -= 8;
   rate += getMaskMods(state).yangxin;
+  if(state.emp.health<450)rate*=state.emp.persId==='emp_weak'?0.6:0.8;
+  if(state.emp.persId==='emp_obsessive'&&state.pc.suspicion>=650)rate-=12;
   return Math.max(8, Math.min(98, rate));
 }
 

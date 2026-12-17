@@ -1,4 +1,5 @@
 import type { ConsortState, FxRecord, GameState, NpcState, PregnancyState } from '@/types/game';
+import { ensureEmperorBond, readEmperorBond, imperialContact, imperialBreach } from './emperorBond';
 import { currentTurn, isActiveConsort } from './actionLimits';
 import { masks } from './appearances';
 import { addMaskCrack, applyFx, getMaskMods } from './formulas';
@@ -22,6 +23,8 @@ export function matchesEmperor(state: GameState, gender = state.pc.gender): bool
 }
 
 export function audienceBlock(state: GameState): string {
+  if(state.terminal || state.pc.health<=0)return '本世已无法再赴御前。';
+  if(state.emp.health<=0)return '龙体危重，此时暂停通传。';
   if(state.emp.deceased)return '国丧期间不再通传召寝。';
   if (state.pc.rankIdx >= 8) return '尊为太后或女帝，已无须按妃嫔礼制通传。';
   if (state.crisis.active) return '危机期间须经当前御前大案求见。';
@@ -30,7 +33,7 @@ export function audienceBlock(state: GameState): string {
 }
 
 function canAttend(state: GameState, turn: number): boolean {
-  return !state.terminal && !state.crisis.active && state.pc.rankIdx < 8 && !state.emp.deceased && state.pc.health > 0 && state.pc.age >= 18 && state.emp.age >= 18
+  return !state.terminal && !state.crisis.active && state.pc.rankIdx < 8 && !state.emp.deceased && state.pc.health > 0 && state.emp.health > 0 && state.pc.age >= 18 && state.emp.age >= 18
     && state.consort.attendedTurn !== turn && matchesEmperor(state);
 }
 
@@ -68,6 +71,7 @@ function tabletWeight(s: GameState, p: GameState['pc']) {
 }
 
 function competitors(s: GameState) {
+  if (readEmperorBond(s).exclusive === 'active') return [];
   return s.npcs.flatMap(n => {
     const p = s.court.actors[n.id]?.profile;
     if (!isActiveConsort(s, n, true) || n.age < 18 || !matchesEmperor(s, p?.gender ?? n.gender ?? 'female')) return [];
@@ -82,6 +86,9 @@ function tabletShare(state: GameState, others = competitors(state)) {
   if (state.consort.incenseBoost) weight += 8;
   if (state.servants.some(s => !s.deceased && s.id === 'sv_fuan' && s.loyalty >= 60)) weight += 6;
   if (state.emp.persId === 'emp_obsessive' && pc.favor >= 750) weight *= 1.55;
+  const bond=readEmperorBond(state),trust=state.relationships.emperor?.trust??0;
+  if(trust>=6&&bond.breaches===0)weight+=state.emp.persId==='emp_obsessive'?16:6;
+  if(state.emp.persId==='emp_playboy'&&currentTurn(state)-bond.lastMeaningful>12)weight*=0.8;
   weight = Math.max(1, weight + getMaskMods(state).tablet);
   return weight / (weight + others.reduce((sum, row) => sum + row.weight, 0));
 }
@@ -195,7 +202,7 @@ export function offerAudienceStay(state: GameState, reply: AudienceReply, rng: (
   const turn = currentTurn(state);
   if (state.consort.audienceTurn !== turn || state.consort.audienceResolvedTurn === turn) return false;
   state.consort.audienceResolvedTurn = turn;
-  if (state.consort.summoned || !canAttend(state, turn)) return false;
+  if (state.consort.summoned || state.consort.tabletId && state.consort.tabletId !== 'pc' || !canAttend(state, turn)) return false;
   const interest = imperialInterest(state, turn);
   const pc = state.pc;
   const affinity = clamp(0.13 + pc.favor * 0.0006 + pc.beauty * 0.0002
@@ -240,6 +247,7 @@ export function resolveConsortStay(state: GameState, rng: () => number = Math.ra
     prestige: repeatedThisMonth ? 0 : 2,
     mood: 4
   };
+  imperialContact(state);
   if (state.pc.gender === 'female' && !state.pregnancy.active && !state.consort.avoidConceive) {
     const tea = state.items.find((item) => item.id === 'med_fertility_tea' && item.qty > 0);
     if (tea) tea.qty--;
@@ -256,7 +264,7 @@ export function resolveConsortStay(state: GameState, rng: () => number = Math.ra
 }
 
 export function accuseConsort(state: GameState, npc: NpcState, throughEunuch: boolean, rng: () => number = Math.random) {
-  if (!isActiveConsort(state, npc)) return null;
+  if (!isActiveConsort(state, npc) || state.emp.deceased || ensureEmperorBond(state).petition) return null;
   const actor = state.court.actors[npc.id];
   const fact = state.court.facts.find((entry) => entry.actor === npc.id && (entry.kind === 'attack' || entry.hostile) &&
     state.court.playerEvidence.includes(entry.id) && !state.court.usedEvidence.includes(entry.id));
@@ -270,6 +278,28 @@ export function accuseConsort(state: GameState, npc: NpcState, throughEunuch: bo
   if (fact) state.court.usedEvidence.push(fact.id);
   else if (unusedDirt) state.consort.reportedDirt.push(npc.id);
   const hit = rng() * 100 < rate;
+  const deliberates = ['emp_suspicious','emp_kind','emp_disguised','emp_fierce','emp_miser','emp_filial'].includes(state.emp.persId);
+  if (!evidence) imperialBreach(state, '在御前指摘他人却未能提供可核实的实据。');
+  imperialContact(state);
+  if (deliberates) {
+    const tones: Record<string,string> = {
+      emp_suspicious:'御前分别传问经手人，核验原件。',
+      emp_kind:'御前先听双方陈述，再区分责任与牵连。',
+      emp_disguised:'材料密封交查，未在席间提前透露追查对象。',
+      emp_fierce:'御前先令看守涉事材料，限三旬核实，不即刻定罪。',
+      emp_miser:'御前先追查款物流向与实际损失。',
+      emp_filial:'御前将家礼与公议分开，请有司据实回话。'
+    };
+    const tone=tones[state.emp.persId];
+    const procedure=state.emp.persId==='emp_kind'?'mercy':state.emp.persId==='emp_fierce'?'decision':
+      state.emp.persId==='emp_miser'?'accounts':state.emp.persId==='emp_filial'?'family':
+      state.emp.persId==='emp_disguised'?'discretion':'evidence';
+    const duration=procedure==='discretion'?6:procedure==='decision'?1:3;
+    const verified=hit&&(!['mercy','evidence','discretion'].includes(procedure)||evidence);
+    ensureEmperorBond(state).petition={target:npc.id,due:currentTurn(state)+duration,hit:verified,evidence,
+      loss:procedure==='mercy'?70:evidence?100:50,tone,procedure};
+    return { hit:false, pending:true, message:tone+duration+'旬后回报。', fx:{} as FxRecord };
+  }
   if (hit) {
     const loss = evidence ? 100 : 50;
     if (actor) {

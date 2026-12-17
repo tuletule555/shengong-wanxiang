@@ -1,3 +1,4 @@
+import { tickEmperorBond } from '@/engine/emperorBond';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actionOnCooldown, lockAction } from '@/engine/actionLimits';
@@ -69,6 +70,7 @@ describe('御前与可重复收益', () => {
     expect(store.state.ap).toBe(2);
     expect(store.activeSheet).toBeNull();
 
+    store.state.month += 2;
     store.state.xun = 1;
     store.state.emp.orientation = 'both';
     store.tryImperialAudience();
@@ -119,9 +121,15 @@ describe('御前与可重复收益', () => {
     state.pc.suspicion = 100;
     actor.profile.favor = 650;
     rival.dirtHeld = true;
-    expect(accuseConsort(state, rival, false, () => 0.5)?.hit).toBe(true);
+    expect(accuseConsort(state, rival, false, () => 0.5)?.pending).toBe(true);
+    expect(actor.profile.favor).toBe(650);
+    expect(accuseConsort(state, rival, false, () => 0.5)).toBeNull();
+    state.month++;
+    tickEmperorBond(state);
     expect(actor.profile.favor).toBe(550);
-    expect(accuseConsort(state, rival, false, () => 0.5)?.hit).toBe(false);
+    expect(accuseConsort(state, rival, false, () => 0.5)?.pending).toBe(true);
+    state.month++;
+    tickEmperorBond(state);
     expect(actor.profile.favor).toBe(550);
     actor.status = 'exiled';
     expect(accuseConsort(state, rival, false, () => 0)).toBeNull();
