@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, watch } from 'vue';
 import { getBgUrl } from '@/data/assets';
+import { MAP_LOCATIONS } from '@/data/map';
 import { AudioEngine } from '@/services/audio';
 import { useGameStore } from '@/stores/gameStore';
 import BottomDock from './components/BottomDock.vue';
@@ -23,7 +24,16 @@ import SetupView from './views/SetupView.vue';
 import TitleView from './views/TitleView.vue';
 
 const store = useGameStore();
-const bgSrc = computed(() => getBgUrl(store.bgKey));
+const bgSrc = computed(() => {
+  const { tab, setupStep, mapLevel, mapZone, selectedLocId } = store.state;
+  if (tab === 'setup') return getBgUrl(setupStep === 2 ? 'palace_hall' : 'chamber');
+  if (tab === 'map') {
+    const location = MAP_LOCATIONS.find((entry) => entry.id === selectedLocId);
+    if (mapLevel === 2 && location) return getBgUrl(location.subBg || location.bg);
+    return getBgUrl(mapZone === 'outer' ? 'submap_street' : 'map');
+  }
+  return getBgUrl(store.bgKey);
+});
 
 function onResize() {
   store.windowWidth = window.innerWidth;
@@ -57,15 +67,14 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div id="app-shell">
+  <div id="app-shell" class="app-shell">
     <!-- 全屏自适应背景层 -->
     <img
       v-if="!store.bgHidden"
       id="global-bg"
       :src="bgSrc"
       alt=""
-      class="absolute inset-0 w-full h-full object-cover z-0 transition-opacity duration-300"
-      :class="store.state.tab === 'title' ? 'anim-kenburns' : ''"
+      class="absolute inset-0 w-full h-full object-cover z-0 transition-opacity duration-500 pointer-events-none select-none"
     />
     <div
       v-if="!store.bgHidden"

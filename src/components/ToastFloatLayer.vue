@@ -10,14 +10,14 @@ const store = useGameStore();
     <div
       v-for="f in store.floats"
       :key="f.id"
-      class="px-3 py-1 rounded-full cream-card text-xs font-bold anim-float"
+      class="px-3 py-1 rounded-full cream-card text-xs font-bold anim-float-stat"
     >
       {{ f.text }}
     </div>
   </div>
 
   <!-- 轻提示 Toast -->
-  <div class="absolute top-16 sm:top-20 inset-x-0 z-50 pointer-events-none flex flex-col items-center gap-1.5 px-4">
+  <div id="toast-box" class="absolute top-16 @sm:top-20 inset-x-0 z-50 pointer-events-none flex flex-col items-center gap-1.5 px-4">
     <div
       v-for="t in store.toasts"
       :key="t.id"

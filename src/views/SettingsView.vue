@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { ArrowLeft, ChevronRight } from 'lucide-vue-next';
+import { BookOpen, ChevronLeft, ChevronRight, Cpu, Crown, Palette, Play, Save, ScrollText, SlidersHorizontal } from 'lucide-vue-next';
 import { API_PROVIDERS, PROTOCOLS } from '@/data/apiProviders';
 import { ENDINGS } from '@/data/events';
 import { computeRunAchievements } from '@/engine/progression';
@@ -10,6 +10,16 @@ import type { ApiProfile, BgmTrackId, FontSizeMode, LayoutMode, SavesMap, ThemeM
 
 const store = useGameStore();
 const pc = computed(() => store.isPcMode);
+const menuIcons: Record<string, typeof BookOpen> = {
+  history: ScrollText,
+  action_manual: BookOpen,
+  action_retire: Crown,
+  action_prologue: Play,
+  saves: Save,
+  style: Palette,
+  general: SlidersHorizontal,
+  api: Cpu
+};
 const currentAchs = computed(() => computeRunAchievements(store.state, store.state.lastEndingId));
 const themeNameMap: Record<ThemeMode, string> = {
   light: '宣纸青玉',
@@ -60,6 +70,7 @@ const groups = computed(() => [
 ]);
 
 const isL2Mobile = computed(() => !pc.value && store.state.settingsLevel === 2);
+const activeMenu = computed(() => groups.value.flatMap((group) => group.items).find((item) => item.id === store.state.settingsTab));
 const editingProfile = ref<ApiProfile | null>(null);
 const showKey = ref(false);
 
@@ -152,39 +163,43 @@ const slotDefs: { key: keyof SavesMap; title: string }[] = [
 <template>
   <div class="modern-settings-page flex-1 min-h-0 flex flex-col overflow-hidden">
     <!-- 顶栏 -->
-    <div class="modern-header px-5 py-3.5 flex items-center justify-between shrink-0 border-b border-[var(--set-divider)]">
-      <button class="flex items-center gap-1.5 text-xs font-semibold" @click="goBack">
-        <ArrowLeft class="w-4 h-4" />
-        <span>{{ isL2Mobile ? '设置列表' : '返回游戏' }}</span>
+    <div class="modern-header settings-header px-4 py-3.5 shrink-0">
+      <button class="justify-self-start px-2.5 py-1 rounded-full modern-btn-soft flex items-center gap-0.5 text-xs font-semibold whitespace-nowrap" @click="goBack">
+        <ChevronLeft class="w-4 h-4" />
+        <span>{{ isL2Mobile ? '系统设置' : '返回' }}</span>
       </button>
-      <div class="font-serif-cn font-bold text-sm tracking-wider">系统设置与档案中心</div>
-      <div class="w-16" />
+      <div class="font-serif-cn font-bold text-[15px] text-center tracking-wider">{{ isL2Mobile ? activeMenu?.label : '系统设置' }}</div>
     </div>
 
-    <div class="flex-1 min-h-0 flex overflow-hidden">
-      <!-- 左侧极简菜单（无图标方框） -->
+    <div class="flex-1 min-h-0 flex max-w-5xl mx-auto w-full overflow-hidden">
       <aside
         v-if="pc || !isL2Mobile"
-        class="overflow-y-auto thin-scroll p-4 space-y-5"
-        :class="pc ? 'w-[300px] border-r border-[var(--set-divider)] shrink-0' : 'flex-1'"
+        class="overflow-y-auto thin-scroll p-4 space-y-4"
+        :class="pc ? 'w-64 border-r border-[var(--set-divider)] shrink-0' : 'flex-1'"
       >
         <div v-for="g in groups" :key="g.title" class="space-y-1.5">
           <div class="px-2 text-[11px] font-semibold modern-sub">{{ g.title }}</div>
-          <div class="modern-card rounded-2xl overflow-hidden divide-y divide-[var(--set-divider)]">
+          <div :class="pc ? 'space-y-1' : 'modern-card modern-divider rounded-2xl overflow-hidden'">
             <button
               v-for="item in g.items"
               :key="item.id"
-              class="w-full px-3.5 py-3 text-left flex items-center justify-between gap-2 transition hover:bg-black/5"
-              :class="pc && store.state.settingsTab === item.id ? 'bg-[var(--set-accent-soft)]' : ''"
+              class="w-full text-left flex items-center justify-between gap-2 transition"
+              :class="[
+                pc ? 'px-3 py-2.5 rounded-2xl' : 'p-3.5',
+                pc && store.state.settingsTab === item.id ? 'modern-btn-primary' : 'hover:bg-[var(--set-soft-bg)]'
+              ]"
               @click="selectMenuItem(item.id)"
             >
-              <div class="min-w-0">
-                <div class="text-xs font-semibold truncate">{{ item.label }}</div>
-                <div class="text-[10.5px] modern-sub truncate mt-0.5">{{ item.desc }}</div>
+              <div class="min-w-0 flex items-center gap-2.5">
+                <component :is="menuIcons[item.id]" class="w-4 h-4 shrink-0" :class="pc ? '' : 'modern-accent-text'" />
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold truncate">{{ item.label }}</div>
+                  <div class="text-[10.5px] opacity-75 truncate mt-0.5">{{ pc ? item.badge : item.desc }}</div>
+                </div>
               </div>
               <div class="flex items-center gap-1 shrink-0">
-                <span class="text-[10.5px] modern-sub">{{ item.badge }}</span>
-                <ChevronRight class="w-3.5 h-3.5 modern-sub" />
+                <span v-if="!pc" class="px-2 py-0.5 rounded-full modern-btn-soft text-[10px]">{{ item.badge }}</span>
+                <ChevronRight class="w-3.5 h-3.5 opacity-60" />
               </div>
             </button>
           </div>
@@ -192,8 +207,9 @@ const slotDefs: { key: keyof SavesMap; title: string }[] = [
       </aside>
 
       <!-- 右侧详情区 -->
-      <section v-if="pc || isL2Mobile" class="flex-1 min-h-0 overflow-y-auto thin-scroll p-4 sm:p-6">
+      <section v-if="pc || isL2Mobile" class="flex-1 min-w-0 min-h-0 overflow-y-auto thin-scroll p-4 @sm:p-6">
         <div class="max-w-2xl mx-auto space-y-4 text-xs">
+          <h2 v-if="pc" class="pb-2 border-b border-[var(--set-divider)] font-serif-cn font-bold text-lg">{{ activeMenu?.label }}</h2>
           <!-- 历世史册与成就（纯览） -->
           <template v-if="store.state.settingsTab === 'history'">
             <div class="modern-card rounded-2xl p-4 space-y-3">
@@ -243,7 +259,7 @@ const slotDefs: { key: keyof SavesMap; title: string }[] = [
                 <span class="font-serif-cn font-bold text-sm">存档槽位管理（4 槽 + JSON）</span>
                 <div class="flex gap-1.5">
                   <button class="px-3 py-1.5 rounded-xl modern-btn-soft font-semibold" @click="downloadSave">导出 JSON</button>
-                  <button class="px-3 py-1.5 rounded-xl modern-btn-primary font-semibold" @click="store.openSheet('import_json')">导入 JSON</button>
+                  <button class="px-3 py-1.5 rounded-xl modern-btn-primary font-semibold" @click="store.openSheet('import_json', {}, true)">导入 JSON</button>
                 </div>
               </div>
               <div
@@ -433,12 +449,12 @@ const slotDefs: { key: keyof SavesMap; title: string }[] = [
               <!-- 编辑表单 -->
               <div v-if="editingProfile" class="p-3.5 rounded-2xl border border-[var(--set-border)] space-y-2.5">
                 <div class="font-bold">编辑接口配置 · {{ editingProfile.name }}</div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
                   <input v-model="editingProfile.name" placeholder="配置名称" class="px-3 py-2 rounded-xl bg-[var(--set-input-bg)] border border-[var(--set-border)]" />
                   <select v-model="editingProfile.protocol" class="px-3 py-2 rounded-xl bg-[var(--set-input-bg)] border border-[var(--set-border)]">
                     <option v-for="pr in PROTOCOLS" :key="pr.id" :value="pr.id">{{ pr.label }}</option>
                   </select>
-                  <input v-model="editingProfile.baseUrl" placeholder="Base URL" class="px-3 py-2 rounded-xl bg-[var(--set-input-bg)] border border-[var(--set-border)] sm:col-span-2" />
+                  <input v-model="editingProfile.baseUrl" placeholder="Base URL" class="px-3 py-2 rounded-xl bg-[var(--set-input-bg)] border border-[var(--set-border)] @sm:col-span-2" />
                   <input v-model="editingProfile.model" placeholder="模型名称" class="px-3 py-2 rounded-xl bg-[var(--set-input-bg)] border border-[var(--set-border)]" />
                   <div class="flex gap-1">
                     <input
@@ -459,7 +475,7 @@ const slotDefs: { key: keyof SavesMap; title: string }[] = [
               <!-- 14 家快速预设 -->
               <div class="space-y-1.5 pt-2">
                 <div class="font-bold">快速新增预设供应商（14 家）</div>
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                <div class="grid grid-cols-2 @sm:grid-cols-3 gap-1.5">
                   <button
                     v-for="pv in API_PROVIDERS"
                     :key="pv.id"
@@ -483,3 +499,12 @@ const slotDefs: { key: keyof SavesMap; title: string }[] = [
     </div>
   </div>
 </template>
+
+<style scoped>
+.settings-header {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  align-items: center;
+  gap: 6px;
+}
+</style>

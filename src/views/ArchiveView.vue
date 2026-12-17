@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { getHeadUrl } from '@/data/assets';
-import { getChildSprite, getChildStageInfo, getLocName, getOrientationLabel, getRomanceStage } from '@/engine/formulas';
+import { ChevronRight } from 'lucide-vue-next';
+import { getHeadUrl, getSpriteUrl } from '@/data/assets';
+import { getChildSprite, getChildStageInfo, getOrientationLabel, getRomanceStage } from '@/engine/formulas';
 import { ROMANCE_ROUTES } from '@/data/rosters';
 import { useGameStore } from '@/stores/gameStore';
-import type { ArchiveSubTab, HeirState } from '@/types/game';
+import type { ArchiveSubTab, HeirState, NpcState } from '@/types/game';
 
 const store = useGameStore();
 store.ensureWorldRosters();
@@ -24,6 +25,23 @@ const filteredNpcs = computed(() => {
   const f = store.state.npcFilter;
   return store.state.npcs.filter((n) => f === 'all' || n.group === f);
 });
+const selectedNpc = computed(() =>
+  filteredNpcs.value.find((npc) => npc.id === store.state.selectedArchiveId) || filteredNpcs.value[0]
+);
+
+function openNpc(npc: NpcState) {
+  store.sfx('click');
+  store.openSheet('npc_detail', { npcId: npc.id });
+}
+
+function selectNpc(npc: NpcState) {
+  if (!pc.value || selectedNpc.value?.id === npc.id) {
+    openNpc(npc);
+    return;
+  }
+  store.sfx('click');
+  store.state.selectedArchiveId = npc.id;
+}
 
 const factions = ['全部', '清流文臣', '军功武勋', '钱粮御史', '宗室礼部', '刑律藩镇'];
 const filteredOfficials = computed(() =>
@@ -99,7 +117,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
         <button
           v-for="t in subTabs"
           :key="t.id"
-          class="px-3.5 py-1.5 rounded-full text-xs font-serif-cn transition"
+          class="px-2.5 py-1.5 rounded-full text-xs font-serif-cn whitespace-nowrap transition"
           :class="store.state.archiveTab === t.id ? 'cream-card font-bold' : 'ink-card'"
           @click="store.sfx('click'); store.state.archiveTab = t.id"
         >
@@ -143,9 +161,12 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
         </button>
       </div>
 
-      <div class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1">
+      <div
+        class="flex-1 min-h-0"
+        :class="pc && store.state.npcViewMode === 'list' ? 'grid grid-cols-2 gap-4 overflow-hidden' : 'overflow-y-auto thin-scroll'"
+      >
         <!-- 恩怨图谱视图 -->
-        <div v-if="store.state.npcViewMode === 'grudges'" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+        <div v-if="store.state.npcViewMode === 'grudges'" class="grid grid-cols-1 @sm:grid-cols-2 gap-2.5 text-xs">
           <div
             v-for="n in filteredNpcs.filter((x) => x.unlocked)"
             :key="n.id"
@@ -169,40 +190,60 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
           </div>
         </div>
 
-        <!-- 标准名册卡片网格 -->
-        <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+        <div v-else class="min-h-0 overflow-y-auto thin-scroll pr-1 space-y-1.5 text-xs">
           <button
             v-for="n in filteredNpcs"
             :key="n.id"
-            class="ink-card-strong rounded-2xl p-3 text-left flex items-center gap-3 hover:bg-white/10 transition"
-            @click="store.sfx('click'); store.openSheet('npc_detail', { npcId: n.id })"
+            class="w-full rounded-2xl p-2.5 text-left flex items-center gap-3 transition"
+            :class="pc && selectedNpc?.id === n.id ? 'cream-card' : 'ink-card-strong hover:bg-white/10'"
+            @click="selectNpc(n)"
           >
             <img
               :src="getHeadUrl(n.sprite)"
-              :alt="n.name"
-              class="w-13 h-13 rounded-2xl object-cover border border-[#DFC793]/60 shrink-0"
+              alt=""
+              class="w-12 h-12 rounded-full object-cover border-2 border-[#DFC793] bg-[#FBF4E4] shrink-0"
               :class="!n.unlocked ? 'grayscale opacity-60' : ''"
             />
             <div class="min-w-0 flex-1 space-y-1">
-              <div class="flex items-center justify-between gap-1">
-                <span class="font-serif-cn font-bold text-sm truncate text-[#FAF7F0]">{{ n.name }}</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-white/10 shrink-0">
-                  {{ getLocName(n.loc) }}
-                </span>
+              <div class="flex items-center gap-1.5">
+                <span class="font-serif-cn font-bold text-xs truncate">{{ n.name }}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-[#FBF4E4] text-[#1E423A] truncate">{{ n.title }}</span>
               </div>
-              <div class="text-[10.5px] text-[#F5DC9F] truncate">{{ n.title }} · {{ n.age }}岁</div>
-              <div class="flex items-center gap-2 text-[10.5px]">
-                <span class="text-[#7CE3CC]">好感 {{ n.id === 'emperor' ? store.state.pc.favor : n.bond }}</span>
-                <span v-if="n.hostility > 0" class="text-rose-300">敌意 {{ n.hostility }}</span>
-                <span v-if="n.dirtHeld" class="px-1.5 rounded bg-amber-500/25 text-amber-200">握把柄</span>
+              <div class="truncate text-[11px] opacity-80">
+                {{ n.personality }} · {{ n.age }}岁 · 好感 {{ n.id === 'emperor' ? store.state.pc.favor : n.bond }} · 敌意 {{ n.hostility }}
               </div>
-              <div v-if="ROMANCE_ROUTES[n.id]" class="text-[10px] text-[#E7D4A8] truncate">
+              <div v-if="ROMANCE_ROUTES[n.id]" class="text-[10px] opacity-80 truncate">
                 攻略阶段 {{ getRomanceStage(n.id === 'emperor' ? store.state.pc.favor : n.bond).idx }}/4 ·
                 {{ ROMANCE_ROUTES[n.id].endName }}
               </div>
             </div>
+            <ChevronRight class="w-4 h-4 opacity-60 shrink-0" />
           </button>
         </div>
+        <aside
+          v-if="pc && store.state.npcViewMode === 'list' && selectedNpc"
+          class="ink-card-strong rounded-3xl p-4 min-h-0 overflow-y-auto thin-scroll space-y-3"
+        >
+          <div class="flex items-center gap-4">
+            <div class="portrait-stage w-30 h-40 rounded-2xl flex items-end justify-center overflow-hidden shrink-0">
+              <img :src="getSpriteUrl(selectedNpc.sprite)" alt="" class="h-[96%] object-contain object-bottom" />
+            </div>
+            <div class="min-w-0 text-xs space-y-1.5">
+              <h2 class="font-serif-cn font-bold text-lg text-[#F5DC9F]">{{ selectedNpc.name }}</h2>
+              <p class="opacity-85">{{ selectedNpc.title }} · {{ selectedNpc.age }}岁 · {{ selectedNpc.personality }}</p>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="px-2 py-1 rounded-xl bg-white/15">好感 {{ selectedNpc.id === 'emperor' ? store.state.pc.favor : selectedNpc.bond }}</span>
+                <span class="px-2 py-1 rounded-xl bg-white/15">敌意 {{ selectedNpc.hostility }}</span>
+              </div>
+              <p class="opacity-85 leading-relaxed">{{ selectedNpc.bio }}</p>
+            </div>
+          </div>
+          <div v-if="selectedNpc.dirtHeld" class="p-3 rounded-2xl bg-black/25 border border-[#DFC793]/25 text-xs">
+            <p class="text-[#F5DC9F] font-semibold">已掌握的把柄</p>
+            <p class="opacity-85 mt-1">{{ selectedNpc.secret }}</p>
+          </div>
+          <button class="w-full py-2.5 rounded-full cream-card text-xs font-bold" @click="openNpc(selectedNpc)">查看详情与互动</button>
+        </aside>
       </div>
     </div>
 
@@ -220,7 +261,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
         </button>
       </div>
 
-      <div class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+      <div class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 grid grid-cols-1 @sm:grid-cols-2 @lg:grid-cols-3 gap-2.5 text-xs">
         <button
           v-for="o in filteredOfficials"
           :key="o.id"
@@ -263,7 +304,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
         <span class="text-[11px] opacity-80">收买度 ≥ 60 自动转为暗桩解锁特权</span>
       </div>
 
-      <div class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+      <div class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 grid grid-cols-1 @sm:grid-cols-2 @lg:grid-cols-3 gap-2.5 text-xs">
         <button
           v-for="s in filteredPalaceServants"
           :key="s.id"
@@ -314,8 +355,8 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
             </button>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-            <div class="md:col-span-4 flex items-center gap-3 p-2.5 rounded-2xl bg-black/25">
+          <div class="grid grid-cols-1 @md:grid-cols-12 gap-3 items-center">
+            <div class="@md:col-span-4 flex items-center gap-3 p-2.5 rounded-2xl bg-black/25">
               <img
                 :src="getHeadUrl(getChildSprite(selectedChild))"
                 class="w-14 h-14 rounded-2xl object-cover border border-[#DFC793]"
@@ -330,8 +371,8 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
               </div>
             </div>
 
-            <div class="md:col-span-8 space-y-2">
-              <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center text-[10.5px]">
+            <div class="@md:col-span-8 space-y-2">
+              <div class="grid grid-cols-3 @sm:grid-cols-6 gap-1.5 text-center text-[10.5px]">
                 <div class="p-1.5 rounded-xl bg-black/25">健康<br /><b>{{ selectedChild.health }}</b></div>
                 <div class="p-1.5 rounded-xl bg-black/25">才学<br /><b>{{ selectedChild.talent }}</b></div>
                 <div class="p-1.5 rounded-xl bg-black/25">德行<br /><b>{{ selectedChild.virtue }}</b></div>
@@ -354,7 +395,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
       <!-- 5 位他宫皇子与公主 -->
       <div class="ink-card-strong rounded-2xl p-3.5 space-y-2.5">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">他宫皇嗣与宗室子嗣（5 位 · 支持亲近/过继）</div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+        <div class="grid grid-cols-1 @sm:grid-cols-2 @lg:grid-cols-3 gap-2">
           <button
             v-for="h in store.state.otherHeirs"
             :key="h.id"

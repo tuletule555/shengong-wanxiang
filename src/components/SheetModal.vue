@@ -75,13 +75,13 @@ function onBackdropClick(e: MouseEvent) {
     v-if="sheet"
     id="sheet-overlay"
     class="absolute inset-0 z-50 bg-black/55 backdrop-blur-sm flex justify-center p-2.5"
-    :class="store.isPcMode ? 'items-center p-6' : 'items-end'"
+    :class="store.isPcMode ? 'items-center' : 'items-end'"
     @click="onBackdropClick"
   >
     <div
       id="sheet-box"
-      class="w-full parchment-sheet rounded-[26px] flex flex-col overflow-hidden anim-sheet"
-      :class="store.isPcMode ? 'max-w-[660px] max-h-[84%]' : 'max-w-[540px] max-h-[86%]'"
+      class="w-full max-w-[540px] max-h-[86%] rounded-[26px] flex flex-col overflow-hidden anim-sheet"
+      :class="sheet.modern ? 'modern-sheet shadow-2xl' : 'parchment-sheet'"
     >
       <ChamberSheets v-if="chamberSet.has(sheet.name)" />
       <ArchiveSheets v-else-if="archiveSet.has(sheet.name)" />

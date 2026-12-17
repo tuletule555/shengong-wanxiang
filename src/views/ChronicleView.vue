@@ -40,7 +40,7 @@ const spyCount = computed(() => store.state.palaceServants.filter((s) => s.isSpy
         </span>
       </div>
 
-      <div class="grid grid-cols-2 gap-2" :class="pc ? 'md:grid-cols-4' : ''">
+      <div class="grid grid-cols-2 gap-2" :class="pc ? '@md:grid-cols-4' : ''">
         <div class="p-2.5 rounded-xl bg-black/25 border border-[#DFC793]/20">
           <div class="text-[10px] opacity-75">帝王暴戾指数</div>
           <div class="font-bold text-sm mt-0.5" :class="store.state.emp.tyranny >= 55 ? 'text-rose-300' : 'text-[#7CE3CC]'">
@@ -85,36 +85,37 @@ const spyCount = computed(() => store.state.palaceServants.filter((s) => s.isSpy
         </div>
       </div>
 
-      <div class="p-2.5 rounded-xl bg-black/25 border border-[#DFC793]/20 text-[11px]">
-        <span class="text-[#F5DC9F] font-bold">本旬六宫风声：</span>{{ store.state.xunRumor }}
+      <div class="p-2.5 rounded-xl bg-black/25 border border-[#DFC793]/20 text-[11px] flex flex-wrap items-center justify-between gap-1.5">
+        <p><span class="text-[#F5DC9F] font-bold">本旬六宫风声：</span>{{ store.state.xunRumor }}</p>
+        <span class="px-2 py-0.5 rounded-full bg-white/15 shrink-0">假面 {{ store.currentMask.name }}</span>
       </div>
     </div>
 
     <!-- 近期固定年节大典预告 -->
     <div v-if="upcoming.length" class="ink-card-strong rounded-2xl p-3.5 space-y-2 text-xs">
       <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">近期年节大典预告</div>
-      <div class="grid grid-cols-1 gap-2" :class="pc ? 'md:grid-cols-3' : ''">
-        <div
+      <div class="grid grid-cols-1 gap-2" :class="pc ? '@md:grid-cols-3' : ''">
+        <article
           v-for="ev in upcoming"
           :key="ev.id"
-          class="p-2.5 rounded-xl bg-black/25 border border-[#DFC793]/20 space-y-1"
+          class="p-2.5 rounded-xl bg-black/25 border border-[#DFC793]/20 flex items-center justify-between gap-1"
         >
-          <div class="flex items-center justify-between text-[10.5px]">
-            <span class="text-[#7CE3CC] font-bold">第{{ ev.year }}年{{ ev.month }}月</span>
-            <span class="opacity-70">{{ ev.tag.split(' · ')[0] }}</span>
+          <div class="min-w-0">
+            <div class="font-bold text-[#FAF7F0]">{{ ev.title }}</div>
+            <div class="text-[10px] opacity-70">{{ ev.tag.split(' · ')[0] }}</div>
           </div>
-          <div class="font-bold text-[#FAF7F0]">{{ ev.title }}</div>
-        </div>
+          <span class="px-2 py-0.5 rounded-full bg-[#F5DC9F]/15 text-[#F5DC9F] text-[10.5px] shrink-0">第{{ ev.year }}年{{ ev.month }}月</span>
+        </article>
       </div>
     </div>
 
     <!-- 紫禁编年史 -->
-    <div class="ink-card-strong rounded-2xl p-3.5 space-y-2 text-xs flex-1">
+    <div class="ink-card-strong rounded-2xl p-3.5 space-y-2 text-xs">
       <div class="flex items-center justify-between">
         <span class="font-serif-cn font-bold text-sm text-[#F5DC9F]">深宫编年史（{{ store.state.chronicles.length }} 条）</span>
         <span v-if="store.state.dynastyNote" class="text-[10.5px] text-[#7CE3CC]">{{ store.state.dynastyNote }}</span>
       </div>
-      <div class="space-y-2 max-h-[380px] overflow-y-auto thin-scroll pr-1">
+      <div class="space-y-1.5">
         <div
           v-for="(c, idx) in store.state.chronicles"
           :key="idx"

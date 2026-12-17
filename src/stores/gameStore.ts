@@ -201,9 +201,10 @@ export const useGameStore = defineStore('game', () => {
 
   const isPcMode = computed<boolean>(() => {
     const m = state.settings.layoutMode || 'auto';
+    if (windowWidth.value < 768) return false;
     if (m === 'pc') return true;
     if (m === 'mobile') return false;
-    return windowWidth.value >= 1024;
+    return windowWidth.value >= 960;
   });
 
   /** 修复原 HTML 原型遗漏 'chronicle' 导致宫志页丢失顶部 HUD 与导航栏的 Bug */
@@ -286,6 +287,12 @@ export const useGameStore = defineStore('game', () => {
     syncBgForTab(tab);
   }
 
+  function startSetup() {
+    state.setupStep = 1;
+    rollDestinyDraft(state.setupDraft);
+    setTab('setup');
+  }
+
   function openSettings() {
     sfx('click');
     if (state.tab !== 'settings') {
@@ -305,14 +312,15 @@ export const useGameStore = defineStore('game', () => {
 
   function syncBgForTab(tab: MainTab) {
     if (tab === 'title') updateBg('title', false);
-    else if (tab === 'load' || tab === 'setup') updateBg('garden', false);
+    else if (tab === 'load' || tab === 'setup') updateBg('chamber', false);
     else if (tab === 'settings') updateBg('chamber', true);
     else if (tab === 'map') updateBg('map', false);
+    else if (tab === 'schemes') updateBg('palace_hall', false);
     else if (tab === 'room') {
       const rm = state.activeRoom;
       if (rm === 'hospital') updateBg('hospital', false);
       else if (rm === 'cining') updateBg('cining', false);
-      else if (rm === 'blackmarket') updateBg('blackmarket', false);
+      else if (rm === 'blackmarket' || rm === 'eunuch' || rm === 'neiwufu') updateBg('blackmarket', false);
       else updateBg('chamber', false);
     } else {
       updateBg('chamber', false);
@@ -1248,10 +1256,7 @@ export const useGameStore = defineStore('game', () => {
   function restartFreshGame() {
     closeSheet();
     state.generation = 1;
-    state.setupStep = 1;
-    state.tab = 'setup';
-    syncBgForTab('setup');
-    sfx('click');
+    startSetup();
     showToast('已返回创角界面，可重新定制全新一周目人生！');
   }
 
@@ -1437,6 +1442,7 @@ export const useGameStore = defineStore('game', () => {
     toggleLayoutMode,
     updateBg,
     setTab,
+    startSetup,
     openSettings,
     returnFromSettings,
     syncBgForTab,

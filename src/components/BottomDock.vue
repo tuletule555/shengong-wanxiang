@@ -25,7 +25,7 @@ const activeId = computed(() => {
   <nav
     v-if="store.isInGameChrome && !store.isPcMode"
     id="bottom-dock"
-    class="relative z-20 px-3 pb-2.5 pt-1 shrink-0"
+    class="bottom-dock relative z-20 px-3 pb-2.5 pt-1 shrink-0"
   >
     <div class="ink-card-strong rounded-full px-2 py-1.5 flex items-center justify-around">
       <button
@@ -41,3 +41,9 @@ const activeId = computed(() => {
     </div>
   </nav>
 </template>
+
+<style scoped>
+.bottom-dock {
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+</style>

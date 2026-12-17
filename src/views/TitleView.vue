@@ -1,157 +1,151 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { BookOpen, FolderOpen, MonitorSmartphone, Play, Settings, Sparkles } from 'lucide-vue-next';
-import { ENDINGS } from '@/data/events';
+import { BookOpen, FolderOpen, MonitorSmartphone, Music, Settings, VolumeX } from 'lucide-vue-next';
+import { XUN_NAMES } from '@/data/items';
 import { useGameStore } from '@/stores/gameStore';
 
 const store = useGameStore();
-
-const latestSave = computed(() => {
-  const s = store.savesMap;
-  return s.auto || s.slot1 || s.slot2 || s.slot3 || null;
-});
-
-const petals = Array.from({ length: 12 }, (_, i) => ({
-  left: ((i * 9 + 4) % 94) + '%',
-  size: 7 + (i % 4) * 3 + 'px',
-  dur: 10 + (i % 5) * 2 + 's',
-  delay: -(i * 1.3) + 's',
-  gold: i % 2 === 0
-}));
+const latest = computed(() => store.savesMap.auto || store.savesMap.slot1 || store.savesMap.slot2 || store.savesMap.slot3);
+const continueLabel = computed(() => latest.value?.summary || `${store.state.era}${store.state.year}年${store.state.month}月${XUN_NAMES[store.state.xun]}`);
 
 function continueLatest() {
-  const s = store.savesMap;
-  const key = s.auto ? 'auto' : s.slot1 ? 'slot1' : s.slot2 ? 'slot2' : s.slot3 ? 'slot3' : null;
-  if (key) {
-    store.loadFromSlot(key);
-  } else {
-    store.setTab('chamber');
-  }
-}
-
-function startSetup() {
-  store.state.setupStep = 1;
-  store.setTab('setup');
-}
-
-function openSettings() {
-  store.openSettings();
+  const { auto, slot1, slot2, slot3 } = store.savesMap;
+  const key = auto ? 'auto' : slot1 ? 'slot1' : slot2 ? 'slot2' : slot3 ? 'slot3' : null;
+  if (key) store.loadFromSlot(key);
+  else store.setTab('chamber');
 }
 </script>
 
 <template>
-  <div class="flex-1 min-h-0 flex flex-col justify-between p-6 relative overflow-hidden">
-    <!-- 飘落金箔与桃花瓣 -->
-    <div class="absolute inset-0 overflow-hidden pointer-events-none z-0">
-      <span
-        v-for="(p, idx) in petals"
-        :key="idx"
-        class="petal"
-        :style="{
-          left: p.left,
-          width: p.size,
-          height: p.size,
-          animationDuration: p.dur,
-          animationDelay: p.delay,
-          background: p.gold
-            ? 'radial-gradient(circle, rgba(245,220,159,0.9), rgba(212,175,55,0.2))'
-            : 'radial-gradient(circle, rgba(255,212,218,0.85), rgba(240,150,170,0.18))'
-        }"
-      />
-    </div>
-
-    <div class="relative z-10 flex items-center justify-between">
-      <div class="px-3 py-1 rounded-full ink-card text-[11px] text-[#F5DC9F] font-serif-cn tracking-widest">
-        第 {{ store.state.generation || 1 }} 世 · {{ store.state.era }}朝 · 20 终局
-      </div>
+  <div class="title-view flex-1 min-h-0 flex flex-col overflow-hidden relative">
+    <span
+      v-for="i in 10"
+      :key="i"
+      class="petal"
+      :style="{ left: (i * 9 - 1) + '%', top: (-5 - (i % 3) * 8) + '%', animationDelay: (i * 0.7) + 's' }"
+      aria-hidden="true"
+    ></span>
+    <header class="relative z-10 px-4 pt-3.5 flex items-center justify-between gap-2 shrink-0">
+      <span class="px-3 py-1 rounded-full ink-card text-[11px] tracking-wide">{{ store.isPcMode ? 'PC 宽屏版' : '移动端竖屏' }}</span>
       <div class="flex items-center gap-1.5">
-        <button
-          class="px-3 py-1.5 rounded-full ink-card text-xs flex items-center gap-1"
-          @click="store.toggleLayoutMode()"
-        >
-          <MonitorSmartphone class="w-3.5 h-3.5" />
-          <span>{{ store.isPcMode ? '桌面端' : '移动端' }}</span>
+        <button v-if="store.windowWidth >= 768" class="px-3 py-1 rounded-full ink-card text-[11px] flex items-center gap-1" @click="store.toggleLayoutMode()">
+          <MonitorSmartphone class="w-3.5 h-3.5" />{{ store.isPcMode ? '切移动端' : '切 PC 端' }}
         </button>
-        <button
-          class="px-3 py-1.5 rounded-full ink-card text-xs flex items-center gap-1"
-          @click="openSettings"
-        >
-          <Settings class="w-3.5 h-3.5" />
-          <span>设置</span>
+        <button class="px-3 py-1 rounded-full ink-card text-[11px] flex items-center gap-1" @click="store.toggleBgm()">
+          <Music v-if="store.state.settings.bgmOn" class="w-3.5 h-3.5" />
+          <VolumeX v-else class="w-3.5 h-3.5" />
+          {{ store.state.settings.bgmOn ? '筝笛 · 开' : '乐声 · 关' }}
         </button>
       </div>
-    </div>
-
-    <div
-      class="relative z-10 my-auto text-center space-y-5"
-      :class="store.isPcMode ? 'max-w-xl mx-auto' : ''"
-    >
-      <div class="space-y-2">
-        <div class="text-xs tracking-[0.42em] text-[#F5DC9F]/90 uppercase">
-          SHENGONG WANXIANG · V3.0
+    </header>
+    <div class="title-stage">
+      <div class="title-copy">
+        <span class="inline-block px-3.5 py-1 rounded-full ink-card text-[11px] text-[#F5DC9F] tracking-widest">宫廷养成 · 自由权谋</span>
+        <h1 class="font-serif-cn font-bold text-[#FAF7F0]">深宫万象</h1>
+        <p class="text-xs text-[#FAF7F0]/90 tracking-[0.18em] leading-relaxed">红墙深处 · 步步惊心 · 命由己定</p>
+      </div>
+      <div class="title-actions">
+        <button class="title-action title-start cream-card font-serif-cn font-bold text-base tracking-widest" @click="store.startSetup()">
+          {{ store.isPcMode ? '开启新局 · 选秀创世' : '开启新局' }}
+        </button>
+        <button class="title-action title-continue ink-card-strong text-xs font-medium" @click="continueLatest">
+          继续游历（{{ continueLabel }}）
+        </button>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button class="title-action ink-card-strong flex items-center justify-center gap-1.5 text-xs" @click="store.setTab('load')">
+            <FolderOpen class="w-3.5 h-3.5" />读取存档
+          </button>
+          <button class="title-action ink-card-strong flex items-center justify-center gap-1.5 text-xs" @click="store.openSettings()">
+            <Settings class="w-3.5 h-3.5" />系统设置
+          </button>
         </div>
-        <h1 class="font-serif-cn font-bold text-5xl sm:text-6xl tracking-[0.22em] text-[#FAF7F0] drop-shadow-[0_6px_24px_rgba(0,0,0,0.75)]">
-          深宫万象
-        </h1>
-        <p class="font-serif-cn text-sm text-[#F5DC9F]/95 tracking-widest">
-          一入朱墙深似海 · 九重宫阙掌浮沉
-        </p>
-      </div>
-
-      <div
-        v-if="latestSave"
-        class="ink-card rounded-2xl px-4 py-2.5 text-xs text-left max-w-md mx-auto flex items-center justify-between gap-2"
-      >
-        <div class="min-w-0">
-          <div class="text-[10px] text-[#F5DC9F] font-bold">最近进度 · {{ latestSave.savedAt }}</div>
-          <div class="truncate text-[#FAF7F0]/90">{{ latestSave.summary }}</div>
+        <div class="flex items-center justify-center flex-wrap gap-x-3 gap-y-1">
+          <button v-if="latest" class="text-[11px] opacity-80" @click="store.setTab('chamber')">快速进入翠微宫</button>
+          <button class="flex items-center gap-1 text-[11px] opacity-80" @click="store.sfx('click'); store.openSheet('manual', { tab: 'endings' })">
+            <BookOpen class="w-3.5 h-3.5" />手册与结局图鉴
+          </button>
         </div>
-        <button
-          class="px-3.5 py-1.5 rounded-full cream-card text-xs font-bold shrink-0 flex items-center gap-1"
-          @click="continueLatest"
-        >
-          <Play class="w-3.5 h-3.5" />
-          <span>继续</span>
-        </button>
       </div>
-
-      <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
-        <button
-          class="w-full sm:w-auto px-8 py-3 rounded-full cream-card font-serif-cn font-bold text-sm tracking-widest shadow-xl hover:brightness-95 transition flex items-center justify-center gap-2"
-          @click="startSetup"
-        >
-          <Sparkles class="w-4 h-4" />
-          <span>全新入宫 · 自定义开局</span>
-        </button>
-        <button
-          class="w-full sm:w-auto px-6 py-3 rounded-full ink-card-strong font-serif-cn font-semibold text-sm text-[#FAF7F0] hover:bg-white/15 transition flex items-center justify-center gap-2"
-          @click="store.setTab('chamber')"
-        >
-          <Play class="w-4 h-4 text-[#7CE3CC]" />
-          <span>快速进入翠微宫</span>
-        </button>
-      </div>
-
-      <div class="flex items-center justify-center gap-2.5 pt-1 text-xs">
-        <button
-          class="px-4 py-2 rounded-full ink-card flex items-center gap-1.5 hover:bg-white/15 transition"
-          @click="store.setTab('load')"
-        >
-          <FolderOpen class="w-3.5 h-3.5 text-[#F5DC9F]" />
-          <span>读取存档</span>
-        </button>
-        <button
-          class="px-4 py-2 rounded-full ink-card flex items-center gap-1.5 hover:bg-white/15 transition"
-          @click="store.sfx('click'); store.openSheet('manual', { tab: 'endings' })"
-        >
-          <BookOpen class="w-3.5 h-3.5 text-[#F5DC9F]" />
-          <span>手册与结局图鉴 ({{ store.state.unlockedEndings.length }}/{{ ENDINGS.length }})</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="relative z-10 text-center text-[11px] text-[#FAF7F0]/70 font-serif-cn tracking-wider">
-      全量 139 项古风音画资产 · 16 前朝百官 · 9 条专属攻略线 · 二周目真实王朝传承
     </div>
   </div>
 </template>
+
+<style scoped>
+.title-stage {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(12px, 5dvh, 40px) 24px;
+  gap: 10px;
+}
+.title-copy {
+  margin-top: clamp(4px, 5dvh, 48px);
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.title-copy h1 {
+  font-size: clamp(34px, 12cqi, 48px);
+  line-height: 1.12;
+  letter-spacing: .2em;
+  padding-inline-start: .2em;
+  text-shadow: 0 4px 18px rgb(0 0 0 / 65%);
+}
+.title-actions {
+  width: min(100%, 310px);
+  display: grid;
+  gap: 10px;
+}
+.title-action {
+  min-width: 0;
+  border-radius: 999px;
+  padding: 10px 8px;
+}
+.title-action:hover {
+  filter: brightness(1.06);
+}
+.title-start { padding-block: 13px; }
+.title-continue {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 12px;
+}
+body.is-pc .title-stage {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: 32px;
+  padding-inline: clamp(24px, 4.2cqi, 56px);
+}
+body.is-pc .title-copy {
+  margin: 0;
+  text-align: left;
+  justify-items: start;
+}
+body.is-pc .title-copy h1 {
+  padding-inline-start: 0;
+  font-size: clamp(48px, 5.4cqi, 72px);
+}
+body.is-pc .title-actions {
+  width: min(100%, 330px);
+  justify-self: end;
+  padding: 20px;
+  border-radius: 24px;
+  background: var(--ink-glass-strong);
+  border: 1px solid var(--ink-border);
+  backdrop-filter: blur(20px);
+}
+body.is-pc .title-action { border-radius: 14px; }
+@media (max-height: 460px) {
+  .title-stage { padding-block: 7px; }
+  .title-copy { margin-block: 0; gap: 5px; }
+  .title-actions { gap: 5px; }
+  .title-action { padding-block: 5px; }
+}
+</style>

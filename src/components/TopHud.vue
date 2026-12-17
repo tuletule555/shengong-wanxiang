@@ -21,7 +21,7 @@ function openSettings() {
     id="top-hud"
     class="relative z-20 px-3 pt-2.5 pb-1.5 flex flex-col gap-1.5 shrink-0"
   >
-    <div class="flex items-center justify-between gap-2 w-full">
+    <div class="hud-row flex items-center justify-between gap-2 w-full">
       <div class="flex items-center gap-2 min-w-0">
         <button
           id="hud-avatar-btn"
@@ -36,7 +36,7 @@ function openSettings() {
         </button>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <span class="font-serif-cn font-bold text-sm whitespace-nowrap shrink-0 drop-shadow">
+            <span class="font-serif-cn font-bold text-sm truncate drop-shadow">
               {{ store.state.pc.name }}
             </span>
             <span
@@ -46,28 +46,28 @@ function openSettings() {
             </span>
             <span
               v-if="pc"
-              class="text-[11px] px-2 py-0.5 rounded-full ink-card text-[#E7D4A8] whitespace-nowrap"
+              class="hud-mask text-[11px] px-2 py-0.5 rounded-full ink-card text-[#E7D4A8] whitespace-nowrap"
             >
               假面：{{ store.currentMask.name }}（破绽 {{ store.state.pc.maskCrack }}%）
             </span>
           </div>
           <div class="flex items-center gap-1.5">
             <span class="text-[11px] text-[#FAF7F0]/90 whitespace-nowrap">
-              {{ store.state.era }}{{ store.state.year }}年 · {{ store.getMonthSeason().elegantName }}
+              {{ store.state.era }}{{ store.state.year }}年 · {{ store.state.month }}月
             </span>
             <button
               v-if="store.state.crisis.active"
-              class="px-2 py-0.5 rounded-full bg-red-600/90 hover:bg-red-500 text-white text-[9.5px] font-bold whitespace-nowrap animate-pulse shadow cursor-pointer"
+              class="hud-crisis px-2 py-0.5 rounded-full bg-red-600/90 hover:bg-red-500 text-white text-[9.5px] font-bold whitespace-nowrap animate-pulse shadow cursor-pointer"
               @click="store.sfx('drama'); store.openSheet('crisis_battle')"
             >
-              危机第{{ store.state.crisis.day }}/{{ store.state.crisis.maxDays }}日 · 压迫{{ store.state.crisis.pressure ?? 65 }}%（破局）
+              危机第{{ store.state.crisis.day }}/{{ store.state.crisis.maxDays }}日 <span class="hud-crisis-detail">· 压迫{{ store.state.crisis.pressure ?? 65 }}%</span>
             </button>
           </div>
         </div>
       </div>
 
       <!-- PC 端宏观指标条 -->
-      <div v-if="pc" class="flex items-center gap-2 text-[11px]">
+      <div v-if="pc" class="hud-macro flex items-center gap-2 text-[11px] whitespace-nowrap">
         <span class="px-2.5 py-1 rounded-full ink-card">
           圣宠 <b class="text-[#F5D693]">{{ store.state.pc.favor }}</b>
         </span>
@@ -121,8 +121,9 @@ function openSettings() {
           <VolumeX v-else class="w-3.5 h-3.5 opacity-60" />
         </button>
         <button
+          v-if="store.windowWidth >= 768"
           title="切换PC/移动端样式"
-          class="w-8 h-8 rounded-full ink-card hidden sm:flex items-center justify-center"
+          class="w-8 h-8 rounded-full ink-card flex items-center justify-center"
           @click="store.toggleLayoutMode()"
         >
           <MonitorSmartphone class="w-3.5 h-3.5" />
@@ -168,3 +169,16 @@ function openSettings() {
     </div>
   </header>
 </template>
+
+<style scoped>
+@container (max-width: 1080px) {
+  .hud-mask { display: none; }
+}
+@container (min-width: 700px) and (max-width: 960px) {
+  .hud-row { flex-wrap: wrap; }
+  .hud-macro { order: 1; flex: 1 0 100%; }
+}
+@container (max-width: 365px) {
+  .hud-crisis-detail { display: none; }
+}
+</style>

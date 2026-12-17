@@ -87,7 +87,7 @@ onUnmounted(() => {
       style="background: linear-gradient(180deg, rgba(12,18,16,0.45) 0%, rgba(12,18,16,0.12) 45%, rgba(10,16,14,0.82) 100%);"
     />
 
-    <div class="relative z-10 p-3.5 flex items-center justify-between">
+    <div class="relative z-10 p-3.5 flex items-center justify-between gap-2 shrink-0">
       <span class="px-3.5 py-1.5 rounded-full ink-card text-xs font-serif-cn tracking-wide">
         {{ vn.location }}
       </span>
@@ -108,7 +108,7 @@ onUnmounted(() => {
     </div>
 
     <div
-      class="relative z-20 mt-auto space-y-2.5"
+      class="relative z-20 mt-auto min-h-0 overflow-y-auto thin-scroll space-y-2.5"
       :class="store.isPcMode ? 'max-w-3xl mx-auto w-full pb-6 px-4' : 'p-3 pb-5'"
     >
       <div class="ink-card-strong rounded-2xl p-4 space-y-1.5">

@@ -158,6 +158,7 @@ onUnmounted(() => {
 <template>
   <div
     v-if="store.prologueOpen"
+    id="prologue-overlay"
     class="absolute inset-0 z-40 flex flex-col overflow-hidden bg-black"
   >
     <img
@@ -210,7 +211,7 @@ onUnmounted(() => {
     </div>
 
     <div
-      class="relative z-20 mt-auto space-y-2.5"
+      class="relative z-20 mt-auto min-h-0 overflow-y-auto thin-scroll space-y-2.5"
       :class="store.isPcMode ? 'max-w-3xl mx-auto w-full pb-6 px-4' : 'p-3 pb-5'"
     >
       <div class="ink-card-strong rounded-2xl p-4 space-y-2 cursor-pointer" @click="finishTypingOrNext">

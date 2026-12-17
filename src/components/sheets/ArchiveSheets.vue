@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { X } from 'lucide-vue-next';
 import { getHeadUrl } from '@/data/assets';
 import { RECRUITABLE_SERVANTS, ROMANCE_ROUTES } from '@/data/rosters';
-import { getLocName, getPrincessMarriageFx, getRomanceStage } from '@/engine/formulas';
+import { getPrincessMarriageFx, getRomanceStage } from '@/engine/formulas';
 import { useGameStore } from '@/stores/gameStore';
 
 const store = useGameStore();
@@ -464,7 +464,7 @@ function adoptOtherHeir() {
         <img :src="getHeadUrl(npc.sprite)" class="w-14 h-14 rounded-2xl object-cover border border-[#DFC793]" />
         <div class="space-y-0.5 min-w-0">
           <div class="font-bold text-sm">{{ npc.name }}（{{ npc.age }}岁 · {{ npc.personality }}）</div>
-          <div class="sheet-muted">当前位置：{{ getLocName(npc.loc) }} · 好感 {{ romanceVal }} · 敌意 {{ npc.hostility }}</div>
+          <div class="sheet-muted">好感 {{ romanceVal }} · 敌意 {{ npc.hostility }}</div>
           <div v-if="npc.bio" class="text-[11px] opacity-85">{{ npc.bio }}</div>
         </div>
       </div>

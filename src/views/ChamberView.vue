@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import {
   Briefcase,
+  Compass,
   Drama,
   Heart,
   ScrollText,
@@ -45,74 +46,64 @@ function quickGotoRoom(roomKey: string) {
 </script>
 
 <template>
-  <!-- PC 端双栏布局 -->
-  <div
-    v-if="pc"
-    class="flex-1 min-h-0 grid grid-cols-12 gap-4 px-5 pb-4 overflow-hidden"
-  >
-    <div class="col-span-7 relative flex items-end justify-center overflow-hidden">
-      <!-- 左侧单列 7 枚紧凑功能图标，严格按 PRD 11.1 顺序 -->
-      <div class="absolute top-3 left-2 z-20 flex flex-col gap-1.5">
+  <div class="chamber-view">
+    <div class="chamber-stage">
+      <div class="chamber-tools">
         <button
-          class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5 hover:bg-white/15"
+          class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
           @click="store.sfx('click'); store.openSheet('chamber_daily')"
         >
           <Sparkles class="w-3.5 h-3.5 text-[#7CE3CC]" />起居
         </button>
         <button
           class="w-11 py-1.5 rounded-xl text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
-          :class="store.state.consort.summoned ? 'cream-card ring-2 ring-[#F5DC9F]' : 'ink-card hover:bg-white/15'"
+          :class="store.state.consort.summoned ? 'cream-card ring-2 ring-[#F5DC9F]' : 'ink-card'"
           @click="store.sfx('click'); store.openSheet('consort')"
         >
           <Heart class="w-3.5 h-3.5" :class="store.state.consort.summoned ? 'text-rose-600' : 'text-[#F39A9A]'" />
           {{ consortLabel }}
         </button>
         <button
-          class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5 hover:bg-white/15"
+          class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
           @click="store.sfx('click'); store.openSheet('inventory')"
         >
           <Briefcase class="w-3.5 h-3.5 text-[#F5DC9F]" />行囊
         </button>
         <button
-          class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5 hover:bg-white/15"
+          class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
           @click="store.sfx('click'); store.openSheet('phoenix', { tab: 'rank' })"
         >
           <Stamp class="w-3.5 h-3.5 text-[#F5DC9F]" />凤印
         </button>
         <button
-          class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5 hover:bg-white/15"
+          class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
           @click="store.sfx('click'); store.openSheet('mask')"
         >
           <Drama class="w-3.5 h-3.5 text-[#F5DC9F]" />假面
         </button>
         <button
-          class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5 hover:bg-white/15"
+          class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
           @click="store.sfx('click'); store.openSheet('wardrobe')"
         >
           <Shirt class="w-3.5 h-3.5 text-[#F5DC9F]" />妆造
         </button>
         <button
-          class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5 hover:bg-white/15"
+          class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
           @click="store.sfx('click'); store.openSheet('protagonist')"
         >
           <ScrollText class="w-3.5 h-3.5 text-[#F5DC9F]" />履历
         </button>
       </div>
 
-      <img
-        :src="getSpriteUrl(store.state.pc.lookId)"
-        alt="主角全身立绘"
-        class="h-[95%] max-h-[680px] object-contain drop-shadow-[0_18px_36px_rgba(0,0,0,0.55)]"
-      />
-      <div
-        class="absolute bottom-3 left-1/2 -translate-x-1/2 ink-card rounded-full px-4 py-1.5 text-xs whitespace-nowrap"
-      >
+      <div class="chamber-portrait">
+        <img :src="getSpriteUrl(store.state.pc.lookId)" alt="主角全身立绘" />
+      </div>
+      <div class="chamber-stats ink-card rounded-full">
         容貌 {{ store.state.pc.beauty }} · 心计 {{ store.state.pc.cunning }} · 才艺 {{ store.state.pc.talent }} · 体质
         {{ store.state.pc.health }} · 心境 {{ store.state.pc.mood }}
       </div>
     </div>
-
-    <div class="col-span-5 min-h-0 flex flex-col justify-center gap-3 overflow-y-auto thin-scroll pr-1">
+    <div v-if="pc" class="chamber-actions thin-scroll">
       <div class="ink-card-strong rounded-3xl p-4 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <span class="font-serif-cn font-bold text-sm text-[#F5DC9F]">翠微宫起居 · 寝殿修习</span>
@@ -155,6 +146,13 @@ function quickGotoRoom(roomKey: string) {
             <div class="text-[10.5px] opacity-75 mt-0.5">{{ a.sub }}</div>
           </button>
         </div>
+
+        <button
+          class="w-full py-2.5 rounded-full cream-card font-serif-cn font-bold text-xs flex items-center justify-center gap-1.5"
+          @click="store.setTab('map')"
+        >
+          <Compass class="w-4 h-4" />摆驾出宫 · 前往舆图
+        </button>
       </div>
 
       <div class="ink-card-strong rounded-3xl p-4 space-y-2.5 text-xs">
@@ -190,67 +188,95 @@ function quickGotoRoom(roomKey: string) {
       </div>
     </div>
   </div>
-
-  <!-- 移动端竖屏沉浸布局 -->
-  <div v-else class="flex-1 min-h-0 relative flex items-end justify-center overflow-hidden px-3 pb-2">
-    <div class="absolute top-2 left-2.5 z-20 flex flex-col gap-1.5">
-      <button
-        class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
-        @click="store.sfx('click'); store.openSheet('chamber_daily')"
-      >
-        <Sparkles class="w-3.5 h-3.5 text-[#7CE3CC]" />起居
-      </button>
-      <button
-        class="w-11 py-1.5 rounded-xl text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
-        :class="store.state.consort.summoned ? 'cream-card ring-2 ring-[#F5DC9F]' : 'ink-card'"
-        @click="store.sfx('click'); store.openSheet('consort')"
-      >
-        <Heart class="w-3.5 h-3.5" :class="store.state.consort.summoned ? 'text-rose-600' : 'text-[#F39A9A]'" />
-        {{ consortLabel }}
-      </button>
-      <button
-        class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
-        @click="store.sfx('click'); store.openSheet('inventory')"
-      >
-        <Briefcase class="w-3.5 h-3.5 text-[#F5DC9F]" />行囊
-      </button>
-      <button
-        class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
-        @click="store.sfx('click'); store.openSheet('phoenix', { tab: 'rank' })"
-      >
-        <Stamp class="w-3.5 h-3.5 text-[#F5DC9F]" />凤印
-      </button>
-      <button
-        class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
-        @click="store.sfx('click'); store.openSheet('mask')"
-      >
-        <Drama class="w-3.5 h-3.5 text-[#F5DC9F]" />假面
-      </button>
-      <button
-        class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
-        @click="store.sfx('click'); store.openSheet('wardrobe')"
-      >
-        <Shirt class="w-3.5 h-3.5 text-[#F5DC9F]" />妆造
-      </button>
-      <button
-        class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
-        @click="store.sfx('click'); store.openSheet('protagonist')"
-      >
-        <ScrollText class="w-3.5 h-3.5 text-[#F5DC9F]" />履历
-      </button>
-    </div>
-
-    <img
-      :src="getSpriteUrl(store.state.pc.lookId)"
-      alt="主角全身立绘"
-      class="h-[92%] max-h-[620px] object-contain object-bottom drop-shadow-[0_14px_30px_rgba(0,0,0,0.55)]"
-    />
-
-    <div
-      class="absolute bottom-2 left-1/2 -translate-x-1/2 ink-card rounded-full px-3.5 py-1 text-[11px] whitespace-nowrap z-20"
-    >
-      容貌 {{ store.state.pc.beauty }} · 心计 {{ store.state.pc.cunning }} · 才艺 {{ store.state.pc.talent }} · 体质
-      {{ store.state.pc.health }} · 心境 {{ store.state.pc.mood }}
-    </div>
-  </div>
 </template>
+
+<style scoped>
+.chamber-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.chamber-stage {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.chamber-tools {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chamber-portrait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.chamber-portrait img {
+  width: 100%;
+  height: 92%;
+  max-height: 640px;
+  object-fit: contain;
+  object-position: center top;
+  filter: drop-shadow(0 14px 28px rgb(0 0 0 / 55%));
+}
+.chamber-stats {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 4px 14px;
+  text-align: center;
+  font-size: 10.5px;
+  color: #f5dc9f;
+}
+.chamber-actions {
+  min-width: 0;
+  min-height: 0;
+  padding-right: 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 12px;
+  overflow: auto;
+}
+.chamber-actions > * { flex-shrink: 0; }
+body.is-pc .chamber-view {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: 16px;
+  padding: 0 20px 16px;
+}
+body.is-pc .chamber-tools { left: 8px; }
+body.is-pc .chamber-portrait { align-items: flex-end; }
+body.is-pc .chamber-portrait img {
+  height: 95%;
+  max-height: 680px;
+  object-position: center bottom;
+  filter: drop-shadow(0 18px 36px rgb(0 0 0 / 55%));
+}
+body.is-pc .chamber-stats {
+  font-size: 12px;
+  padding: 6px 16px;
+  bottom: 12px;
+}
+@media (max-height: 600px) {
+  .chamber-tools { top: 4px; gap: 3px; }
+  .chamber-tools button { padding-block: 3px; }
+}
+@media (max-height: 430px) {
+  .chamber-tools { flex-wrap: wrap; max-height: calc(100% - 26px); }
+}
+</style>

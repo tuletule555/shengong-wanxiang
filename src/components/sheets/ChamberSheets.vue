@@ -594,7 +594,7 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
           修复人设 (-1AP)
         </button>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
         <button
           v-for="m in MASKS"
           :key="m.id"
@@ -633,7 +633,7 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
         </button>
       </div>
 
-      <div v-if="wardrobeSub === 'looks'" class="grid grid-cols-4 sm:grid-cols-5 gap-2">
+      <div v-if="wardrobeSub === 'looks'" class="grid grid-cols-4 @sm:grid-cols-5 gap-2">
         <button
           v-for="lk in availableLooks"
           :key="lk.id"
@@ -692,7 +692,7 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
         </div>
       </div>
 
-      <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 text-center">
+      <div class="grid grid-cols-3 @sm:grid-cols-4 gap-2 text-center">
         <div class="parchment-subcard rounded-xl p-2">容貌<br /><b>{{ store.state.pc.beauty }}</b></div>
         <div class="parchment-subcard rounded-xl p-2">心计<br /><b>{{ store.state.pc.cunning }}</b></div>
         <div class="parchment-subcard rounded-xl p-2">才艺<br /><b>{{ store.state.pc.talent }}</b></div>

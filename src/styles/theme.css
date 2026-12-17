@@ -26,6 +26,9 @@ h1, h2, h3, h4, h5, h6, p {
 img, svg {
   display: block;
 }
+img {
+  max-width: 100%;
+}
 
     :root {
       --outer-bg: linear-gradient(135deg, #D8E4DF 0%, #ECEEE6 50%, #DCE5E6 100%);
@@ -145,17 +148,26 @@ img, svg {
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body, #app {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
     body {
       margin: 0;
-      min-height: 100vh;
       background: var(--outer-bg);
       font-family: var(--font-sans);
+      line-height: 1.5;
       color: var(--ivory-text);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 12px;
       transition: background 0.3s ease;
+    }
+    #app {
+      --frame-gutter: 12px;
+      display: grid;
+      place-items: center;
+      padding: var(--frame-gutter);
+      height: 100dvh;
     }
     .font-serif-cn { font-family: var(--font-serif); }
 
@@ -163,7 +175,7 @@ img, svg {
     .app-shell {
       width: 100%;
       max-width: 416px;
-      height: min(868px, calc(100vh - 24px));
+      height: min(868px, calc(100dvh - 2 * var(--frame-gutter)));
       background: var(--phone-bg);
       border-radius: 38px;
       box-shadow: 0 28px 65px -16px rgba(12, 24, 22, 0.36), 0 0 0 8px rgba(255, 255, 255, 0.48);
@@ -171,23 +183,34 @@ img, svg {
       overflow: hidden;
       display: flex;
       flex-direction: column;
+      isolation: isolate;
+      container-type: inline-size;
       transition: max-width 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.32s ease;
     }
 
     /* PC 宽屏桌面端模式 */
-    body.is-pc {
-      padding: 10px;
+    body.is-pc #app {
+      --frame-gutter: 10px;
     }
     body.is-pc .app-shell {
       max-width: 1360px;
-      height: min(860px, calc(100vh - 20px));
+      height: min(860px, calc(100dvh - 2 * var(--frame-gutter)));
       border-radius: 24px;
       box-shadow: 0 30px 72px -18px rgba(10, 20, 18, 0.42), 0 0 0 1px rgba(223, 199, 147, 0.35);
     }
 
     @media (max-width: 520px) {
-      body { padding: 0 !important; }
-      .app-shell { max-width: 100% !important; height: 100vh !important; border-radius: 0 !important; box-shadow: none !important; }
+      #app { --frame-gutter: 0px; }
+      .app-shell { max-width: 100%; height: 100dvh; border-radius: 0; box-shadow: none; }
+    }
+
+    #view-root { min-width: 0; }
+    #app-shell :focus-visible {
+      outline: 2px solid var(--accent-gold);
+      outline-offset: 2px;
+    }
+    #app-shell :is(.thin-scroll, [class~="overflow-y-auto"]) {
+      overscroll-behavior: contain;
     }
 
     .ink-card {
@@ -246,7 +269,7 @@ img, svg {
     .modern-card { background: var(--set-card); border: 1px solid var(--set-border); color: var(--set-text); box-shadow: 0 2px 10px rgba(30, 35, 32, 0.04); }
     .modern-divider > * + * { border-top: 1px solid var(--set-divider); }
     .modern-sub { color: var(--set-sub); }
-    .modern-input { background: var(--set-input-bg); border: 1px solid var(--set-border); color: var(--set-text); }
+    .modern-input { background: var(--set-input-bg); border: 1px solid var(--set-border); color: var(--set-text); min-width: 0; }
     .modern-input:focus { outline: none; border-color: var(--set-accent); background: var(--set-card); }
     .modern-btn-primary { background: var(--set-primary); color: var(--set-primary-text); }
     .modern-btn-soft { background: var(--set-soft-bg); color: var(--set-soft-text); }
@@ -298,4 +321,9 @@ img, svg {
     .ambient-petal {
       position: absolute; top: -12px; border-radius: 999px 0 999px 0;
       pointer-events: none; animation: petalFloat linear infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .app-shell, .anim-sheet, .anim-kenburns, .anim-sprite-in { animation: none; transition: none; }
+      .petal, .ambient-petal { display: none; }
     }

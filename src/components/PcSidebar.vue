@@ -25,9 +25,9 @@ const activeId = computed(() => {
   <aside
     v-if="store.isInGameChrome && store.isPcMode"
     id="pc-sidebar"
-    class="w-[82px] shrink-0 py-3 px-2 flex flex-col items-center justify-between border-r border-[var(--ink-border)] bg-black/28 backdrop-blur-xl z-20"
+    class="w-[82px] shrink-0 py-3 px-2 flex flex-col items-center justify-between gap-2 overflow-y-auto thin-scroll border-r border-[var(--ink-border)] bg-black/28 backdrop-blur-xl z-20"
   >
-    <div class="flex flex-col gap-2 w-full">
+    <div class="flex flex-col gap-2 w-full shrink-0">
       <button
         v-for="t in navTabs"
         :key="t.id"
@@ -40,7 +40,7 @@ const activeId = computed(() => {
       </button>
     </div>
 
-    <div class="flex flex-col gap-2 w-full items-center pt-2 border-t border-white/15">
+    <div class="flex flex-col gap-2 w-full items-center pt-2 border-t border-white/15 shrink-0">
       <button
         class="w-12 h-11 rounded-xl ink-card flex flex-col items-center justify-center gap-0.5 text-[10px] hover:bg-white/15 transition"
         @click="store.setTab('title')"
@@ -50,7 +50,7 @@ const activeId = computed(() => {
       </button>
       <button
         class="w-12 h-11 rounded-xl ink-card flex flex-col items-center justify-center gap-0.5 text-[10px] hover:bg-white/15 transition"
-        @click="store.state.setupStep = 1; store.setTab('setup')"
+        @click="store.startSetup()"
       >
         <Sparkles class="w-4 h-4" />
         <span>捏人</span>

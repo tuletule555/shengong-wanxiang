@@ -274,7 +274,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
         <div class="font-bold sheet-jade">{{ sheet.props?.passReason || '已安然出宫' }}</div>
         <div class="sheet-muted mt-0.5">{{ outerLoc.rumor }}</div>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
         <button class="py-2.5 px-3 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold" @click="outerHubAction('shop_rare')">
           绝版黑市孤品采买（虎符/圣旨/密道）
         </button>

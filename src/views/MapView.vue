@@ -1,13 +1,23 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { ArrowLeft, Compass, Lock, MapPin, Sparkles, Unlock } from 'lucide-vue-next';
-import { getBgUrl, getHeadUrl } from '@/data/assets';
+import { ChevronLeft, Lock, Search, X } from 'lucide-vue-next';
+import { getSpriteUrl } from '@/data/assets';
 import { MAP_LOCATIONS } from '@/data/map';
 import { useGameStore } from '@/stores/gameStore';
 import type { MapLocation, MapSubLocation } from '@/types/game';
 
 const store = useGameStore();
 const pc = computed(() => store.isPcMode);
+const roomPortrait = computed(() => {
+  if (store.state.activeRoom === 'hospital') return 'wen';
+  if (store.state.activeRoom === 'cining') return 'dowager';
+  return 'maid_qingdai';
+});
+const roomName = computed(() => {
+  if (store.state.activeRoom === 'hospital') return '太医院 · 御药房';
+  if (store.state.activeRoom === 'cining') return '慈宁宫 · 佛堂';
+  return '内务府 · 采办司';
+});
 const shopCatFilter = ref('全部');
 
 const zoneLocs = computed(() => MAP_LOCATIONS.filter((l) => l.zone === store.state.mapZone));
@@ -16,8 +26,19 @@ const currentLoc = computed<MapLocation>(
 );
 const outerPass = computed(() => store.hasSafeOuterPass());
 
-function npcsAt(locId: string) {
-  return store.state.npcs.filter((n) => n.loc === locId && n.id !== 'maid_qingdai');
+const selectedSubIdx = computed(() => store.state.selectedSubIdx);
+const selectedSub = computed(() => selectedSubIdx.value === null ? null : currentLoc.value.subs[selectedSubIdx.value]);
+const subActionLabels: Record<MapSubLocation['kind'], string> = {
+  yangxin: '递牌求见（需通传）',
+  outer_hub: '进入坊市交互',
+  room: '进入专属场景',
+  encounter: '前往探索偶遇（1点）'
+};
+
+function backToPrimary() {
+  store.sfx('click');
+  store.state.mapLevel = 1;
+  store.state.selectedSubIdx = null;
 }
 
 function switchZone(zone: 'inner' | 'outer') {
@@ -186,36 +207,22 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
 </script>
 
 <template>
-  <!-- 专属室内房间视图（太医院 / 慈宁佛堂 / 内务府采办司） -->
-  <div
-    v-if="store.state.tab === 'room'"
-    class="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto thin-scroll"
-    :class="pc ? 'px-5 pb-4' : 'px-3 pb-2'"
-  >
-    <div class="flex items-center justify-between">
-      <button
-        class="px-3.5 py-1.5 rounded-full ink-card text-xs flex items-center gap-1"
-        @click="store.setTab('map')"
-      >
-        <ArrowLeft class="w-3.5 h-3.5" />
-        <span>返回全宫舆图</span>
+  <div v-if="store.state.tab === 'room'" class="room-view">
+    <header class="room-heading shrink-0">
+      <button class="map-control justify-self-start" @click="store.setTab('map')">
+        <ChevronLeft class="w-4 h-4" />返回舆图
       </button>
-      <span class="px-3 py-1 rounded-full cream-card text-xs font-serif-cn font-bold">
-        {{
-          store.state.activeRoom === 'hospital'
-            ? '太医院 · 御药房（四位医官）'
-            : store.state.activeRoom === 'cining'
-              ? '慈宁宫 · 礼佛祈福堂'
-              : '内务府 · 珍宝采办司（60 件道具）'
-        }}
-      </span>
-    </div>
-
+      <h2 class="font-serif-cn font-bold text-sm text-center">{{ roomName }}</h2>
+    </header>
+    <div class="room-stage">
+      <div class="room-portrait">
+        <img :src="getSpriteUrl(roomPortrait)" alt="" />
+      </div>
+      <div class="room-actions ink-card-strong rounded-3xl p-3.5 thin-scroll">
     <!-- 太医院四位医官 -->
-    <div v-if="store.state.activeRoom === 'hospital'" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-      <div class="ink-card-strong rounded-2xl p-4 space-y-2.5">
+    <div v-if="store.state.activeRoom === 'hospital'" class="grid grid-cols-1 @sm:grid-cols-2 gap-2 text-xs">
+      <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="flex items-center gap-3">
-          <img :src="getHeadUrl('wen')" class="w-12 h-12 rounded-xl object-cover border border-[#DFC793]" />
           <div>
             <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">温叙白 · 太医院院判（可攻略）</div>
             <div class="text-[11px] opacity-80">把脉护胎、私授医理、高好感每月赠补药</div>
@@ -226,7 +233,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
         </button>
       </div>
 
-      <div class="ink-card-strong rounded-2xl p-4 space-y-2.5">
+      <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">张院正 · 太医院首脑</div>
         <div class="text-[11px] opacity-80">权威诊脉、开具官方保胎/重病休养医案，稳固胎象与体质。</div>
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="hospitalAction('zhang')">
@@ -234,7 +241,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
         </button>
       </div>
 
-      <div class="ink-card-strong rounded-2xl p-4 space-y-2.5">
+      <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">林太医 · 圆滑医官</div>
         <div class="text-[11px] opacity-80">耗银 60 两可伪造孕脉日期，专用于遮掩私通暗孕月份破绽或开具病假医案。</div>
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="hospitalAction('lin')">
@@ -242,7 +249,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
         </button>
       </div>
 
-      <div class="ink-card-strong rounded-2xl p-4 space-y-2.5">
+      <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">陈药童 · 抓药暗线</div>
         <div class="text-[11px] opacity-80">耗银 25 两可打探各宫近日暗抓药方情报，提前发现政敌有喜或购毒把柄。</div>
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="hospitalAction('chen')">
@@ -252,22 +259,22 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
     </div>
 
     <!-- 慈宁佛堂 -->
-    <div v-else-if="store.state.activeRoom === 'cining'" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-      <div class="ink-card-strong rounded-2xl p-4 space-y-2.5">
+    <div v-else-if="store.state.activeRoom === 'cining'" class="grid grid-cols-1 @sm:grid-cols-2 gap-2 text-xs">
+      <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">向周太后请安</div>
         <div class="text-[11px] opacity-80">打开慈宁宫太后详情，敬献檀香佛经、拉拢懿旨或试探动向。</div>
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="ciningAction('dowager')">
           拜见周太后
         </button>
       </div>
-      <div class="ink-card-strong rounded-2xl p-4 space-y-2.5">
+      <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">焚香礼佛祈福</div>
         <div class="text-[11px] opacity-80">心境+8、破绽-6、威望+3、太后好感+6，最适合修复人设破绽。</div>
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="ciningAction('pray')">
           焚香祈福 (-1 AP)
         </button>
       </div>
-      <div class="ink-card-strong rounded-2xl p-4 space-y-2.5">
+      <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">静心手抄佛经</div>
         <div class="text-[11px] opacity-80">免费制得「手抄佛经」×1，并提升才艺与太后好感。</div>
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="ciningAction('sutra')">
@@ -277,7 +284,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
     </div>
 
     <!-- 内务府采办司（全 60 件写实道具商店） -->
-    <div v-else class="ink-card-strong rounded-2xl p-3.5 space-y-3 text-xs flex-1 flex flex-col min-h-0">
+    <div v-else class="space-y-3 text-xs">
       <div class="flex flex-wrap gap-1.5">
         <button
           v-for="cat in shopCategories"
@@ -289,7 +296,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
           {{ cat }}
         </button>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 overflow-y-auto thin-scroll pr-1">
+      <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
         <div
           v-for="it in filteredShopItems"
           :key="it.id"
@@ -323,206 +330,260 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
         </div>
       </div>
     </div>
+      </div>
+    </div>
   </div>
 
-  <!-- 一级 / 二级舆图主视图 -->
-  <div
-    v-else
-    class="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden"
-    :class="pc ? 'px-5 pb-4' : 'px-3 pb-2'"
-  >
-    <!-- 顶栏切换：紫禁城宫内(10) vs 京城外城四坊(4) -->
-    <div class="flex items-center justify-between gap-2 shrink-0">
-      <div class="flex items-center gap-1.5">
+  <div v-else-if="store.state.mapLevel === 1" class="map-view">
+    <header class="map-heading flex items-center justify-between gap-2 shrink-0">
+      <div class="flex flex-wrap items-center gap-1.5">
         <button
-          v-if="store.state.mapLevel === 2"
-          class="px-3 py-1.5 rounded-full ink-card text-xs flex items-center gap-1"
-          @click="store.sfx('click'); store.state.mapLevel = 1; store.state.selectedSubIdx = null"
-        >
-          <ArrowLeft class="w-3.5 h-3.5" />
-          <span>总图</span>
-        </button>
-        <button
-          class="px-3.5 py-1.5 rounded-full text-xs font-serif-cn transition"
-          :class="store.state.mapZone === 'inner' ? 'cream-card font-bold' : 'ink-card'"
+          class="map-zone"
+          :class="store.state.mapZone === 'inner' ? 'cream-card' : 'ink-card-strong'"
+          :aria-pressed="store.state.mapZone === 'inner'"
           @click="switchZone('inner')"
         >
-          紫禁城宫内 (10)
+          皇城内廷（10处）
         </button>
         <button
-          class="px-3.5 py-1.5 rounded-full text-xs font-serif-cn transition flex items-center gap-1"
-          :class="store.state.mapZone === 'outer' ? 'cream-card font-bold' : 'ink-card'"
+          class="map-zone flex items-center gap-1"
+          :class="store.state.mapZone === 'outer' ? 'cream-card' : 'ink-card-strong'"
+          :aria-pressed="store.state.mapZone === 'outer'"
           @click="switchZone('outer')"
         >
-          <Unlock v-if="outerPass.ok" class="w-3 h-3 text-emerald-500" />
-          <Lock v-else class="w-3 h-3 text-amber-400" />
-          <span>京城外城四坊 (4)</span>
+          <Lock v-if="!outerPass.ok" class="w-3 h-3 text-[#DFC793]" />
+          京城外城四坊（4处）
         </button>
       </div>
-
-      <span class="text-[11px] ink-card px-2.5 py-1 rounded-full hidden sm:inline-block truncate max-w-[320px]">
-        {{ outerPass.ok ? outerPass.reason : '外城需腰牌/易容/陆沉舟放行或省亲牌' }}
+      <span v-if="pc" class="min-w-0 truncate px-3 py-1 rounded-full ink-card text-[11px] text-[#F5DC9F]">
+        风声：{{ store.state.xunRumor || '点击宫殿或坊市，进入二级舆图' }}
       </span>
+    </header>
+    <div class="map-pins">
+      <button
+        v-for="loc in zoneLocs"
+        :key="loc.id"
+        class="map-pin group"
+        :style="{ '--pin-x': loc.x + '%', top: loc.y + '%' }"
+        @click="selectPrimaryLoc(loc)"
+      >
+        <span class="map-pin-label ink-card-strong group-hover:bg-[#FBF4E4] group-hover:text-[#1E423A]">
+          {{ loc.name.split(' · ')[0] }}
+        </span>
+        <span class="map-pin-dot" aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
+
+  <div v-else class="map-view">
+    <header class="map-heading flex items-center justify-between gap-1.5 shrink-0">
+      <button class="map-control" @click="backToPrimary">
+        <ChevronLeft class="w-4 h-4" />返回大舆图
+      </button>
+      <h2 class="min-w-0 text-center truncate px-2.5 py-1 rounded-full ink-card-strong font-serif-cn text-xs font-bold text-[#F5DC9F]">
+        {{ currentLoc.name }} · 二级舆图
+      </h2>
+      <button class="map-control" @click="blindExploreLoc">
+        <Search class="w-3.5 h-3.5 text-[#7CE3CC]" />盲探
+      </button>
+    </header>
+
+    <div class="map-pins">
+      <button
+        v-for="(sub, index) in currentLoc.subs"
+        :key="sub.name"
+        class="map-pin"
+        :style="{ '--pin-x': sub.x + '%', top: sub.y + '%' }"
+        :aria-pressed="store.state.selectedSubIdx === index"
+        @click="store.sfx('click'); store.state.selectedSubIdx = index"
+      >
+        <span class="map-pin-label map-pin-label--secondary" :class="store.state.selectedSubIdx === index ? 'cream-card font-bold' : 'ink-card-strong'">
+          {{ sub.name }}<span v-if="pc && sub.fxHint" class="ml-1 text-[9.5px] opacity-75">· {{ sub.fxHint }}</span>
+        </span>
+        <span class="map-pin-dot" :class="{ 'map-pin-dot--active': store.state.selectedSubIdx === index }" aria-hidden="true"></span>
+      </button>
     </div>
 
-    <!-- 一级大舆图 -->
-    <div
-      v-if="store.state.mapLevel === 1"
-      class="flex-1 min-h-0 grid gap-3 overflow-hidden"
-      :class="pc ? 'grid-cols-12' : 'grid-cols-1'"
-    >
-      <div
-        class="relative rounded-3xl overflow-hidden border border-[#DFC793]/40 shadow-2xl min-h-[260px]"
-        :class="pc ? 'col-span-8' : 'flex-1'"
-      >
-        <img
-          :src="getBgUrl(store.state.mapZone === 'outer' ? 'submap_street' : 'map')"
-          alt="全宫舆图"
-          class="absolute inset-0 w-full h-full object-cover"
-        />
-        <div class="absolute inset-0 bg-black/25" />
-
-        <button
-          v-for="loc in zoneLocs"
-          :key="loc.id"
-          class="absolute -translate-x-1/2 -translate-y-1/2 group flex flex-col items-center gap-0.5 z-10"
-          :style="{ left: loc.x + '%', top: loc.y + '%' }"
-          @click="selectPrimaryLoc(loc)"
-        >
-          <div class="flex -space-x-1.5 mb-0.5">
-            <img
-              v-for="n in npcsAt(loc.id).slice(0, 3)"
-              :key="n.id"
-              :src="getHeadUrl(n.sprite)"
-              :title="n.name"
-              class="w-6 h-6 rounded-full object-cover border border-[#F5DC9F] bg-[#1D3832] shadow"
-            />
-          </div>
-          <span
-            class="px-2.5 py-1 rounded-full text-[11px] font-serif-cn font-bold whitespace-nowrap shadow-lg transition group-hover:scale-105"
-            :class="store.state.selectedLocId === loc.id ? 'cream-card ring-2 ring-[#F5DC9F]' : 'ink-card-strong text-[#FAF7F0]'"
-          >
-            {{ loc.name.split(' · ')[0] }}
-          </span>
-        </button>
-      </div>
-
-      <!-- 地点列表侧栏（PC 常显 / Mobile 底部快捷列表） -->
-      <div
-        class="ink-card-strong rounded-3xl p-3 space-y-2 overflow-y-auto thin-scroll"
-        :class="pc ? 'col-span-4' : 'max-h-[38%]'"
-      >
-        <div class="font-serif-cn font-bold text-xs text-[#F5DC9F] px-1">
-          点击任意宫殿/坊市进入二级坐标子点（共 56 处）
-        </div>
-        <button
-          v-for="loc in zoneLocs"
-          :key="loc.id"
-          class="w-full p-2.5 rounded-2xl bg-black/25 hover:bg-white/10 border border-[#DFC793]/20 text-left flex items-center justify-between gap-2 transition"
-          @click="selectPrimaryLoc(loc)"
-        >
+    <div v-if="selectedSub && selectedSubIdx !== null" class="map-detail anim-sheet">
+      <div class="ink-card-strong rounded-3xl p-3.5 space-y-2.5">
+        <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
-            <div class="font-bold text-xs text-[#FAF7F0] flex items-center gap-1.5">
-              <MapPin class="w-3.5 h-3.5 text-[#F5DC9F] shrink-0" />
-              <span class="truncate">{{ loc.name }}</span>
-            </div>
-            <div class="text-[10.5px] opacity-75 truncate mt-0.5">{{ loc.rumor || loc.tag }}</div>
-          </div>
-          <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 shrink-0">
-            {{ npcsAt(loc.id).length }}人在场
-          </span>
-        </button>
-      </div>
-    </div>
-
-    <!-- 二级殿宇子点视图 -->
-    <div
-      v-else
-      class="flex-1 min-h-0 grid gap-3 overflow-hidden"
-      :class="pc ? 'grid-cols-12' : 'grid-cols-1'"
-    >
-      <div
-        class="relative rounded-3xl overflow-hidden border border-[#DFC793]/40 shadow-2xl min-h-[240px]"
-        :class="pc ? 'col-span-7' : 'flex-1'"
-      >
-        <img
-          :src="getBgUrl(currentLoc.subBg || currentLoc.bg)"
-          :alt="currentLoc.name"
-          class="absolute inset-0 w-full h-full object-cover"
-        />
-        <div class="absolute inset-0 bg-black/30" />
-
-        <div class="absolute top-3 left-3 z-10 px-3 py-1 rounded-full cream-card text-xs font-serif-cn font-bold">
-          {{ currentLoc.name }} · 二级坐标子点
-        </div>
-
-        <button
-          v-for="(sub, idx) in currentLoc.subs"
-          :key="sub.name"
-          class="absolute -translate-x-1/2 -translate-y-1/2 px-3 py-1.5 rounded-full text-xs font-serif-cn font-bold shadow-xl transition hover:scale-105 z-10"
-          :class="store.state.selectedSubIdx === idx ? 'cream-card ring-2 ring-[#F5DC9F]' : 'ink-card-strong text-[#FAF7F0]'"
-          :style="{ left: sub.x + '%', top: sub.y + '%' }"
-          @click="enterSubLocation(sub, idx)"
-        >
-          {{ sub.name }}
-        </button>
-      </div>
-
-      <div
-        class="ink-card-strong rounded-3xl p-3.5 space-y-2.5 overflow-y-auto thin-scroll text-xs"
-        :class="pc ? 'col-span-5' : 'max-h-[46%]'"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">{{ currentLoc.name }}</div>
-            <div class="text-[10.5px] opacity-80">{{ currentLoc.rumor }}</div>
+            <div class="text-[10.5px] text-[#F5DC9F]">{{ currentLoc.name }}</div>
+            <h3 class="font-serif-cn font-bold text-base mt-0.5">{{ selectedSub.name }}</h3>
+            <p class="text-xs opacity-85 mt-0.5">{{ selectedSub.desc }}</p>
           </div>
           <button
-            class="px-3 py-1.5 rounded-full cream-card text-[11px] font-bold shrink-0 flex items-center gap-1"
-            @click="blindExploreLoc"
+            class="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center shrink-0"
+            aria-label="关闭地点详情"
+            @click="store.sfx('click'); store.state.selectedSubIdx = null"
           >
-            <Compass class="w-3.5 h-3.5" />
-            <span>盲探 (-1 AP)</span>
+            <X class="w-3.5 h-3.5" />
           </button>
         </div>
-
-        <!-- 当前在场人物 -->
-        <div v-if="npcsAt(currentLoc.id).length" class="space-y-1">
-          <div class="text-[10.5px] text-[#7CE3CC] font-bold">本旬在此处的人物（点击查看）：</div>
-          <div class="flex flex-wrap gap-1.5">
-            <button
-              v-for="n in npcsAt(currentLoc.id)"
-              :key="n.id"
-              class="px-2 py-1 rounded-full bg-black/30 border border-[#DFC793]/30 flex items-center gap-1.5 hover:bg-white/15"
-              @click="store.sfx('click'); store.openSheet('npc_detail', { npcId: n.id })"
-            >
-              <img :src="getHeadUrl(n.sprite)" class="w-5 h-5 rounded-full object-cover" />
-              <span>{{ n.name }}</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 二级子点列表 -->
-        <div class="space-y-1.5">
-          <button
-            v-for="(sub, idx) in currentLoc.subs"
-            :key="sub.name"
-            class="w-full p-2.5 rounded-2xl bg-black/25 hover:bg-white/10 border border-[#DFC793]/20 text-left flex items-center justify-between gap-2 transition"
-            @click="enterSubLocation(sub, idx)"
-          >
-            <div class="min-w-0">
-              <div class="font-bold text-[#FAF7F0] flex items-center gap-1.5">
-                <Sparkles class="w-3.5 h-3.5 text-[#F5DC9F] shrink-0" />
-                <span>{{ sub.name }}</span>
-              </div>
-              <div class="text-[10.5px] opacity-75 mt-0.5">{{ sub.desc }}</div>
-            </div>
-            <span class="px-2 py-0.5 rounded-full bg-[#F5DC9F]/15 text-[#F5DC9F] text-[10px] shrink-0">
-              {{ sub.fxHint }}
-            </span>
+        <div class="grid grid-cols-2 gap-2">
+          <button class="py-2.5 rounded-full bg-white/15 hover:bg-white/20 text-xs font-semibold" @click="blindExploreLoc">暗格盲探（1点）</button>
+          <button class="py-2.5 rounded-full cream-card text-xs font-bold" @click="enterSubLocation(selectedSub, selectedSubIdx)">
+            {{ subActionLabels[selectedSub.kind] }}
           </button>
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.room-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 1024px);
+  margin-inline: auto;
+  padding: 0 14px 12px;
+}
+.room-heading {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+}
+.room-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+.room-portrait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.room-portrait img {
+  width: 100%;
+  height: 88%;
+  max-height: 580px;
+  object-fit: contain;
+  object-position: top;
+  filter: drop-shadow(0 14px 28px rgb(0 0 0 / 55%));
+}
+.room-actions {
+  position: relative;
+  max-height: 56%;
+  overflow: auto;
+}
+body.is-pc .room-stage {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  align-items: center;
+  gap: 20px;
+}
+body.is-pc .room-portrait {
+  position: relative;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  align-items: flex-end;
+}
+body.is-pc .room-portrait img {
+  height: 96%;
+  max-height: 680px;
+  object-position: bottom;
+}
+body.is-pc .room-actions { max-height: 100%; }
+.map-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+.map-heading {
+  padding: 10px 14px 6px;
+  position: relative;
+  z-index: 2;
+}
+.map-zone {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.map-control {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--ink-glass-strong);
+  border: 1px solid var(--ink-border);
+  backdrop-filter: blur(16px);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.map-pins {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.map-pin {
+  position: absolute;
+  left: clamp(32px, var(--pin-x), calc(100% - 32px));
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  transition: scale 150ms ease;
+}
+.map-pin:hover, .map-pin:focus-visible {
+  scale: 1.06;
+  z-index: 1;
+}
+.map-pin-label {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font: 12px / 18px var(--font-serif);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 24%);
+}
+.map-pin-label--secondary {
+  padding-block: 6px;
+}
+.map-pin-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #7ce3cc;
+  box-shadow: 0 0 0 4px rgb(124 227 204 / 25%);
+  pointer-events: none;
+}
+.map-pin-dot--active {
+  background: #f5dc9f;
+  box-shadow: 0 0 0 4px rgb(245 220 159 / 25%);
+}
+.map-detail {
+  width: min(100%, 512px);
+  padding: 0 14px 12px;
+  margin-inline: auto;
+  position: relative;
+  z-index: 2;
+}
+@container (max-width: 420px) {
+  .map-pin-label { padding-inline: 8px; font-size: 11px; }
+}
+@media (max-height: 560px) {
+  .map-pin { gap: 2px; }
+  .map-pin-label { padding-block: 1px; }
+  .map-pin-dot { width: 6px; height: 6px; box-shadow: 0 0 0 3px rgb(124 227 204 / 25%); }
+  .map-detail { padding-bottom: 4px; }
+}
+</style>

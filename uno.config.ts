@@ -3,6 +3,11 @@ import { defineConfig, presetWind3 } from 'unocss';
 export default defineConfig({
   presets: [presetWind3()],
   theme: {
+    containers: {
+      sm: '640px',
+      md: '768px',
+      lg: '1024px'
+    },
     fontFamily: {
       serif: '"Songti SC", "Noto Serif SC", "STSong", Georgia, serif',
       sans: '"PingFang SC", "Inter", -apple-system, BlinkMacSystemFont, sans-serif'

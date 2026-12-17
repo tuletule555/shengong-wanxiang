@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { getHeadUrl } from '@/data/assets';
 import { FIXED_ANNUAL_EVENTS } from '@/data/events';
 import { useGameStore } from '@/stores/gameStore';
 import type { SchemesSubTab } from '@/types/game';
@@ -21,6 +22,14 @@ const schemeItems = computed(() =>
 const scapegoatItems = computed(() =>
   store.state.items.filter((it) => it.cat === '做局嫁祸' && it.qty > 0)
 );
+const chosenItemId = computed({
+  get: () => schemeItems.value.find((item) => item.id === store.state.scheme.itemId)?.id || '',
+  set: (id: string) => { store.state.scheme.itemId = id; }
+});
+const chosenScapegoatId = computed({
+  get: () => scapegoatItems.value.find((item) => item.id === store.state.scheme.scapegoatId)?.id || '',
+  set: (id: string) => { store.state.scheme.scapegoatId = id; }
+});
 const rivalTargets = computed(() =>
   store.state.npcs.filter((n) => n.unlocked && n.group === 'harem')
 );
@@ -150,7 +159,7 @@ const coupInfo = computed(() => store.calcCoupOdds());
       <button
         v-for="t in subTabs"
         :key="t.id"
-        class="px-3.5 py-1.5 rounded-full text-xs font-serif-cn transition"
+        class="px-2.5 py-1.5 rounded-full text-xs font-serif-cn whitespace-nowrap transition"
         :class="store.state.schemesTab === t.id ? 'cream-card font-bold' : 'ink-card'"
         @click="store.sfx('click'); store.state.schemesTab = t.id"
       >
@@ -161,78 +170,92 @@ const coupInfo = computed(() => store.calcCoupOdds());
     <!-- 1. 三槽做局工坊 -->
     <div
       v-if="store.state.schemesTab === 'workshop'"
-      class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 space-y-3 text-xs"
+      class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 grid gap-3 items-start content-start text-xs"
+      :class="pc ? 'grid-cols-2' : 'grid-cols-1'"
     >
-      <div class="ink-card-strong rounded-2xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="font-serif-cn font-bold text-sm text-[#F5DC9F]">三槽做局嫁祸工坊</span>
-          <span class="text-[11px] text-[#7CE3CC]">
-            预计成功 {{ schemeRates.succ }}% · 暴露风险 {{ schemeRates.exp }}%
-          </span>
+      <div class="ink-card-strong rounded-3xl p-4 space-y-3 min-w-0">
+        <h2 class="font-serif-cn font-bold text-sm text-[#F5DC9F]">三槽连环做局</h2>
+        <fieldset class="space-y-1.5 min-w-0">
+          <legend class="text-[11px] font-bold text-[#F5DC9F]">锁定算计目标</legend>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              v-for="target in rivalTargets"
+              :key="target.id"
+              class="p-2 rounded-xl text-left text-[11px] border flex items-center gap-2 transition min-w-0"
+              :class="store.state.scheme.targetId === target.id ? 'cream-card font-bold' : 'bg-black/30 border-white/15 hover:bg-white/10'"
+              :aria-pressed="store.state.scheme.targetId === target.id"
+              @click="store.state.scheme.targetId = target.id"
+            >
+              <img :src="getHeadUrl(target.sprite)" alt="" class="w-7 h-7 rounded-full object-cover bg-[#FBF4E4] shrink-0" />
+              <span class="min-w-0">
+                <span class="block truncate">{{ target.name }}</span>
+                <span class="block text-[9.5px] opacity-75">敌意 {{ target.hostility }}</span>
+              </span>
+            </button>
+          </div>
+        </fieldset>
+
+        <label class="block space-y-1 p-2.5 rounded-2xl bg-black/25 border border-white/10">
+          <span class="block font-bold text-[11px] text-[#F5DC9F]">槽位 ① 下手手段</span>
+          <select v-model="chosenItemId" class="scheme-select">
+            <option value="" disabled>{{ schemeItems.length ? '选择做局道具' : '暂无做局道具 · 可前往内务府或鬼市' }}</option>
+            <option v-for="item in schemeItems" :key="item.id" :value="item.id">{{ item.name }}（持有 ×{{ item.qty }}）</option>
+          </select>
+        </label>
+
+        <fieldset class="space-y-1.5 min-w-0 p-2.5 rounded-2xl bg-black/25 border border-white/10">
+          <legend class="px-0.5 font-bold text-[11px] text-[#F5DC9F]">槽位 ② 执行心腹宫人</legend>
+          <button
+            v-for="servant in store.state.servants"
+            :key="servant.id"
+            class="w-full px-3 py-2 rounded-xl text-left text-[11px] border flex items-center justify-between gap-2"
+            :class="store.state.scheme.actorId === servant.id ? 'cream-card font-bold' : 'bg-black/35 border-white/15 hover:bg-white/10'"
+            :aria-pressed="store.state.scheme.actorId === servant.id"
+            @click="store.state.scheme.actorId = servant.id"
+          >
+            <span>{{ servant.name }}</span>
+            <span class="text-[10px] opacity-80">机敏 {{ servant.clever }} · 忠诚 {{ servant.loyalty }}</span>
+          </button>
+        </fieldset>
+
+        <label class="block space-y-1 p-2.5 rounded-2xl bg-black/25 border border-white/10">
+          <span class="block font-bold text-[11px] text-[#F5DC9F]">槽位 ③ 嫁祸掩护</span>
+          <select v-model="chosenScapegoatId" class="scheme-select">
+            <option value="">不设嫁祸掩护</option>
+            <option v-for="item in scapegoatItems" :key="item.id" :value="item.id">{{ item.name }}（持有 ×{{ item.qty }}）</option>
+          </select>
+        </label>
+
+        <div class="p-2.5 rounded-2xl bg-black/35 border border-[#DFC793]/30 grid grid-cols-2 gap-2.5">
+          <div class="space-y-1">
+            <div class="flex justify-between gap-1 text-[10.5px]"><span>得手成功率</span><b class="text-[#7CE3CC]">{{ schemeRates.succ }}%</b></div>
+            <div class="h-1.5 rounded-full bg-white/15 overflow-hidden"><div class="h-full bg-[#7CE3CC]" :style="{ width: schemeRates.succ + '%' }" /></div>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between gap-1 text-[10.5px]"><span>暴露反噬风险</span><b class="text-[#F39A9A]">{{ schemeRates.exp }}%</b></div>
+            <div class="h-1.5 rounded-full bg-white/15 overflow-hidden"><div class="h-full bg-[#F39A9A]" :style="{ width: schemeRates.exp + '%' }" /></div>
+          </div>
         </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label class="space-y-1">
-            <span class="opacity-80">① 毒药 / 设局道具（持有 {{ schemeItems.length }} 种）</span>
-            <select
-              v-model="store.state.scheme.itemId"
-              class="w-full px-3 py-2 rounded-xl bg-black/35 border border-[#DFC793]/35 text-[#FAF7F0]"
-            >
-              <option v-if="!schemeItems.length" value="">暂无毒药/做局物（请赴内务府或鬼市采买）</option>
-              <option v-for="it in schemeItems" :key="it.id" :value="it.id">
-                {{ it.name }}（×{{ it.qty }}）
-              </option>
-            </select>
-          </label>
-
-          <label class="space-y-1">
-            <span class="opacity-80">② 执行心腹宫人</span>
-            <select
-              v-model="store.state.scheme.actorId"
-              class="w-full px-3 py-2 rounded-xl bg-black/35 border border-[#DFC793]/35 text-[#FAF7F0]"
-            >
-              <option v-for="sv in store.state.servants" :key="sv.id" :value="sv.id">
-                {{ sv.name }}（机敏 {{ sv.clever }} · 忠诚 {{ sv.loyalty }}）
-              </option>
-            </select>
-          </label>
-
-          <label class="space-y-1">
-            <span class="opacity-80">③ 嫁祸掩护槽（降暴露 15%）</span>
-            <select
-              v-model="store.state.scheme.scapegoatId"
-              class="w-full px-3 py-2 rounded-xl bg-black/35 border border-[#DFC793]/35 text-[#FAF7F0]"
-            >
-              <option value="">不设嫁祸掩护</option>
-              <option v-for="sc in scapegoatItems" :key="sc.id" :value="sc.id">
-                {{ sc.name }}（×{{ sc.qty }}）
-              </option>
-            </select>
-          </label>
-
-          <label class="space-y-1">
-            <span class="opacity-80">④ 目标政敌</span>
-            <select
-              v-model="store.state.scheme.targetId"
-              class="w-full px-3 py-2 rounded-xl bg-black/35 border border-[#DFC793]/35 text-[#FAF7F0]"
-            >
-              <option v-for="rv in rivalTargets" :key="rv.id" :value="rv.id">
-                {{ rv.name }} · {{ rv.title }}（敌意 {{ rv.hostility }}）
-              </option>
-            </select>
-          </label>
-        </div>
-
-        <button class="w-full py-2.5 rounded-full cream-card font-bold text-xs" @click="executeScheme">
+        <button class="w-full py-2.5 rounded-full cream-card font-serif-cn font-bold text-xs" @click="executeScheme">
           落子布暗局（消耗 1 行动点）
         </button>
       </div>
+      <div class="ink-card-strong rounded-3xl p-4 space-y-2.5 min-w-0">
+        <h2 class="font-serif-cn font-bold text-sm text-[#F5DC9F]">六宫流言</h2>
+        <div v-for="rumor in store.state.rumors.slice(0, 3)" :key="rumor.id" class="p-2.5 rounded-2xl bg-black/25 border border-white/10 space-y-1">
+          <p class="font-bold">{{ rumor.target }}</p>
+          <p class="text-[11px] opacity-80">{{ rumor.content }}</p>
+          <p class="text-[10.5px] text-[#F5DC9F]">传播 {{ rumor.spread }}% · 可信 {{ rumor.cred }}%</p>
+        </div>
+        <button class="w-full py-2 rounded-full bg-white/15 hover:bg-white/20 font-semibold" @click="store.sfx('click'); store.state.schemesTab = 'letters'">前往密信流言</button>
+      </div>
     </div>
+
 
     <!-- 2. 密信与流言 -->
     <div
       v-else-if="store.state.schemesTab === 'letters'"
-      class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"
+      class="flex-1 min-h-0 overflow-y-auto thin-scroll pr-1 grid grid-cols-1 @md:grid-cols-2 gap-3 text-xs"
     >
       <div class="ink-card-strong rounded-2xl p-4 space-y-2.5">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">密信传书</div>
@@ -341,7 +364,7 @@ const coupInfo = computed(() => store.calcCoupOdds());
           </button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+        <div class="grid grid-cols-1 @sm:grid-cols-2 @lg:grid-cols-3 gap-2">
           <div
             v-for="sh in store.state.estate.shops"
             :key="sh.id"
@@ -429,7 +452,7 @@ const coupInfo = computed(() => store.calcCoupOdds());
 
       <div class="ink-card-strong rounded-2xl p-4 space-y-2">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">11 项固定年节大典时间轴</div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
           <div
             v-for="ev in FIXED_ANNUAL_EVENTS"
             :key="ev.id"
@@ -455,3 +478,16 @@ const coupInfo = computed(() => store.calcCoupOdds());
     </div>
   </div>
 </template>
+
+<style scoped>
+.scheme-select {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  background: rgb(0 0 0 / 55%);
+  color: var(--ivory-text);
+  color-scheme: dark;
+}
+</style>

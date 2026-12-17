@@ -49,7 +49,7 @@ function closeGuide() {
     v-if="store.guideOpen"
     class="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-[2px] overflow-hidden"
   >
-    <div class="w-full max-w-[420px] parchment-sheet rounded-[24px] p-5 space-y-3.5 anim-sheet">
+    <div class="w-full max-w-[420px] max-h-full overflow-y-auto thin-scroll parchment-sheet rounded-[24px] p-5 space-y-3.5 anim-sheet">
       <div class="flex items-center justify-between">
         <span class="px-2.5 py-0.5 rounded-full bg-[#1E423A] text-[#FBF4E4] text-[10.5px] font-bold">
           {{ steps[stepIdx].tag }}
