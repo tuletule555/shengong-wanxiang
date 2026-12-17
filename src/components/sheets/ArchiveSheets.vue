@@ -499,7 +499,6 @@ function adoptOtherHeir() {
       <button v-if="npc.id !== 'emperor' && store.lifeEpisode(npc.id)" class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openLifeEpisode(npc.id)">听其说一桩事 · {{ store.lifeEpisode(npc.id) }}（1 AP）</button>
       <button v-if="npc.id !== 'emperor' && !store.privateBlock(npc.id)" class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openPrivate(npc.id)">相约灯下独坐（1 AP）</button>
       <p v-if="promiseHint(store.state, npc.id)" class="sheet-muted">{{ promiseHint(store.state, npc.id) }}</p>
-      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openPalaceAffairs('pacts', npc.id)">往来小记 · 察人识性</button>
       <div v-if="npc.id === 'emperor'" class="space-y-2">
         <p class="sheet-muted">{{ store.emperorBondHint() }}</p>
         <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
@@ -592,7 +591,6 @@ function adoptOtherHeir() {
       </section>
       <OfficialCareer :official="official" />
       <OfficialBrief :official="official" />
-      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openPalaceAffairs('pacts', official.id)">察人 · 议约 · 旧日人情</button>
       <div class="parchment-subcard rounded-2xl p-3 space-y-1">
         <p>交情 450 可议亲，妃位后 500 可借刀参劾，600 可请托。持有把柄可免这三项交情要求。</p>
         <p class="sheet-muted">在任且实权至少40、无宿仇，交情达650可助晋封，720可作保。离任仍可维系私交。</p>

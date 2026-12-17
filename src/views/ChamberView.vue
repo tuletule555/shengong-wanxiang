@@ -52,9 +52,6 @@ function quickGotoRoom(roomKey: string) {
   <div class="chamber-view">
     <div class="chamber-stage">
       <div class="chamber-tools">
-        <button class="w-11 py-1.5 rounded-xl cream-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5" @click="store.openPalaceAffairs()">
-          <ScrollText class="w-3.5 h-3.5" />往来<span v-if="store.lifeCount">{{ store.lifeCount }} 待复</span>
-        </button>
         <button
           class="w-11 py-1.5 rounded-xl ink-card text-[10px] font-serif-cn flex flex-col items-center gap-0.5"
           @click="store.sfx('click'); store.openSheet('chamber_daily')"
