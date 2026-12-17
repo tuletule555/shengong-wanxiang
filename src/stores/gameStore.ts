@@ -166,6 +166,7 @@ export type SheetName =
   | 'miscarriage_frame'
   | 'tyrant_event'
   | 'crisis_battle'
+  | 'crisis_verdict'
   | 'empress_selection'
   | 'fixed_event'
   | 'special_event'
@@ -453,8 +454,8 @@ export const useGameStore = defineStore('game', () => {
   function openSheet(name: SheetName, props: Record<string, any> = {}, modern = false) {
     if(['npc_detail','appease'].includes(name) && props.npcId==='dowager' && !dowagerAlive(state))return showToast('太后已故，慈宁宫无人召见。');
     if (name === 'manual' && state.court.id) rememberRun(state.terminal?.endId);
-    if (state.crisis.active && ['manual_retire', 'coup_prep', 'coup_battle', 'imperial_audience'].includes(name)) {
-      return showToast('当前有御前案件待审。');
+    if (state.crisis.active && !['crisis_battle','manual','gameplay_tutorial','protagonist','import_json'].includes(name)) {
+      return showToast('当前有御前案件待审，其他事务暂缓。');
     }
     if(name==='official_detail'){
       const o=state.courtOfficials.find(o=>o.id===props.officialId);
@@ -514,6 +515,7 @@ export const useGameStore = defineStore('game', () => {
 
   function consumeAp(n = 1): boolean {
     if (!ensureLife()) return false;
+    if(state.crisis.active){showToast('待审期间须按日应对，日常行动暂缓。');return false;}
     if (!runConsumeAp(state, n)) {
       sfx('warn');
       showToast(state.ap > 0 ? '本旬只剩'+state.ap+'点，当前行动需要'+n+'点。' : state.xun < 2 ? '本旬行动已尽，当前事务结束后自动换旬。' : '本月行动已尽，可点击右上角「下月」。');
@@ -1389,6 +1391,7 @@ export const useGameStore = defineStore('game', () => {
     closeSheet();
     advanceXun();
     if (state.crisis.active) openSheet('crisis_battle');
+    else if(!state.terminal)openSheet('crisis_verdict');
   }
 
   // --- 剧场 ---
@@ -2303,6 +2306,7 @@ export const useGameStore = defineStore('game', () => {
     const it = state.items.find((x) => x.id === itemId);
     if (!it) return;
     if (!ensureLife()) return;
+    if(state.crisis.active)return showToast('待审期间不能另购道具或临时改换案情条件，请在庭审中递呈现有筹码。');
     const passageTool=['intel_disguise_pass','intel_makeup_kit','rare_map_escape'].includes(it.id);
     if (buyMode) {
       if(passageTool&&it.qty>0)return showToast('此物可重复使用，无须重复采买。');

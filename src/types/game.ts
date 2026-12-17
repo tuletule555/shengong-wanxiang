@@ -515,9 +515,14 @@ export interface EstateState {
   ledger: { date: string; text: string }[];
 }
 
-export type CrisisActionKind = 'debate' | 'counter_dirt' | 'bribe_note' | 'call_backer' | 'concede';
+export type CrisisActionKind = 'review_records' | 'debate' | 'counter_dirt' | 'bribe_note' | 'call_backer' | 'concede';
 
 export interface CrisisState {
+  dossier?: {
+    id: string; evidence: number; reviewed: boolean; argued: boolean; admitted: boolean;
+    savedAp: number; allegation: string; entries: {day:number;text:string}[];
+    verdict?: string; amnestyUsed?: boolean;
+  };
   source?: 'rival' | 'suspicion' | 'affair' | 'pregnancy' | 'coup';
   accuserId?: string;
   lastStartedTurn: number;

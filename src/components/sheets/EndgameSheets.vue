@@ -111,6 +111,7 @@ function coupStep2(choice: 'edict' | 'poison' | 'prince') {
     store.state.pc.favor = Math.max(0, store.state.pc.favor - 300);
     store.state.pc.suspicion = 950;
     startCrisis(store.state, 'coup', '宫变余波 · 免死金牌保命对质', 78);
+    if(store.state.crisis.dossier)store.state.crisis.dossier.amnestyUsed=true;
     store.closeSheet();
     store.showToast('逼宫失利！消耗「御赐免死金牌」保住一命，兵权大损并切入三日危机！');
   } else {

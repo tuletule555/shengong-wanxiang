@@ -8,7 +8,7 @@ import { dowagerAlive } from './worldIdentity';
 import { adaptFixedEvent } from './worldEvents';
 import { emptyPalaceLife } from './palaceLife';
 import { actionOnCooldown, canSocializeWithNpc, currentTurn, isActiveConsort, lockAction } from './actionLimits';
-import { canStartRivalCrisis, createCrisisState, startCrisis } from './crisis';
+import { canStartRivalCrisis, createCrisisState, startCrisis, ensureCrisisDossier, crisisJudgment } from './crisis';
 export { resolveCrisisAction } from './crisis';
 export type { CrisisActionKind } from '@/types/game';
 import { rollPalaceOrientation } from './palaceBirths';
@@ -105,6 +105,7 @@ export function consumeAp(
   n = 1,
   rng: () => number = Math.random
 ): boolean {
+  if(state.crisis.active)return false;
   if (state.ap < n) return false;
   state.ap -= n;
   driftNpcsSlightly(state, rng);
@@ -674,30 +675,37 @@ export function advanceXun(
   const result: AdvanceXunResult = { toasts: [], floats: [], sfx: 'advance' };
 
   if (state.crisis.active) {
+    const dossier=ensureCrisisDossier(state);
     state.crisis.day++;
-    state.ap = state.maxAp;
+    state.ap = 1;
     if (state.crisis.day > state.crisis.maxDays) {
-      const pressure = state.crisis.pressure ?? 77;
+      const {pressure,canCapital} = crisisJudgment(state);
       const crisisTitle = state.crisis.title;
       state.crisis.active = false;
       state.crisis.pressure = 0;
-      state.pc.suspicion = Math.min(state.pc.suspicion, 800);
+      state.ap=dossier.savedAp;
 
       if (pressure >= 65) {
         const amnesty = state.items.find((x) => x.id === 'rare_amnesty_plate' && x.qty > 0);
         if (amnesty && pressure >= 85) {
           amnesty.qty--;
-          applyFx(state, { suspicion: -15 });
-          addChronicle(state, `三日危机「${crisisTitle}」陷入绝境，危急关头献出「御赐免死金牌」保命过关！`, '金牌挡灾');
-          result.toasts.push('危急关头献出「御赐免死金牌」挡下一劫，保住位分与性命！');
+          if(state.pc.rankIdx===7&&state.queenState.holderNpcId==='pc')vacateThrone(state);
+          else if(state.pc.rankIdx>0){state.pc.rankIdx--;state.pc.monthsInRank=0;}
+          state.pc.merit=false;
+          applyFx(state, { prestige:-12,favor:-10 });
+          addChronicle(state, `三日危机「${crisisTitle}」献出免死金牌保全性命，仍按原案降位留察；案卷不因金牌消失。`, '金牌减刑');
+          dossier.verdict='金牌减刑 · 降位留察';
+          result.toasts.push('免死金牌已用：保全性命，仍降位留察。');
           result.sfx = 'warn';
-        } else if (pressure >= 93 && (state.crisis.source === 'coup' || state.crisis.source === 'pregnancy')) {
+        } else if (pressure >= 93 && canCapital) {
           result.fatalEndingId = 'end_execution';
           result.fatalEndingNote = '三日审理终未扭转案势。廷议复核过罪名，赐下了最后一道圣旨。';
+          dossier.verdict='重罪判决';
           result.sfx = 'warn';
         } else if (pressure >= 85 && (state.pc.rankIdx === 0 || state.crisis.source === 'coup')) {
           result.fatalEndingId = 'end_cold_palace';
           result.fatalEndingNote = `在「${crisisTitle}」三日对质中未能扭转劣势，最终罪名坐实被打入冷宫。`;
+          dossier.verdict='削籍入冷宫';
           result.sfx = 'warn';
         } else {
           if (state.pc.rankIdx === 7 && state.queenState.holderNpcId === 'pc') vacateThrone(state);
@@ -709,12 +717,14 @@ export function advanceXun(
           applyFx(state, { prestige: -12, favor: -10 });
           addChronicle(state, `三日危机「${crisisTitle}」应对不力，遭御前降位为「${RANKS[state.pc.rankIdx].name}」以儆效尤！`, '危机受罚');
           result.toasts.push(`危机压迫过高！遭御前重罚降为「${RANKS[state.pc.rankIdx].name}」（威望降低 · 圣宠降低）`);
+          dossier.verdict='降位问责';
           result.sfx = 'warn';
         }
       } else if (pressure >= 30) {
         applyFx(state, { prestige: -4, favor: -5, suspicion: -8 });
         addChronicle(state, '重罪未立，但御前令暂避锋芒，贤名与恩眷均受损。', '御前留察');
         result.toasts.push('大罪未立，留宫察看（威望与圣宠受损）。');
+        dossier.verdict=dossier.admitted?'认过从轻 · 留察':'罪证不足 · 留察';
       } else {
         applyFx(state, { suspicion: -12 });
         state.chronicles.unshift({
@@ -723,9 +733,11 @@ export function advanceXun(
           detail: '历时三日贴身博弈，成功破局并恢复常规年轮。'
         });
         result.toasts.push(`危机「${crisisTitle}」已平稳化解，切回常规月度推进`);
+        dossier.verdict='嫌疑洗清';
       }
+      addChronicle(state,'裁决：'+dossier.verdict+'。'+dossier.entries.map(e=>'第'+e.day+'日：'+e.text).join(' '),'御前案卷 · '+crisisTitle);
     } else {
-      state.crisis.pressure = Math.min(100, (state.crisis.pressure ?? 77) + 5);
+      state.crisis.pressure = Math.min(100, (state.crisis.pressure ?? 77) + (state.crisis.actedDay===state.crisis.day-1?5:9));
       result.toasts.push(
         `危机模式：进入第 ${state.crisis.day}/${state.crisis.maxDays} 日（当前压迫 ${state.crisis.pressure ?? 65}%，点击顶部红标可御前破局！）`
       );
@@ -733,6 +745,7 @@ export function advanceXun(
     return result;
   }
 
+  state.ap = state.maxAp;
   state.xun = (state.xun + 1) as 0 | 1 | 2;
   if ((state.xun as number) > 2) {
     state.xun = 0;
@@ -821,7 +834,7 @@ export function advanceXun(
   result.tabletToast = tablet.toast;
   rollHomeVisit(state, rngFor(state.court.id + ':home-roll:' + currentTurn(state)));
   if (recallExpiredOuting(state)) result.toasts.push('上月通行已到期，已回内廷。本月首次出宫请先在宫门验放。');
-  state.ap = state.maxAp;
+  if(!state.crisis.active)state.ap = state.maxAp;
 
   const fixedEv = findPendingFixedEvent(state);
   if (fixedEv) {
