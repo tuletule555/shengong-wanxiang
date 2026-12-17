@@ -87,7 +87,7 @@ function readSettings(): Record<string, unknown> | null {
   }
 }
 
-/** 导出全部数据。给了密码则整体加密（含 API Key）；未给密码则抹去 API Key 后明文导出。 */
+/** 导出全部数据（始终保留 API Key）。给了密码则整体加密；留空则明文 JSON 导出。 */
 export async function exportFullBackup(pass?: string): Promise<string> {
   const keys: Record<string, string> = {};
   for (const k of PERSISTED_KEYS) {
@@ -95,11 +95,6 @@ export async function exportFullBackup(pass?: string): Promise<string> {
     if (v !== null) keys[k] = v;
   }
   if (!pass) {
-    const st = readSettings();
-    if (st && Array.isArray(st.apiProfiles)) {
-      st.apiProfiles = (st.apiProfiles as ApiProfile[]).map((p) => ({ ...p, apiKey: '' }));
-      keys[SETTINGS_KEY] = JSON.stringify(st);
-    }
     const env: PlainEnvelope = { app: APP_ID, kind: 'full', v: 1, enc: false, exportedAt: new Date().toISOString(), data: { keys } satisfies FullData };
     return JSON.stringify(env, null, 2);
   }
@@ -107,10 +102,14 @@ export async function exportFullBackup(pass?: string): Promise<string> {
   return JSON.stringify(await encrypt('full', { keys } satisfies FullData, pass));
 }
 
-/** 仅导出 API 配置，必须设置密码加密。 */
-export async function exportApiBackup(settings: { activeApiId: string; apiProfiles: ApiProfile[] }, pass: string): Promise<string> {
-  checkPass(pass);
+/** 仅导出 API 配置（含 API Key）。给了密码则加密导出；留空则明文 JSON 导出。 */
+export async function exportApiBackup(settings: { activeApiId: string; apiProfiles: ApiProfile[] }, pass?: string): Promise<string> {
   const data: ApiData = { activeApiId: settings.activeApiId, apiProfiles: settings.apiProfiles };
+  if (!pass) {
+    const env: PlainEnvelope = { app: APP_ID, kind: 'api', v: 1, enc: false, exportedAt: new Date().toISOString(), data };
+    return JSON.stringify(env, null, 2);
+  }
+  checkPass(pass);
   return JSON.stringify(await encrypt('api', data, pass));
 }
 

@@ -783,10 +783,10 @@ export function advanceXun(
       return result;
     }
 
+    if (state.settings.autoSave) {
+      result.autoSaveLabel = `第${state.year}年${state.month}月自动存档`;
+    }
     if (newYear) {
-      if (state.settings.autoSave) {
-        result.autoSaveLabel = `第${state.year}年自动存档`;
-      }
       result.floats.push(`岁序更新 · ${state.era}${state.year}年`);
     } else {
       result.floats.push(`月例入账 +${sal} 两${upkeep ? `（已扣宫务 ${upkeep} 两）` : ''}`);

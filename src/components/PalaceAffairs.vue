@@ -92,7 +92,22 @@ const seasonLine = computed(() => s.value.month <= 2 || s.value.month === 12 ? '
 
     <template v-else-if="tab === 'secrets'">
       <p class="sheet-muted">传言须有出处，证词须有旁证。至少两次核验才可交涉，线索十八旬后可能失效。保护证人可延长九旬。</p>
-      <div class="flex gap-2"><select v-model="selected" class="affair-select flex-1" aria-label="选择查探人物"><option value="">选择查探人物</option><option v-for="p in adults.filter(p => !['emperor', 'dowager'].includes(p.id))" :key="p.id" :value="p.id">{{ p.name }}</option></select><button class="affair-button" @click="act(() => secretAction(s, person, 'seek'))">探一条线 · 1行动</button></div>
+      <div class="space-y-2">
+        <div class="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto thin-scroll pr-0.5">
+          <button
+            v-for="p in adults.filter(p => !['emperor', 'dowager'].includes(p.id))"
+            :key="p.id"
+            type="button"
+            class="affair-button guest-card"
+            :class="{ primary: person === p.id }"
+            @click="selected = p.id"
+          >
+            <img :src="getHeadUrl(p.sprite)" alt="" />
+            <span class="truncate">{{ p.name }}</span>
+          </button>
+        </div>
+        <button class="affair-button primary w-full" @click="act(() => secretAction(s, person, 'seek'))">探查「{{ names(person) }}」的一条线 · 1行动</button>
+      </div>
       <article v-for="c in w.secrets" :key="c.id" class="parchment-subcard p-3 rounded-2xl space-y-2">
         <div class="flex justify-between gap-2"><strong>{{ names(c.actor) }} · {{ c.source === '茶间传闻' || c.source === '旧证' ? c.source : '有出处的材料' }}</strong><span class="sheet-muted">{{ c.status === 'open' ? '待处置 · 余' + Math.max(0, c.deadline-now) + '旬' : stateName[c.status] }}</span></div>
         <p>{{ c.subject }}</p><p class="sheet-muted">消息来路 · {{ names(c.witness) }}。{{ c.protection ? '证人已安置。' : '证人尚未另作安置。' }}</p>
@@ -111,7 +126,19 @@ const seasonLine = computed(() => s.value.month <= 2 || s.value.month === 12 ? '
 
     <template v-else-if="tab === 'pacts'">
       <p class="sheet-muted">相熟、欠情、同路各有分寸。对方是否肯开口，要看旧事、性情和眼前处境。察人所得只是一时观感。</p>
-      <select v-model="selected" class="affair-select w-full" aria-label="选择往来人物"><option value="">选择往来人物</option><option v-for="p in known" :key="p.id" :value="p.id">{{ p.name }}</option></select>
+      <div class="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto thin-scroll pr-0.5">
+        <button
+          v-for="p in known"
+          :key="p.id"
+          type="button"
+          class="affair-button guest-card"
+          :class="{ primary: person === p.id }"
+          @click="selected = p.id"
+        >
+          <img :src="getHeadUrl(p.sprite)" alt="" />
+          <span class="truncate">{{ p.name }}</span>
+        </button>
+      </div>
       <article v-if="inner" class="parchment-subcard p-3 rounded-2xl space-y-2">
         <div class="flex justify-between"><strong>{{ names(person) }}</strong><span class="sheet-gold">记下的人情 {{ inner.owed }} 份</span></div>
         <button class="affair-button" @click="act(() => observePerson(s, person))">留心察人 · 1行动</button>
@@ -122,8 +149,31 @@ const seasonLine = computed(() => s.value.month <= 2 || s.value.month === 12 ? '
       </article>
       <div class="parchment-subcard p-3 rounded-2xl space-y-2">
         <strong class="font-serif-cn">议一份有期限的约定</strong>
-        <select v-model="terms" class="affair-select w-full" aria-label="约定内容"><option v-for="(t, key) in pactTerms" :key="key" :value="key">{{ t.name }}</option></select><p class="sheet-muted">{{ pactTerms[terms].desc }}</p>
-        <select v-if="terms === 'ward'" v-model="ward" class="affair-select w-full" aria-label="照护皇嗣"><option value="">选择照护皇嗣</option><option v-for="c in s.children.filter(c => c.health > 0)" :key="c.id" :value="c.id">{{ c.name }}</option></select>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button
+            v-for="(t, key) in pactTerms"
+            :key="key"
+            type="button"
+            class="affair-button"
+            :class="{ primary: terms === key }"
+            @click="terms = key as PactTerm"
+          >
+            {{ t.name }}
+          </button>
+        </div>
+        <p class="sheet-muted">{{ pactTerms[terms].desc }}</p>
+        <div v-if="terms === 'ward'" class="grid grid-cols-2 gap-1.5">
+          <button
+            v-for="c in s.children.filter(c => c.health > 0)"
+            :key="c.id"
+            type="button"
+            class="affair-button"
+            :class="{ primary: ward === c.id }"
+            @click="ward = c.id"
+          >
+            {{ c.name }}
+          </button>
+        </div>
         <button class="affair-button primary w-full" @click="act(() => pactAction(s, person, terms, ward))">向 {{ names(person) }} 议约 · 1行动</button>
       </div>
       <article v-for="p in [...w.pacts].reverse().slice(0, 8)" :key="p.id" class="parchment-subcard p-3 rounded-xl"><strong>{{ names(p.person) }} · {{ pactTerms[p.term].name }}</strong><p class="sheet-muted">{{ stateName[p.status] }}{{ p.status === 'active' ? ' · 余' + Math.max(0, p.expires-now) + '旬' : '' }}{{ p.target ? ' · ' + names(p.target) : '' }}</p></article>
@@ -139,10 +189,38 @@ const seasonLine = computed(() => s.value.month <= 2 || s.value.month === 12 ? '
       </article>
       <article v-else class="parchment-subcard p-3 rounded-2xl space-y-3">
         <strong class="font-serif-cn">筹一场小宴</strong><p class="sheet-muted">半年最多一次。筹备 1行动，基础90两，至少下旬开席。宾客可能拒绝，同席也未必同心。</p>
-        <select v-model="theme" class="affair-select w-full" aria-label="宴会主题"><option v-for="(t, key) in banquetThemes" :key="key" :value="key">{{ t.title }}</option></select>
+        <div class="space-y-1">
+          <div class="text-[11px] font-bold sheet-muted">宴会主题</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              v-for="(t, key) in banquetThemes"
+              :key="key"
+              type="button"
+              class="affair-button"
+              :class="{ primary: theme === key }"
+              @click="theme = key as BanquetTheme"
+            >
+              {{ t.title }}
+            </button>
+          </div>
+        </div>
         <div class="affairs-guests"><button v-for="p in invitations" :key="p.id" class="affair-button guest-card" :class="{ primary: guests.includes(p.id) }" :aria-pressed="guests.includes(p.id)" @click="toggleGuest(p.id)"><img :src="getHeadUrl(p.sprite)" alt="" /><span>{{ p.name }}<small>{{ guests.includes(p.id) ? '已入请帖' : '候选宾客' }}</small></span></button></div>
         <p class="sheet-muted">已邀 {{ guests.length }}/4 位，至少两位。朝臣须交情450且主角达到嫔位才肯赴席，御前须依召见与宴帖安排。</p>
-        <div class="grid grid-cols-1 gap-2"><select v-model="seating" class="affair-select" aria-label="安排座次"><option value="harmony">依旧交排座，先留情面</option><option value="bold">交错排座，让少往来者邻席</option></select><select v-model="program" class="affair-select" aria-label="安排节目"><option value="plain">清茶小叙</option><option value="poetry">糊名评诗 · 加25两</option><option value="music">隔帘听曲 · 加25两</option></select><select v-model="security" class="affair-select" aria-label="安排安防"><option value="ordinary">照例查验</option><option value="careful">加验名簿、封存原件 · 加35两</option></select></div>
+        <div class="space-y-2">
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" class="affair-button" :class="{ primary: seating === 'harmony' }" @click="seating = 'harmony'">依旧交排座 · 留情面</button>
+            <button type="button" class="affair-button" :class="{ primary: seating === 'bold' }" @click="seating = 'bold'">交错排座 · 促新交</button>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" class="affair-button" :class="{ primary: program === 'plain' }" @click="program = 'plain'">清茶小叙</button>
+            <button type="button" class="affair-button" :class="{ primary: program === 'poetry' }" @click="program = 'poetry'">评诗 +25两</button>
+            <button type="button" class="affair-button" :class="{ primary: program === 'music' }" @click="program = 'music'">听曲 +25两</button>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" class="affair-button" :class="{ primary: security === 'ordinary' }" @click="security = 'ordinary'">照例查验</button>
+            <button type="button" class="affair-button" :class="{ primary: security === 'careful' }" @click="security = 'careful'">加验名簿 +35两</button>
+          </div>
+        </div>
         <button class="affair-button primary w-full" @click="act(() => prepareBanquet(s, theme, guests, seating, program, security))">写帖备席 · {{ 90 + (program === 'plain' ? 0 : 25) + (security === 'careful' ? 35 : 0) }}两</button>
       </article>
       <div v-if="w.banquet?.status === 'finished'" class="parchment-subcard p-3 rounded-2xl"><strong>上一席的余音</strong><p class="mt-2">{{ w.banquet.text }}</p></div>
@@ -154,8 +232,31 @@ const seasonLine = computed(() => s.value.month <= 2 || s.value.month === 12 ? '
       <article class="parchment-subcard p-3 rounded-2xl space-y-2">
         <strong class="font-serif-cn">本宫差使 · {{ w.household.diligence >= 3 ? '章法渐成' : '尚在磨合' }}</strong>
         <p v-for="key in duties" :key="key">{{ palaceDuties[key] }} · {{ w.household.duties[key] ? names(w.household.duties[key]!) : '尚未委任' }}</p>
-        <select v-model="servantId" class="affair-select w-full" aria-label="选择所属宫人"><option v-for="v in s.servants" :key="v.id" :value="v.id">{{ v.name }} · 忠诚{{ v.loyalty }} · 机敏{{ v.clever }}</option></select>
-        <select v-model="dutyId" class="affair-select w-full" aria-label="安排宫人职责"><option v-for="key in duties" :key="key" :value="key">{{ palaceDuties[key] }}</option></select>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button
+            v-for="v in s.servants"
+            :key="v.id"
+            type="button"
+            class="affair-button guest-card"
+            :class="{ primary: servantId === v.id }"
+            @click="servantId = v.id"
+          >
+            <img :src="getHeadUrl(v.sprite)" alt="" />
+            <span>{{ v.name }}<small>忠{{ v.loyalty }} · 敏{{ v.clever }}</small></span>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button
+            v-for="key in duties"
+            :key="key"
+            type="button"
+            class="affair-button"
+            :class="{ primary: dutyId === key }"
+            @click="dutyId = key"
+          >
+            {{ palaceDuties[key] }}
+          </button>
+        </div>
         <div class="grid grid-cols-2 gap-2"><button class="affair-button primary" @click="act(() => householdAction(s, 'duty', servantId, dutyId))">委任 · 1行动</button><button class="affair-button" @click="act(() => householdAction(s, 'train', servantId))">亲授办事 · 1行动</button></div>
         <p class="sheet-muted">总管胜任后可代办请托。核信者有助旁证查验与宴席核对。照护者每月略助起居。清明耳目、书卷、医药、账房各有长处。</p>
       </article>

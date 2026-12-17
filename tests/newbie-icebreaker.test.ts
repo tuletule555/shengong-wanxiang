@@ -30,7 +30,7 @@ describe('新人破冰见驾路', () => {
     return state;
   }
 
-  it('路数1：花 50 两或赠香囊/胭脂挪绿头牌到头排，显著提高翻牌概率并在翻牌后重置', () => {
+  it('路数1：首次承宠前花 50 两或赠香囊/胭脂挪头排；首次承宠后转入高位/暗桩专属 80 两', () => {
     const state = freshNewbie();
     const before = calcGreenTabletRate(state);
     const res = moveGreenTabletToFront(state, 'silver');
@@ -44,12 +44,26 @@ describe('新人破冰见驾路', () => {
     rollGreenTablet(state, () => 0.99);
     expect(state.consort.frontRowTablet).toBe(false);
 
-    // 支持使用亲绣香囊道具抵银
+    // 首次承宠前仍支持使用亲绣香囊道具抵银
     const sachet = state.items.find((it) => it.id === 'gift_sachet')!;
     sachet.qty = 1;
     expect(moveGreenTabletToFront(state, 'gift_sachet').ok).toBe(true);
     expect(sachet.qty).toBe(0);
     expect(state.consort.frontRowTablet).toBe(true);
+
+    // 首次承宠后转入高位/暗桩专属阶段：低位无暗桩被拦，晋至贵人后需 80 两且不再收香囊
+    rollGreenTablet(state, () => 0.99);
+    state.consort.lastEmpMonth = state.year * 12 + state.month;
+    expect(moveGreenTabletToFront(state, 'silver').ok).toBe(false);
+
+    state.pc.rankIdx = 2;
+    sachet.qty = 1;
+    expect(moveGreenTabletToFront(state, 'gift_sachet').ok).toBe(false);
+    const silverBeforeHigh = state.pc.silver;
+    const highRes = moveGreenTabletToFront(state, 'silver');
+    expect(highRes.ok).toBe(true);
+    expect(state.pc.silver).toBe(silverBeforeHigh - 80);
+    expect(state.consort.bribed).toBe(true);
   });
 
   it('路数2：花 20 两打听陛下公域去向，换假面蹲点偶遇破冰并支持低位抢镜交锋', () => {

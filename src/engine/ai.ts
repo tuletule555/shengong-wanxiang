@@ -7,11 +7,258 @@ import { generationDigest } from './courtPlan';
 import { banquetThemes, petitions } from '@/data/palaceLife';
 import { temperaments } from './worldIdentity';
 
+export function normalizeBaseUrl(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/(chat\/completions|messages|models)$/i, '');
+}
+
 export function resolveProtocol(profile: ApiProfile): 'openai' | 'anthropic' | 'gemini' {
   if (profile.protocol && profile.protocol !== 'auto') return profile.protocol;
   if (profile.provider === 'anthropic') return 'anthropic';
   if (profile.provider === 'gemini') return 'gemini';
+  const url = (profile.baseUrl || '').toLowerCase();
+  if (url.includes('anthropic.com')) return 'anthropic';
+  if (url.includes('generativelanguage.googleapis.com')) return 'gemini';
   return 'openai';
+}
+
+function nowMs(): number {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+}
+
+function formatFetchError(err: unknown, fallback: string): string {
+  if (err && typeof err === 'object' && 'name' in err && (err as { name?: string }).name === 'AbortError') {
+    return '请求超时，请检查接口地址或网络连通性。';
+  }
+  const msg = err instanceof Error ? err.message : String(err || '');
+  if (/failed to fetch|networkerror|load failed/i.test(msg)) {
+    return '网络请求失败（可能是地址不可达或目标接口未开启浏览器 CORS 跨域）。';
+  }
+  return msg || fallback;
+}
+
+async function parseErrorDetail(res: Response): Promise<string> {
+  try {
+    const text = await res.text();
+    if (!text) return `HTTP ${res.status}`;
+    try {
+      const json = JSON.parse(text);
+      const msg = json?.error?.message || json?.message || json?.error || '';
+      if (typeof msg === 'string' && msg.trim()) return `HTTP ${res.status}：${msg.trim().slice(0, 120)}`;
+    } catch {
+      // plain text fallback
+    }
+    return `HTTP ${res.status}：${text.trim().slice(0, 100)}`;
+  } catch {
+    return `HTTP ${res.status}`;
+  }
+}
+
+export interface FetchModelsResult {
+  ok: boolean;
+  models: string[];
+  latencyMs: number;
+  message: string;
+}
+
+export async function fetchApiModels(profile: ApiProfile, timeoutMs = 12000): Promise<FetchModelsResult> {
+  const base = normalizeBaseUrl(profile.baseUrl || '');
+  if (!/^https?:\/\/.+/i.test(base)) {
+    return { ok: false, models: [], latencyMs: 0, message: '请先填写正确的 Base URL（以 http:// 或 https:// 开头）。' };
+  }
+  const apiKey = (profile.apiKey || '').trim();
+  if (!apiKey && profile.provider !== 'ollama') {
+    return { ok: false, models: [], latencyMs: 0, message: '请先填写 API Key。' };
+  }
+
+  const proto = resolveProtocol(profile);
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  const started = nowMs();
+
+  try {
+    let res: Response;
+    if (proto === 'gemini') {
+      res = await fetch(`${base}/models?key=${encodeURIComponent(apiKey)}`, {
+        method: 'GET',
+        signal: controller?.signal
+      });
+    } else if (proto === 'anthropic') {
+      res = await fetch(`${base}/models`, {
+        method: 'GET',
+        headers: {
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        signal: controller?.signal
+      });
+    } else {
+      const headers: Record<string, string> = {};
+      if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+      res = await fetch(`${base}/models`, {
+        method: 'GET',
+        headers,
+        signal: controller?.signal
+      });
+    }
+
+    const latencyMs = Math.max(1, Math.round(nowMs() - started));
+    if (!res.ok) {
+      const detail = await parseErrorDetail(res);
+      const hint = res.status === 401 || res.status === 403
+        ? '（密钥无效或无权限）'
+        : res.status === 404
+          ? '（该接口未提供 /models 列表，可手动输入模型名）'
+          : '';
+      return { ok: false, models: [], latencyMs, message: `拉取模型失败：${detail}${hint}` };
+    }
+
+    const data = await res.json();
+    let list: string[] = [];
+    if (proto === 'gemini' && Array.isArray(data?.models)) {
+      list = data.models
+        .filter((m: { supportedGenerationMethods?: string[] }) =>
+          !Array.isArray(m?.supportedGenerationMethods) || m.supportedGenerationMethods.includes('generateContent')
+        )
+        .map((m: { name?: string; id?: string }) => String(m?.name || m?.id || '').replace(/^models\//, ''))
+        .filter(Boolean);
+    } else if (Array.isArray(data?.data)) {
+      list = data.data
+        .map((m: { id?: string; name?: string }) => String(m?.id || m?.name || '').trim())
+        .filter(Boolean);
+    } else if (Array.isArray(data?.models)) {
+      list = data.models
+        .map((m: { id?: string; name?: string } | string) =>
+          typeof m === 'string' ? m.trim() : String(m?.id || m?.name || '').replace(/^models\//, '').trim()
+        )
+        .filter(Boolean);
+    } else if (Array.isArray(data)) {
+      list = data
+        .map((m: { id?: string; name?: string } | string) =>
+          typeof m === 'string' ? m.trim() : String(m?.id || m?.name || '').trim()
+        )
+        .filter(Boolean);
+    }
+
+    const unique = Array.from(new Set(list)).sort((a, b) => a.localeCompare(b));
+    if (!unique.length) {
+      return { ok: false, models: [], latencyMs, message: '接口已连通，但未返回可用模型列表，请手动填写模型名。' };
+    }
+    return {
+      ok: true,
+      models: unique,
+      latencyMs,
+      message: `已拉取 ${unique.length} 个模型（${latencyMs}ms）`
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      models: [],
+      latencyMs: Math.max(1, Math.round(nowMs() - started)),
+      message: `拉取模型失败：${formatFetchError(err, '未知网络错误')}`
+    };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export interface TestConnectionResult {
+  ok: boolean;
+  latencyMs: number;
+  reply?: string;
+  message: string;
+}
+
+export async function testApiConnection(profile: ApiProfile, timeoutMs = 15000): Promise<TestConnectionResult> {
+  const base = normalizeBaseUrl(profile.baseUrl || '');
+  if (!/^https?:\/\/.+/i.test(base)) {
+    return { ok: false, latencyMs: 0, message: '请先填写正确的 Base URL（以 http:// 或 https:// 开头）。' };
+  }
+  const apiKey = (profile.apiKey || '').trim();
+  if (!apiKey && profile.provider !== 'ollama') {
+    return { ok: false, latencyMs: 0, message: '请先填写 API Key。' };
+  }
+  const proto = resolveProtocol(profile);
+  const model = (profile.model || '').trim() || (
+    proto === 'anthropic' ? 'claude-3-5-sonnet-latest' : proto === 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini'
+  );
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  const started = nowMs();
+
+  try {
+    let res: Response;
+    let reply = '';
+
+    if (proto === 'anthropic') {
+      res = await fetch(`${base}/messages`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 16,
+          messages: [{ role: 'user', content: 'Reply OK' }]
+        }),
+        signal: controller?.signal
+      });
+      const latencyMs = Math.max(1, Math.round(nowMs() - started));
+      if (!res.ok) return { ok: false, latencyMs, message: `连通失败：${await parseErrorDetail(res)}` };
+      const data = await res.json();
+      reply = String(data?.content?.[0]?.text || '').trim();
+      return { ok: true, latencyMs, reply, message: `连通成功 · 模型 ${model} 响应正常（${latencyMs}ms）` };
+    }
+
+    if (proto === 'gemini') {
+      const url = `${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          generationConfig: { maxOutputTokens: 16 },
+          contents: [{ role: 'user', parts: [{ text: 'Reply OK' }] }]
+        }),
+        signal: controller?.signal
+      });
+      const latencyMs = Math.max(1, Math.round(nowMs() - started));
+      if (!res.ok) return { ok: false, latencyMs, message: `连通失败：${await parseErrorDetail(res)}` };
+      const data = await res.json();
+      reply = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+      return { ok: true, latencyMs, reply, message: `连通成功 · 模型 ${model} 响应正常（${latencyMs}ms）` };
+    }
+
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+    res = await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model,
+        max_tokens: 16,
+        temperature: 0,
+        messages: [{ role: 'user', content: 'Reply OK' }]
+      }),
+      signal: controller?.signal
+    });
+    const latencyMs = Math.max(1, Math.round(nowMs() - started));
+    if (!res.ok) return { ok: false, latencyMs, message: `连通失败：${await parseErrorDetail(res)}` };
+    const data = await res.json();
+    reply = String(data?.choices?.[0]?.message?.content || '').trim();
+    return { ok: true, latencyMs, reply, message: `连通成功 · 模型 ${model} 响应正常（${latencyMs}ms）` };
+  } catch (err) {
+    const latencyMs = Math.max(1, Math.round(nowMs() - started));
+    return { ok: false, latencyMs, message: `连通失败：${formatFetchError(err, '未知网络错误')}` };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export async function requestCourtPlan(state: GameState, year: number, genesis: boolean, timeoutMs = 25000): Promise<unknown> {
@@ -53,7 +300,7 @@ export async function requestCourtPlan(state: GameState, year: number, genesis: 
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
-    const base = active.baseUrl.replace(/\/+$/, '');
+    const base = normalizeBaseUrl(active.baseUrl);
     let content = '';
 
     if (proto === 'anthropic') {

@@ -1,5 +1,5 @@
 import { eventNarrative, settleSpecialChoice } from '@/engine/eventEffects';
-import { ensureEmperorBond, emperorBondHint, imperialContext, resolveImperialReply, openImperialScene, decideImperialScene, imperialSceneOptions, imperialContact } from '@/engine/emperorBond';
+import { ensureEmperorBond, emperorBondHint, getAudienceReplyOptions, imperialContext, resolveImperialReply, openImperialScene, decideImperialScene, imperialSceneOptions, imperialContact } from '@/engine/emperorBond';
 import type { ImperialReply } from '@/engine/emperorBond';
 import { regencyScene } from '@/engine/succession';
 import { rollDowagerDestiny } from '@/engine/names';
@@ -45,14 +45,14 @@ import { NPC_DYNAMIC_LINES, RECRUITABLE_SERVANTS } from '@/data/rosters';
 import { actionOnCooldown, canSocializeWithNpc, currentTurn, isActiveConsort, lockAction } from '@/engine/actionLimits';
 import {
   accuseConsort, audienceBlock, consortBlock, isNewbieGracePeriod, matchesEmperor, offerAudienceStay,
-  resolveConsortStay, type AudienceReply
+  recommendAtCourt, recommendAtCourtBlock, resolveConsortStay, type AudienceReply
 } from '@/engine/imperialAudience';
 import {
   attemptPublicEmperorEncounter, attendPatronBanquet, calcPublicEncounterRate,
   dowagerRecommendBlock, findPublicEncounterRival, frontRowTabletBlock, getEmperorPublicLoc,
-  inquireEmperorWhereabouts, isEligiblePatronConsort, isEmperorPublicHintActive,
+  inquireEmperorWhereabouts, isEligiblePatronConsort, isEmperorPublicHintActive, isFirstConsortPending,
   moveGreenTabletToFront, patronBanquetBlock, publicEncounterBlock, requestDowagerRecommendation,
-  type TabletFrontPayment
+  tabletBribeCost, type TabletFrontPayment
 } from '@/engine/newbieIcebreaker';
 import { availableStories, groupStoryAt, makeStoryNode, recordStoryOutcome, storyEffects } from '@/engine/palaceStories';
 import { royalCompanion, royalInvitation, royalScenes } from '@/engine/royalRelationships';
@@ -446,7 +446,7 @@ export const useGameStore = defineStore('game', () => {
 
   function exitGame() {
     if (previousTab.value !== 'title' && state.court.current && !state.terminal && state.settings.autoSave) {
-      saveToSlot('auto', '退出前自动存档');
+      saveToSlot('auto', '退出前自动存档', true);
     }
     setTab('title');
   }
@@ -704,6 +704,23 @@ export const useGameStore = defineStore('game', () => {
     showToast(message);
   }
 
+  function recommendPersonToEmperor(kind: 'consort' | 'official', targetId: string) {
+    if (activeSheet.value?.name !== 'imperial_audience' || !hasOpenAudience()) return;
+    const block = recommendAtCourtBlock(state);
+    if (block) return showToast(block);
+    if (actionOnCooldown(state, 'imperial-recommend')) {
+      return showToast('近两月已在御前举荐过人，切忌频频干政。');
+    }
+    const res = recommendAtCourt(state, kind, targetId);
+    if (!res.ok) return showToast(res.message);
+    lockAction(state, 'imperial-recommend', 6);
+    finishAudience();
+    applyPcFx(res.fx);
+    addChronicle(state, res.message, '御前举荐');
+    sfx(res.hit ? 'reward' : 'click');
+    showToast(res.message);
+  }
+
   function finishImperialStay() {
     const outcome=resolveConsortStay(state);
     if(!outcome)return;
@@ -741,20 +758,26 @@ export const useGameStore = defineStore('game', () => {
     savesMap.value = loadSavesMap();
   }
 
-  function saveToSlot(slotKey: keyof SavesMap, label?: string) {
+  function saveToSlot(slotKey: keyof SavesMap, label?: string, system = false) {
+    if (slotKey === 'auto' && !system) {
+      showToast('自动存档槽位由系统每月自动保存，不支持手动覆盖。');
+      return;
+    }
     rememberRun(state.terminal?.endId);
     const m = loadSavesMap();
     m[slotKey] = createSnapshot(
       state,
-      label || (slotKey === 'auto' ? '自动存档' : `手动存档 ${slotKey.replace('slot', '')}`)
+      label || (slotKey === 'auto' ? '月度自动存档' : `手动存档 ${slotKey.replace('slot', '')}`)
     );
     if (!persistSavesMap(m)) {
       showToast('存档未写入，请检查浏览器可用空间或先导出存档。');
       return;
     }
     savesMap.value = m;
-    sfx('reward');
-    showToast('当前进度已保存');
+    if (!system) {
+      sfx('reward');
+      showToast('当前进度已保存');
+    }
   }
 
   function loadFromSlot(slotKey: keyof SavesMap) {
@@ -1401,7 +1424,7 @@ export const useGameStore = defineStore('game', () => {
     res.floats.forEach((f) => floatMsg(f));
     res.toasts.forEach((t) => showToast(t));
     if (res.tabletToast) showToast(state.consort.tabletReply || res.tabletToast);
-    if (res.autoSaveLabel) saveToSlot('auto', res.autoSaveLabel);
+    if (res.autoSaveLabel) saveToSlot('auto', res.autoSaveLabel, true);
     if (!wasCrisis && state.xun === 0) {
       for (const step of legacySteps(state).filter(x => x.due)) {
         const reminder = step.name + ' · 本月可赴' + step.place.name + '，细节见宫志。';
@@ -1587,7 +1610,7 @@ export const useGameStore = defineStore('game', () => {
       closeTheater();
       if (state.terminal?.endId === endId && state.terminal.theaterSeen === false) {
         state.terminal.theaterSeen = true;
-        if (state.settings.autoSave) saveToSlot('auto', state.terminal.dead ? '本世终局' : '本世结算');
+        if (state.settings.autoSave) saveToSlot('auto', state.terminal.dead ? '本世终局' : '本世结算', true);
       }
       showEndingCard(endId, epilogue);
       return;
@@ -2200,7 +2223,7 @@ export const useGameStore = defineStore('game', () => {
     const id = card?.props.endId;
     if (state.terminal || card?.name !== 'ending_settlement' || !id || !state.storyHistory[`ending:${id}`]) return;
     state.terminal = { endId: id, epilogue: card.props.epilogue, dead: false, theaterSeen: true };
-    if (state.settings.autoSave) saveToSlot('auto', '本世结算');
+    if (state.settings.autoSave) saveToSlot('auto', '本世结算', true);
   }
 
   function ensureLife() {
@@ -2256,7 +2279,7 @@ export const useGameStore = defineStore('game', () => {
     if (dead || finish) {
       state.terminal = { endId, epilogue: scene.finale, dead, theaterSeen: false };
       prologueOpen.value = false;
-      if (state.settings.autoSave) saveToSlot('auto', dead ? '本世终局' : '本世结算');
+      if (state.settings.autoSave) saveToSlot('auto', dead ? '本世终局' : '本世结算', true);
     }
     playEndingTheater(endId, scene.finale);
     sfx(dead ? 'drama' : 'reward');
@@ -2641,6 +2664,8 @@ export const useGameStore = defineStore('game', () => {
     requestDowagerFavor,
     joinPatronBanquet,
     isNewbieGracePeriod: () => isNewbieGracePeriod(state),
+    isFirstConsortPending: () => isFirstConsortPending(state),
+    tabletBribeCost: () => tabletBribeCost(state),
     frontRowTabletBlock: () => frontRowTabletBlock(state),
     isEmperorPublicHintActive: () => isEmperorPublicHintActive(state),
     getEmperorPublicSpot: () => getEmperorPublicLoc(state),
@@ -2652,6 +2677,9 @@ export const useGameStore = defineStore('game', () => {
     patronBanquetBlock: (npcId: string, stealSpotlight = false) => patronBanquetBlock(state, npcId, stealSpotlight),
     replyToEmperor,
     reportConsortToEmperor,
+    recommendPersonToEmperor,
+    recommendAtCourtBlock: () => recommendAtCourtBlock(state),
+    audienceReplyOptions: () => getAudienceReplyOptions(state),
     attendEmperor,
     emperorChapterAvailable,
     openEmperorScene,

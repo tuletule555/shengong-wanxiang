@@ -3,6 +3,7 @@ import { actionOnCooldown, currentTurn, isActiveConsort, lockAction } from './ac
 import { imperialContact } from './emperorBond';
 import { applyFx } from './formulas';
 import { matchesEmperor, recordTablet } from './imperialAudience';
+import { imperialBribeBlock } from './socialRules';
 import { addChronicle } from './stateFactory';
 import { dowagerAlive } from './worldIdentity';
 
@@ -68,17 +69,30 @@ function canReceiveEmperorSummon(state: GameState): boolean {
 }
 
 // ============================================================================
-// 路数 1：敬事房走后门「花钱 / 送香囊胭脂挪绿头牌到头排」
+// 路数 1：敬事房统一入口「新人首次承宠破冰（50两/赠物） · 高位/暗桩专属（80两）」
 // ============================================================================
+
+/** 是否仍处于「首次承宠前」的新人破冰阶段 */
+export function isFirstConsortPending(state: GameState): boolean {
+  return state.consort.lastEmpMonth < 0;
+}
+
+/** 当前阶段打点敬事房的银两价码：首次承宠前 50 两，之后高位/暗桩 80 两 */
+export function tabletBribeCost(state: GameState): number {
+  return isFirstConsortPending(state) ? 50 : 80;
+}
 
 export function frontRowTabletBlock(state: GameState): string {
   if (state.terminal || state.crisis.active || state.pc.rankIdx >= 8) return '眼下不宜打点敬事房。';
   if (state.emp.deceased || state.emp.health <= 0) return '御前暂停翻牌，此时打点无益。';
   if (state.pc.age < 18 || state.emp.age < 18) return '尚未成年，敬事房暂不挂绿头牌。';
-  if (!matchesEmperor(state)) return '今上无意召你伴寝，挪绿头牌无益。';
-  if (state.consort.frontRowTablet) return '本旬绿头牌已挪至头排，静候下旬翻牌。';
-  if (state.pc.suspicion >= 700) return '近日御前忌惮甚重，敬事房小太监不敢接差。';
-  return '';
+  if (!matchesEmperor(state)) return '今上无意召你伴寝，打点敬事房无益。';
+  if (state.consort.frontRowTablet || state.consort.bribed) return '本旬绿头牌已打点妥当，静候下旬翻牌。';
+  if (isFirstConsortPending(state)) {
+    if (state.pc.suspicion >= 700) return '近日御前忌惮甚重，敬事房小太监不敢接差。';
+    return '';
+  }
+  return imperialBribeBlock(state, 'tablet');
 }
 
 export function moveGreenTabletToFront(
@@ -88,9 +102,23 @@ export function moveGreenTabletToFront(
   const block = frontRowTabletBlock(state);
   if (block) return { ok: false, message: block };
 
+  const newbie = isFirstConsortPending(state);
+  const cost = tabletBribeCost(state);
+
+  if (payment !== 'silver' && !newbie) {
+    return { ok: false, message: '首次承宠后敬事房不再收香囊胭脂，须备银 80 两打点。' };
+  }
+
   if (payment === 'silver') {
-    if (state.pc.silver < 50) return { ok: false, message: '现银不足 50 两，也可改赠亲绣香囊或江南胭脂匣。' };
-    state.pc.silver -= 50;
+    if (state.pc.silver < cost) {
+      return {
+        ok: false,
+        message: newbie
+          ? '现银不足 50 两，也可改赠亲绣香囊或江南胭脂匣。'
+          : '打点敬事房须备银 80 两。'
+      };
+    }
+    state.pc.silver -= cost;
   } else {
     const item = state.items.find((it) => it.id === payment && it.qty > 0);
     if (!item) {
@@ -100,16 +128,26 @@ export function moveGreenTabletToFront(
     item.qty--;
   }
 
-  state.consort.frontRowTablet = true;
   const paidText = payment === 'silver'
-    ? '50 两银子'
+    ? `${cost} 两银子`
     : payment === 'gift_sachet'
       ? '「亲绣香囊」×1'
       : '「江南胭脂匣」×1';
-  recordTablet(state, `托敬事房小太监将绿头牌挪至头排（打点 ${paidText}）`);
+
+  if (newbie) {
+    state.consort.frontRowTablet = true;
+    recordTablet(state, `新人破冰：托敬事房小太监将绿头牌挪至头排（打点 ${paidText}）`);
+    return {
+      ok: true,
+      message: `已用${paidText}打点敬事房小太监，你的绿头牌被挪到了头一排，下旬翻牌机会大涨！`
+    };
+  }
+
+  state.consort.bribed = true;
+  recordTablet(state, `打点敬事房递牌至前排（耗银 ${cost} 两）`);
   return {
     ok: true,
-    message: `已用${paidText}打点敬事房小太监，你的绿头牌被挪到了头一排，下旬翻牌机会大涨！`
+    message: `已耗银 ${cost} 两打点敬事房，总管应下下旬替你递牌在前！`
   };
 }
 

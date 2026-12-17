@@ -347,15 +347,30 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
     <div v-else class="space-y-3 text-xs">
       <div v-if="store.state.activeRoom !== 'blackmarket'" class="rounded-2xl bg-[#B68938]/20 border border-[#F5DC9F]/35 p-3 space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <span class="font-serif-cn font-bold text-sm text-[#F5DC9F]">敬事房偏门 · 新人挪绿头牌</span>
-          <span v-if="store.state.consort.frontRowTablet" class="text-[10.5px] text-[#7CE3CC] font-bold">本旬已挪至头排</span>
+          <span class="font-serif-cn font-bold text-sm text-[#F5DC9F]">打点敬事房 · 挪绿头牌</span>
+          <span v-if="store.state.consort.frontRowTablet || store.state.consort.bribed" class="text-[10.5px] text-[#7CE3CC] font-bold">本旬已打点</span>
+          <span v-else class="text-[10px] px-2 py-0.5 rounded-full bg-white/15 text-[#F5DC9F]">
+            {{ store.isFirstConsortPending() ? '新人破冰 · 50 两' : '高位/暗桩专属 · 80 两' }}
+          </span>
         </div>
-        <div class="text-[11px] opacity-85">{{ store.frontRowTabletBlock() || '花 50 两银子或赠 1 件亲绣香囊 / 江南胭脂匣，可将绿头牌挪到头一排，下旬翻牌机会大涨。' }}</div>
-        <div class="grid grid-cols-3 gap-1.5">
+        <div class="text-[11px] opacity-85">
+          {{ store.frontRowTabletBlock() || (store.isFirstConsortPending()
+            ? '首次承宠前花 50 两银子或赠 1 件亲绣香囊 / 江南胭脂匣，可将绿头牌挪到头排，下旬翻牌机会大涨。'
+            : '首次承宠后须晋至贵人及以上或有暗桩引荐，耗银 80 两打点总管递牌在前。') }}
+        </div>
+        <div v-if="store.isFirstConsortPending()" class="grid grid-cols-3 gap-1.5">
           <button class="py-1.5 rounded-full cream-card font-bold text-[11px] disabled:opacity-45" :disabled="!!store.frontRowTabletBlock() || store.state.pc.silver < 50" @click="store.moveTabletFrontRow('silver')">50 两挪牌</button>
           <button class="py-1.5 rounded-full bg-white/15 font-bold text-[11px] disabled:opacity-45" :disabled="!!store.frontRowTabletBlock() || !(store.state.items.find((i) => i.id === 'gift_sachet')?.qty)" @click="store.moveTabletFrontRow('gift_sachet')">赠亲绣香囊</button>
           <button class="py-1.5 rounded-full bg-white/15 font-bold text-[11px] disabled:opacity-45" :disabled="!!store.frontRowTabletBlock() || !(store.state.items.find((i) => i.id === 'beauty_rouge_box')?.qty)" @click="store.moveTabletFrontRow('beauty_rouge_box')">赠胭脂匣</button>
         </div>
+        <button
+          v-else
+          class="w-full py-1.5 rounded-full cream-card font-bold text-[11px] disabled:opacity-45"
+          :disabled="!!store.frontRowTabletBlock() || store.state.pc.silver < 80"
+          @click="store.moveTabletFrontRow('silver')"
+        >
+          {{ store.state.consort.bribed ? '已递牌待下旬' : '打点敬事房（80 两）' }}
+        </button>
       </div>
       <div class="flex flex-wrap gap-1.5">
         <button

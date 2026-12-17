@@ -88,6 +88,73 @@ export function imperialContext(s: GameState) {
   return {topic,mood,clue};
 }
 export type ImperialReply = 'tea'|'counsel'|'family'|'poetry'|'care'|'remonstrate'|'review';
+
+export interface AudienceReplyOption {
+  id: ImperialReply;
+  label: string;
+  tag: string;
+}
+
+const AUDIENCE_REPLY_META: Record<ImperialReply, { label: string; tag: string }> = {
+  tea: { label: '奉茶问安', tag: '日常' },
+  counsel: { label: '借奏对为圣上分忧', tag: '政务' },
+  poetry: { label: '论诗对弈 · 说自己的见解', tag: '雅谈' },
+  care: { label: '先问医嘱，再陪伴侍疾', tag: '侍疾' },
+  review: { label: '呈明往来副卷 · 核清疑处（20两）', tag: '释疑' },
+  remonstrate: { label: '据事劝谏 · 提出不同意见', tag: '进谏' },
+  family: { label: '替母族请托 · 可能耗用情面', tag: '私请' }
+};
+
+/**
+ * 按当前场景条件（龙体、疑心、帝王心境与偏好）+ 轻度按旬轮换，动态生成 3–4 个御前奏对选项，
+ * 避免每次进殿都堆满 7 个常驻按钮。
+ */
+export function getAudienceReplyOptions(s: GameState): AudienceReplyOption[] {
+  const b = readEmperorBond(s);
+  const p = s.relationships.emperor;
+  const { mood } = imperialContext(s);
+  const focus = emperorTemper(s).focus;
+  const now = turn(s);
+  const picked: ImperialReply[] = ['tea'];
+
+  // 1. 强条件触发项（仅在满足场景条件时出现）
+  if (s.emp.health < 750) picked.push('care');
+  if (s.pc.suspicion >= 120 || b.breaches > 0) picked.push('review');
+
+  // 2. 场景与性格契合池（带按旬确定性轮换）
+  const pool: ImperialReply[] = [];
+  if (mood === 'busy' || mood === 'troubled' || ['accounts', 'decision', 'mercy'].includes(focus)) {
+    pool.push('counsel');
+  }
+  if (mood === 'calm' || ['learning', 'poetry', 'novelty', 'mood'].includes(focus)) {
+    pool.push('poetry');
+  }
+  const hasEvidence = s.court.playerEvidence.some((id) => !s.court.usedEvidence.includes(id));
+  if (hasEvidence || mood === 'troubled' || Math.max(s.pc.cunning, s.pc.prestige) >= 320 || ['mercy', 'evidence'].includes(focus)) {
+    pool.push('remonstrate');
+  }
+  if (s.pc.rankIdx >= 2 && ((p?.trust ?? 0) >= 3 || focus === 'family' || s.pc.family < 350)) {
+    pool.push('family');
+  }
+
+  // 补底保证至少有可议之事
+  for (const fallback of ['counsel', 'poetry', 'remonstrate'] as ImperialReply[]) {
+    if (!pool.includes(fallback)) pool.push(fallback);
+  }
+
+  // 按旬做轻度确定性轮换，使每次进殿不完全雷同且渲染稳定
+  const uniquePool = pool.filter((id) => !picked.includes(id));
+  const shift = uniquePool.length ? Math.abs(now * 3 + s.emp.persId.length) % uniquePool.length : 0;
+  const rotated = [...uniquePool.slice(shift), ...uniquePool.slice(0, shift)];
+
+  const maxCount = 4;
+  for (const id of rotated) {
+    if (picked.length >= maxCount) break;
+    picked.push(id);
+  }
+
+  return picked.map((id) => ({ id, ...AUDIENCE_REPLY_META[id] }));
+}
 export function resolveImperialReply(s: GameState, action: ImperialReply, rng=Math.random) {
   if (!['tea','counsel','family','poetry','care','remonstrate','review'].includes(action)) return;
   const b=ensureEmperorBond(s), p=progress(s), {topic,mood}=imperialContext(s), focus=emperorTemper(s).focus;

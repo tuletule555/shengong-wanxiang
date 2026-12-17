@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { X } from 'lucide-vue-next';
+import { computed, ref, watch } from 'vue';
+import { ChevronLeft, X } from 'lucide-vue-next';
 import { getBgUrl, getHeadUrl, getSpriteUrl } from '@/data/assets';
 import { MAP_LOCATIONS } from '@/data/map';
 import { actionOnCooldown, isActiveConsort } from '@/engine/actionLimits';
@@ -32,8 +32,24 @@ const yangxinBlock = computed(() => audienceBlock(store.state));
 const yangxinRate = computed(() => store.calcYangxinPassRate());
 const soupRate = computed(() => store.calcYangxinPassRate(14));
 const courtRivals = computed(() => store.state.npcs.filter((npc) => isActiveConsort(store.state, npc)));
+const audiencePanel = ref<'main' | 'accuse' | 'recommend'>('main');
 const accusationTarget = ref('');
 const accusationCooling = computed(() => actionOnCooldown(store.state, 'imperial-accusation'));
+const recommendBlock = computed(() => store.recommendAtCourtBlock());
+const recommendCooling = computed(() => actionOnCooldown(store.state, 'imperial-recommend'));
+const recommendSelection = ref<{ kind: 'consort' | 'official'; id: string } | null>(null);
+const recommendConsorts = computed(() =>
+  store.state.npcs.filter((npc) => isActiveConsort(store.state, npc) && npc.unlocked)
+);
+const recommendOfficials = computed(() =>
+  store.state.courtOfficials.filter((o) => !o.deceased && o.career?.status !== 'dismissed' && (o.met || o.bond >= 400))
+);
+const audienceReplyOptions = computed(() => store.audienceReplyOptions());
+watch(() => sheet.value?.name, () => {
+  audiencePanel.value = 'main';
+  accusationTarget.value = '';
+  recommendSelection.value = null;
+});
 
 const audienceBribeBlock = computed(() => imperialBribeBlock(store.state, 'audience'));
 
@@ -248,44 +264,170 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
 
   <template v-else-if="sheet.name === 'imperial_audience'">
     <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between shrink-0">
-      <span class="font-serif-cn font-bold text-base">养心殿 · 御前奏对</span>
+      <div class="flex items-center gap-1.5">
+        <button
+          v-if="audiencePanel !== 'main'"
+          class="p-1 -ml-1 rounded-full hover:bg-black/5"
+          aria-label="返回御前奏对"
+          @click="audiencePanel = 'main'"
+        >
+          <ChevronLeft class="w-4 h-4" />
+        </button>
+        <span class="font-serif-cn font-bold text-base">
+          {{ audiencePanel === 'accuse' ? '御前奏对 · 给妃嫔上眼药' : audiencePanel === 'recommend' ? '御前奏对 · 举荐贤才' : '养心殿 · 御前奏对' }}
+        </span>
+      </div>
       <button class="p-1" aria-label="告退" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
     </div>
-    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+
+    <!-- 主奏对页：按场景条件动态精简 + 底部独立按钮入口 -->
+    <div v-if="audiencePanel === 'main'" class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
       <p class="sheet-muted whitespace-pre-line">{{ store.audienceDialogue }}</p>
       <div class="parchment-subcard rounded-xl p-3 space-y-2" aria-label="御前风声">
         <p>{{ store.imperialContext().clue }}</p>
         <p class="sheet-muted">{{ store.emperorBondHint() }}</p>
       </div>
-      <button v-if="store.lifeEpisode('emperor')" class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openLifeEpisode('emperor')">{{ store.lifeEpisode('emperor') }} · 御前听事（1 AP）</button>
-      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('tea')">奉茶问安</button>
-      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('counsel')">借奏对为圣上分忧</button>
-      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('poetry')">论诗对弈 · 说自己的见解</button>
-      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('care')">先问医嘱，再陪伴侍疾</button>
-      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('review')">呈明往来副卷 · 核清疑处（20两）</button>
-      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('remonstrate')">据事劝谏 · 提出不同意见</button>
-      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('family')">替母族请托 · 可能耗用情面</button>
+      <button v-if="store.lifeEpisode('emperor')" class="w-full py-2.5 rounded-full parchment-subcard font-bold" @click="store.openLifeEpisode('emperor')">{{ store.lifeEpisode('emperor') }} · 御前听事（1 AP）</button>
+      <div class="space-y-2">
+        <button
+          v-for="opt in audienceReplyOptions"
+          :key="opt.id"
+          class="w-full py-2.5 px-4 rounded-full parchment-subcard font-bold flex items-center justify-between gap-2"
+          @click="store.replyToEmperor(opt.id)"
+        >
+          <span class="truncate">{{ opt.label }}</span>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-black/5 sheet-muted shrink-0">{{ opt.tag }}</span>
+        </button>
+      </div>
       <button v-for="option in store.imperialSceneOptions()" :key="option.id"
-        class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openEmperorScene(option.id)">{{ option.label }}</button>
-      <button v-if="store.emperorChapterAvailable()" class="w-full py-2 rounded-full parchment-subcard font-bold"
+        class="w-full py-2.5 rounded-full parchment-subcard font-bold" @click="store.openEmperorScene(option.id)">{{ option.label }}</button>
+      <button v-if="store.emperorChapterAvailable()" class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
         @click="store.romanceDate('emperor')">与圣上叙话</button>
       <button v-for="story in store.availableStories('emperor', 'audience')" :key="story.id"
-        class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openPalaceStory(story.id)">{{ story.label }}</button>
-      <div v-if="courtRivals.length" class="parchment-subcard rounded-2xl p-3 space-y-2">
-        <label for="imperial-rival" class="font-bold">给其他妃嫔上眼药</label>
-        <select id="imperial-rival" v-model="accusationTarget" :disabled="accusationCooling"
-          class="block w-full parchment-subcard border border-[var(--sheet-border)] rounded-lg px-2 py-1.5">
-          <option disabled value="">选择妃嫔</option>
-          <option v-for="npc in courtRivals" :key="npc.id" :value="npc.id">
-            {{ npc.name }}{{ npc.dirtHeld && !store.state.consort.reportedDirt.includes(npc.id) ? ' · 手中有把柄' : '' }}
-          </option>
-        </select>
-        <button :disabled="!accusationTarget || accusationCooling"
-          class="w-full py-2 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold disabled:opacity-45"
-          @click="store.reportConsortToEmperor(accusationTarget)">
-          {{ accusationCooling ? '近三旬已在御前递过话' : '向圣上进言' }}
+        class="w-full py-2.5 rounded-full parchment-subcard font-bold" @click="store.openPalaceStory(story.id)">{{ story.label }}</button>
+
+      <!-- 底部功能按钮行：上眼药 & 后期举荐 -->
+      <div class="pt-1 grid grid-cols-2 gap-2">
+        <button
+          v-if="courtRivals.length"
+          class="py-2.5 px-3 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold disabled:opacity-45"
+          :disabled="accusationCooling"
+          @click="audiencePanel = 'accuse'"
+        >
+          {{ accusationCooling ? '上眼药冷却中' : '给其他妃嫔上眼药' }}
         </button>
-        <p class="sheet-muted">言之无据容易招来忌惮。有实证时，御前更可能采信。</p>
+        <button
+          class="py-2.5 px-3 rounded-full font-bold border transition"
+          :class="recommendBlock || recommendCooling ? 'parchment-subcard opacity-65' : 'bg-[#1E423A] text-[#FBF4E4] border-transparent'"
+          @click="audiencePanel = 'recommend'"
+        >
+          {{ recommendCooling ? '举荐冷却中' : recommendBlock ? '御前举荐（未解锁）' : '御前举荐贤才' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- 子页 1：给其他妃嫔上眼药（一行两列可视化人物卡片） -->
+    <div v-else-if="audiencePanel === 'accuse'" class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div class="parchment-subcard rounded-xl p-2.5 sheet-muted">
+        选择要向圣上进言指摘的妃嫔。言之无据容易招来忌惮；手握实证时，御前更可能采信。
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          v-for="npc in courtRivals"
+          :key="npc.id"
+          type="button"
+          class="p-2.5 rounded-2xl text-left border flex items-center gap-2.5 transition min-w-0"
+          :class="accusationTarget === npc.id ? 'bg-[#8E2A2A]/12 border-[#8E2A2A] ring-1 ring-[#8E2A2A]' : 'parchment-subcard border-[var(--sheet-border)]'"
+          @click="accusationTarget = npc.id"
+        >
+          <img :src="getHeadUrl(npc.sprite)" alt="" class="w-10 h-10 rounded-full object-cover object-top border border-[#DFC793] shrink-0" />
+          <div class="min-w-0 flex-1">
+            <div class="font-bold truncate">{{ npc.name }}</div>
+            <div class="text-[10.5px] sheet-muted truncate">{{ npc.title }}</div>
+            <div class="text-[10px] mt-0.5 truncate">
+              <span v-if="npc.dirtHeld && !store.state.consort.reportedDirt.includes(npc.id)" class="text-[#8E2A2A] font-bold">握有实证</span>
+              <span v-else class="sheet-muted">敌意 {{ npc.hostility }}</span>
+            </div>
+          </div>
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" class="py-2.5 rounded-full parchment-subcard font-bold" @click="audiencePanel = 'main'">返回</button>
+        <button
+          type="button"
+          :disabled="!accusationTarget || accusationCooling"
+          class="py-2.5 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold disabled:opacity-45"
+          @click="store.reportConsortToEmperor(accusationTarget)"
+        >
+          向圣上进言
+        </button>
+      </div>
+    </div>
+
+    <!-- 子页 2：御前举荐（后期解锁 · 一行两列人物卡片） -->
+    <div v-else class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div v-if="recommendBlock" class="parchment-subcard rounded-2xl p-3.5 space-y-1.5 border border-amber-700/35">
+        <div class="font-bold text-amber-900">尚未达到御前举荐资格</div>
+        <p class="sheet-muted leading-relaxed">{{ recommendBlock }}</p>
+        <p class="text-[10.5px] sheet-muted">后期晋至「嫔」位以上且圣宠 ≥ 420、威望 ≥ 300、忌惮 &lt; 450 后，可于御前举荐交好妃嫔或前朝重臣。</p>
+      </div>
+      <template v-else>
+        <div class="parchment-subcard rounded-xl p-2.5 sheet-muted">
+          举荐交好妃嫔可显大度并稳固盟友；举荐前朝朝臣可助家族势力，但易引帝王留心后宫干政（冷却 6 旬）。
+        </div>
+        <div v-if="recommendConsorts.length" class="space-y-1.5">
+          <div class="font-bold text-[11px] sheet-muted">后宫妃嫔（须好感 ≥ 450 且敌意 &lt; 350）</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              v-for="npc in recommendConsorts"
+              :key="npc.id"
+              type="button"
+              :disabled="npc.bond < 450 || npc.hostility >= 350"
+              class="p-2.5 rounded-2xl text-left border flex items-center gap-2.5 transition min-w-0 disabled:opacity-45"
+              :class="recommendSelection?.kind === 'consort' && recommendSelection?.id === npc.id ? 'bg-[#1E423A]/12 border-[#1E423A] ring-1 ring-[#1E423A]' : 'parchment-subcard border-[var(--sheet-border)]'"
+              @click="recommendSelection = { kind: 'consort', id: npc.id }"
+            >
+              <img :src="getHeadUrl(npc.sprite)" alt="" class="w-10 h-10 rounded-full object-cover object-top border border-[#DFC793] shrink-0" />
+              <div class="min-w-0 flex-1">
+                <div class="font-bold truncate">{{ npc.name }}</div>
+                <div class="text-[10.5px] sheet-muted truncate">{{ npc.title }}</div>
+                <div class="text-[10px] mt-0.5 sheet-jade">好感 {{ npc.bond }}</div>
+              </div>
+            </button>
+          </div>
+        </div>
+        <div v-if="recommendOfficials.length" class="space-y-1.5">
+          <div class="font-bold text-[11px] sheet-muted">前朝朝臣（须交情 ≥ 450）</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              v-for="off in recommendOfficials"
+              :key="off.id"
+              type="button"
+              :disabled="off.bond < 450"
+              class="p-2.5 rounded-2xl text-left border flex items-center gap-2.5 transition min-w-0 disabled:opacity-45"
+              :class="recommendSelection?.kind === 'official' && recommendSelection?.id === off.id ? 'bg-[#1E423A]/12 border-[#1E423A] ring-1 ring-[#1E423A]' : 'parchment-subcard border-[var(--sheet-border)]'"
+              @click="recommendSelection = { kind: 'official', id: off.id }"
+            >
+              <img :src="getHeadUrl(off.sprite)" alt="" class="w-10 h-10 rounded-full object-cover object-top border border-[#DFC793] shrink-0" />
+              <div class="min-w-0 flex-1">
+                <div class="font-bold truncate">{{ off.name }}</div>
+                <div class="text-[10.5px] sheet-muted truncate">{{ off.title }}</div>
+                <div class="text-[10px] mt-0.5 sheet-gold">交情 {{ off.bond }} · 权势 {{ off.power }}</div>
+              </div>
+            </button>
+          </div>
+        </div>
+      </template>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" class="py-2.5 rounded-full parchment-subcard font-bold" @click="audiencePanel = 'main'">返回</button>
+        <button
+          type="button"
+          :disabled="!!recommendBlock || recommendCooling || !recommendSelection"
+          class="py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold disabled:opacity-45"
+          @click="recommendSelection && store.recommendPersonToEmperor(recommendSelection.kind, recommendSelection.id)"
+        >
+          御前美言举荐
+        </button>
       </div>
     </div>
   </template>
@@ -430,9 +572,22 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
       <div class="parchment-subcard rounded-2xl p-3">
         太医查验出残毒端倪（预计御前定罪成功率 <b>{{ frameRate }}%</b>{{ frameProp ? `，自动动用「${frameProp.name}」` : '' }}）。选择要御前泣血指认的嫌疑人：
       </div>
-      <select v-model="frameTargetId" class="w-full px-3 py-2 rounded-xl parchment-subcard border border-[#B68938]/50">
-        <option v-for="rv in frameSuspects" :key="rv.id" :value="rv.id">{{ rv.name }} · {{ rv.title }}</option>
-      </select>
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          v-for="rv in frameSuspects"
+          :key="rv.id"
+          type="button"
+          class="p-2.5 rounded-2xl text-left border flex items-center gap-2.5 transition min-w-0"
+          :class="frameTargetId === rv.id ? 'bg-[#8E2A2A]/12 border-[#8E2A2A] ring-1 ring-[#8E2A2A]' : 'parchment-subcard border-[var(--sheet-border)]'"
+          @click="frameTargetId = rv.id"
+        >
+          <img :src="getHeadUrl(rv.sprite)" alt="" class="w-9 h-9 rounded-full object-cover object-top border border-[#DFC793] shrink-0" />
+          <div class="min-w-0 flex-1">
+            <div class="font-bold truncate">{{ rv.name }}</div>
+            <div class="text-[10.5px] sheet-muted truncate">{{ rv.title }}</div>
+          </div>
+        </button>
+      </div>
       <div class="grid grid-cols-2 gap-2">
         <button class="py-2.5 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="confirmMiscarriageFrame">
           泣血御前指认定罪

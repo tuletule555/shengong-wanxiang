@@ -19,13 +19,19 @@ describe('backup', () => {
     await importFullBackup(t, 'secret123');
     expect(JSON.parse(persistGet('sgwx_v2_saves')!).slot1.label).toBe('L');
   });
-  it('plain full backup strips api keys and import keeps local ones', async () => {
+  it('plain full backup preserves api keys on export and import', async () => {
     const t = await exportFullBackup();
-    expect(t).not.toContain('sk-SECRET');
+    expect(t).toContain('sk-SECRET');
+    persistSet('sgwx_v2_settings', JSON.stringify({ theme: 'x', activeApiId: 'a1', apiProfiles: [{ ...profile, apiKey: '' }] }));
     await importFullBackup(t);
     expect(JSON.parse(persistGet('sgwx_v2_settings')!).apiProfiles[0].apiKey).toBe('sk-SECRET');
   });
-  it('api backup requires pass, encrypted, round-trips', async () => {
+  it('api backup supports plain (with key) and encrypted round-trip', async () => {
+    const plain = await exportApiBackup({ activeApiId: 'a1', apiProfiles: [profile] });
+    expect(plain).toContain('sk-SECRET');
+    expect(inspectBackup(plain)).toEqual({ kind: 'api', encrypted: false });
+    expect((await readApiBackup(plain)).apiProfiles[0].apiKey).toBe('sk-SECRET');
+
     await expect(exportApiBackup({ activeApiId: 'a1', apiProfiles: [profile] }, '123')).rejects.toThrow();
     const t = await exportApiBackup({ activeApiId: 'a1', apiProfiles: [profile] }, 'secret123');
     expect(t).not.toContain('sk-SECRET');

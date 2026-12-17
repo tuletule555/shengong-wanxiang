@@ -5,11 +5,11 @@ import { useGameStore } from '@/stores/gameStore';
 import type { SaveSnapshot, SavesMap } from '@/types/game';
 
 const store = useGameStore();
-const slots: { key: keyof SavesMap; title: string; empty: string }[] = [
-  { key: 'auto', title: '自动存档', empty: '每旬自动备份' },
-  { key: 'slot1', title: '存档位 1', empty: '空槽位' },
-  { key: 'slot2', title: '存档位 2', empty: '空槽位' },
-  { key: 'slot3', title: '存档位 3', empty: '空槽位' }
+const slots: { key: keyof SavesMap; title: string; empty: string; auto?: boolean }[] = [
+  { key: 'auto', title: '月度自动存档', empty: '每月自动保存（不可手动覆盖）', auto: true },
+  { key: 'slot1', title: '手动存档 1', empty: '空槽位' },
+  { key: 'slot2', title: '手动存档 2', empty: '空槽位' },
+  { key: 'slot3', title: '手动存档 3', empty: '空槽位' }
 ];
 
 function savedHead(snapshot: SaveSnapshot | null) {
@@ -57,13 +57,23 @@ function downloadJson() {
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center justify-between gap-1">
-            <span class="font-bold text-xs">{{ slot.title }}</span>
+            <span class="font-bold text-xs flex items-center gap-1.5">
+              <span>{{ slot.title }}</span>
+              <span v-if="slot.auto" class="px-1.5 py-0.5 rounded-full bg-white/12 text-[9.5px] font-normal opacity-85">每月自动</span>
+            </span>
             <span class="text-[10.5px] opacity-70">{{ store.savesMap[slot.key]?.savedAt || '未保存' }}</span>
           </div>
           <div class="text-[11px] opacity-80 truncate mt-0.5">{{ store.savesMap[slot.key]?.summary || slot.empty }}</div>
           <div class="mt-2 flex items-center gap-1.5 flex-wrap">
             <button v-if="store.savesMap[slot.key]" class="px-3 py-1 rounded-full cream-card text-[11px] font-bold" @click="store.loadFromSlot(slot.key)">读取此档</button>
-            <button class="px-2.5 py-1 rounded-full ink-card text-[11px]" @click="store.saveToSlot(slot.key, slot.title)">{{ store.savesMap[slot.key] ? '覆盖保存' : '保存' }}</button>
+            <button
+              v-if="!slot.auto"
+              class="px-2.5 py-1 rounded-full ink-card text-[11px]"
+              @click="store.saveToSlot(slot.key, slot.title)"
+            >
+              {{ store.savesMap[slot.key] ? '覆盖保存' : '保存' }}
+            </button>
+            <span v-else-if="!store.savesMap[slot.key]" class="text-[10.5px] opacity-65">换月时自动写入</span>
             <button
               v-if="store.savesMap[slot.key]"
               class="p-1 rounded-full bg-rose-900/50 text-rose-200 hover:bg-rose-800/70"

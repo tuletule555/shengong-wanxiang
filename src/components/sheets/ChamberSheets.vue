@@ -10,8 +10,7 @@ import { EMP_PERSONALITIES, LOOKS, ORIGINS, PC_PERSONALITIES, TRAITS } from '@/d
 import { currentQuestion } from '@/engine/poetryContest';
 import { MASKS, MASK_EFFECTS, RANKS } from '@/data/items';
 import { actionOnCooldown } from '@/engine/actionLimits';
-import { imperialBribeBlock } from '@/engine/socialRules';
-import { calcGreenTabletRate, consortBlock, matchesEmperor } from '@/engine/imperialAudience';
+import { calcGreenTabletRate, consortBlock } from '@/engine/imperialAudience';
 import {
   canManagePalace, canUseHerbGarden, courtDraftBlock, courtDraftVerdictBlock,
   deposeQueenBlock, empressSelectionBlock, judgeCourtCandidate
@@ -51,6 +50,9 @@ const greenTabletRate = computed(() => calcGreenTabletRate(store.state, 1));
 const stayBlock = computed(() => consortBlock(store.state));
 const stayOffered = computed(() => store.state.consort.source.endsWith('留宿'));
 const newbieGrace = computed(() => store.isNewbieGracePeriod());
+const firstConsortPending = computed(() => store.isFirstConsortPending());
+const tabletCost = computed(() => store.tabletBribeCost());
+const tabletBribedThisTurn = computed(() => Boolean(store.state.consort.frontRowTablet || store.state.consort.bribed));
 const frontRowBlock = computed(() => store.frontRowTabletBlock());
 const sachetQty = computed(() => store.state.items.find((it) => it.id === 'gift_sachet')?.qty ?? 0);
 const rougeQty = computed(() => store.state.items.find((it) => it.id === 'beauty_rouge_box')?.qty ?? 0);
@@ -120,7 +122,6 @@ function interactPet(petId: string) {
   store.showToast(`与「${pet.name}」嬉戏互动，心境大好！`);
 }
 
-const tabletBlock = computed(() => imperialBribeBlock(store.state, 'tablet'));
 
 function protectPregnancy() {
   if (!store.state.pregnancy.active || store.state.pregnancy.protected) return store.showToast('当前无须再设安胎防护。');
@@ -353,40 +354,39 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
         <div v-if="newbieGrace" class="rounded-xl bg-emerald-700/10 border border-emerald-700/25 px-2.5 py-1.5 text-[11px] text-emerald-900">
           ✨ <b>新秀三月红利期生效中</b>（入宫首三月敬事房天然保留新秀露脸权重，避免开局坐冷板凳）
         </div>
-        <div class="grid grid-cols-2 gap-2 pt-1">
+        <div class="pt-1">
           <button
-            class="py-2 rounded-full font-bold"
+            class="w-full py-2 rounded-full font-bold"
             :class="stayBlock ? 'parchment-subcard opacity-60' : 'bg-[#8E2A2A] text-[#FBF4E4]'"
             :disabled="!!stayBlock"
             @click="store.attendEmperor()"
           >
             {{ stayOffered ? '应旨留宿' : '奉召伴驾（1 AP）' }}
           </button>
-          <button class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold disabled:opacity-55"
-            :disabled="!!tabletBlock || store.state.consort.bribed || !matchesEmperor(store.state)"
-            @click="store.bribeImperialOffice('tablet')">
-            {{ store.state.consort.bribed ? '已递牌待下旬' : '打点敬事房（80 两）' }}
-          </button>
         </div>
-        <p v-if="tabletBlock" class="sheet-muted">{{ tabletBlock }}</p>
       </div>
 
-      <!-- 新人破冰路 1：敬事房走后门挪绿头牌 -->
+      <!-- 敬事房打点统一入口：首次承宠前（新人破冰 50 两/赠物） · 首次承宠后（高位/暗桩 80 两） -->
       <div class="parchment-subcard rounded-2xl p-3 space-y-2 border border-[#B68938]/35">
         <div class="flex items-center justify-between gap-2">
-          <span class="font-bold sheet-gold">敬事房走后门 · 挪绿头牌到头排</span>
-          <span v-if="store.state.consort.frontRowTablet" class="text-[10.5px] sheet-jade font-bold">已挪至头排</span>
+          <span class="font-bold sheet-gold">打点敬事房 · 挪绿头牌</span>
+          <span v-if="tabletBribedThisTurn" class="text-[10.5px] sheet-jade font-bold">本旬已打点</span>
+          <span v-else class="text-[10px] px-2 py-0.5 rounded-full bg-[#B68938]/15 sheet-gold font-semibold">
+            {{ firstConsortPending ? '新人破冰 · 50 两' : '高位/暗桩专属 · 80 两' }}
+          </span>
         </div>
         <p class="text-[11px] sheet-muted leading-relaxed">
-          新人绿头牌默认压在最底，花 50 两银子或送 1 件亲绣香囊 / 江南胭脂匣打点敬事房小太监，可把绿头牌挪到头一排，大幅拉高下旬翻牌率。
+          {{ firstConsortPending
+            ? '首次承宠前可走新人破冰通道：花 50 两银子或赠 1 件亲绣香囊 / 江南胭脂匣打点小太监，将绿头牌挪到头排，大幅拉高下旬翻牌率。'
+            : '首次承宠后须晋至贵人及以上或有敬事房暗桩引荐，耗银 80 两打点总管递牌在前，显著提高下旬翻牌机会。' }}
         </p>
-        <div class="grid grid-cols-3 gap-1.5">
+        <div v-if="firstConsortPending" class="grid grid-cols-3 gap-1.5">
           <button
             class="py-1.5 px-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold text-[11px] disabled:opacity-45"
-            :disabled="!!frontRowBlock || store.state.pc.silver < 50"
+            :disabled="!!frontRowBlock || store.state.pc.silver < tabletCost"
             @click="store.moveTabletFrontRow('silver')"
           >
-            50 两挪牌
+            {{ tabletCost }} 两挪牌
           </button>
           <button
             class="py-1.5 px-2 rounded-full parchment-subcard font-bold text-[11px] disabled:opacity-45"
@@ -403,6 +403,14 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
             赠胭脂 (×{{ rougeQty }})
           </button>
         </div>
+        <button
+          v-else
+          class="w-full py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold text-[11.5px] disabled:opacity-45"
+          :disabled="!!frontRowBlock || store.state.pc.silver < tabletCost"
+          @click="store.moveTabletFrontRow('silver')"
+        >
+          {{ tabletBribedThisTurn ? '已递牌待下旬' : `打点敬事房（${tabletCost} 两）` }}
+        </button>
         <p v-if="frontRowBlock" class="text-[10.5px] sheet-muted">{{ frontRowBlock }}</p>
       </div>
 

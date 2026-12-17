@@ -91,7 +91,7 @@ function tabletShare(state: GameState, others = competitors(state)) {
   let weight = tabletWeight(state, pc);
   if (isNewbieGracePeriod(state)) weight += 22;
   if (state.consort.frontRowTablet) weight += 110;
-  if (state.consort.bribed) weight += 15;
+  if (state.consort.bribed) weight += 65;
   if (state.consort.incenseBoost) weight += 8;
   if (state.servants.some(s => !s.deceased && s.id === 'sv_fuan' && s.loyalty >= 60)) weight += 6;
   if (state.emp.persId === 'emp_obsessive' && pc.favor >= 750) weight *= 1.55;
@@ -323,4 +323,90 @@ export function accuseConsort(state: GameState, npc: NpcState, throughEunuch: bo
     ? { suspicion: evidence ? 1 : 3 }
     : { suspicion: evidence ? 4 : 9, favor: evidence ? -1 : -3 };
   return { hit, fx };
+}
+
+/** 后期「御前举荐」资格门槛：新人不可用，须晋至嫔位及以上且得宠有威望 */
+export function recommendAtCourtBlock(state: GameState): string {
+  if (state.terminal || state.crisis.active || state.pc.rankIdx >= 8) return '眼下不宜在御前举荐。';
+  if (state.emp.deceased || state.emp.health <= 0) return '御前暂停政务与举荐。';
+  if (state.pc.rankIdx < 4) return '须晋至「嫔」位及以上方可于御前举荐他人（新人尚无举荐之权）。';
+  if (state.pc.favor < 420) return `须圣宠达到 420 方有御前举荐之资（当前 ${state.pc.favor}）。`;
+  if (state.pc.prestige < 300) return `须威望达到 300 方能服众举荐（当前 ${state.pc.prestige}）。`;
+  if (state.pc.suspicion >= 450) return '近日御前忌惮过重，此时举荐恐惹圣上疑心。';
+  return '';
+}
+
+export function recommendAtCourt(
+  state: GameState,
+  kind: 'consort' | 'official',
+  targetId: string,
+  rng: () => number = Math.random
+): { ok: boolean; hit: boolean; message: string; fx: FxRecord } {
+  const block = recommendAtCourtBlock(state);
+  if (block) return { ok: false, hit: false, message: block, fx: {} };
+
+  imperialContact(state);
+
+  if (kind === 'consort') {
+    const npc = state.npcs.find((n) => n.id === targetId && isActiveConsort(state, n) && n.unlocked);
+    if (!npc) return { ok: false, hit: false, message: '请选择在宫且已结识的妃嫔。', fx: {} };
+    if (npc.bond < 450 || npc.hostility >= 350) {
+      return { ok: false, hit: false, message: `须与${npc.name}交好（好感 ≥ 450 且敌意 < 350）才宜举荐。`, fx: {} };
+    }
+    const rate = clamp(
+      52 + state.pc.prestige * 0.03 + state.pc.favor * 0.025 - state.pc.suspicion * 0.04 + (state.pc.rankIdx - 4) * 5,
+      25,
+      92
+    );
+    const hit = rng() * 100 < rate;
+    if (hit) {
+      npc.bond = Math.min(1000, npc.bond + 65);
+      npc.hostility = Math.max(0, npc.hostility - 45);
+      const actor = state.court.actors[npc.id];
+      if (actor) actor.profile.favor = Math.min(1000, actor.profile.favor + 45);
+      return {
+        ok: true,
+        hit: true,
+        message: `你在御前美言举荐「${npc.name}」，圣上颔首嘉许你的大度！${npc.name}好感大涨并获圣眷（威望提升 · 圣宠提升）。`,
+        fx: { prestige: 4, favor: 2, suspicion: -2 }
+      };
+    }
+    npc.bond = Math.min(1000, npc.bond + 20);
+    return {
+      ok: true,
+      hit: false,
+      message: `圣上淡然听过你对「${npc.name}」的举荐，未即刻施恩；${npc.name}仍记下了你这份提携之意。`,
+      fx: { prestige: 1, suspicion: 2 }
+    };
+  }
+
+  const official = state.courtOfficials.find((o) => o.id === targetId && !o.deceased && o.career?.status !== 'dismissed');
+  if (!official) return { ok: false, hit: false, message: '请选择在任的前朝朝臣。', fx: {} };
+  if (official.bond < 450) {
+    return { ok: false, hit: false, message: `须与${official.name}交情达到 450 才宜向御前举荐。`, fx: {} };
+  }
+  const rate = clamp(
+    44 + state.pc.prestige * 0.032 + state.pc.cunning * 0.02 - state.pc.suspicion * 0.05 + (state.pc.rankIdx - 4) * 5
+      - (state.emp.persId === 'emp_suspicious' ? 12 : 0),
+    18,
+    88
+  );
+  const hit = rng() * 100 < rate;
+  if (hit) {
+    official.bond = Math.min(1000, official.bond + 60);
+    official.power = Math.min(100, official.power + 5);
+    return {
+      ok: true,
+      hit: true,
+      message: `你顺势在御前举荐${official.title}「${official.name}」堪当重任，圣上采纳！其朝堂权势提升、交情大涨（家族势力提升 · 威望提升）。`,
+      fx: { family: 4, prestige: 3, suspicion: 3 }
+    };
+  }
+  official.bond = Math.min(1000, official.bond + 18);
+  return {
+    ok: true,
+    hit: false,
+    message: `圣上提醒后宫不宜过问前朝任免，未采纳对「${official.name}」的举荐（忌惮微升）。`,
+    fx: { suspicion: 5 }
+  };
 }

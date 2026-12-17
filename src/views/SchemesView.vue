@@ -203,36 +203,81 @@ const blockedCoup = computed(() => coupBlock(store.state));
           </div>
         </fieldset>
 
-        <label class="block space-y-1 p-2.5 rounded-2xl bg-black/25 border border-white/10">
-          <span class="block font-bold text-[11px] text-[#F5DC9F]">槽位 ① 下手手段</span>
-          <select v-model="chosenItemId" class="scheme-select">
-            <option value="" disabled>{{ schemeItems.length ? '选择做局道具' : '暂无做局道具 · 可前往内务府或鬼市' }}</option>
-            <option v-for="item in schemeItems" :key="item.id" :value="item.id">{{ item.name }}（持有 ×{{ item.qty }}）</option>
-          </select>
-        </label>
+        <fieldset class="space-y-1.5 min-w-0 p-2.5 rounded-2xl bg-black/25 border border-white/10">
+          <legend class="px-0.5 font-bold text-[11px] text-[#F5DC9F]">槽位 ① 下手手段</legend>
+          <div v-if="schemeItems.length" class="grid grid-cols-2 gap-1.5">
+            <button
+              v-for="item in schemeItems"
+              :key="item.id"
+              type="button"
+              class="p-2 rounded-xl text-left text-[11px] border transition min-w-0 space-y-0.5"
+              :class="chosenItemId === item.id ? 'cream-card font-bold' : 'bg-black/35 border-white/15 hover:bg-white/10'"
+              :aria-pressed="chosenItemId === item.id"
+              @click="chosenItemId = item.id"
+            >
+              <div class="flex items-center justify-between gap-1">
+                <span class="truncate font-semibold">{{ item.name }}</span>
+                <span class="text-[9.5px] opacity-80 shrink-0">×{{ item.qty }}</span>
+              </div>
+              <div class="text-[9.5px] opacity-75 truncate">{{ item.cat }} · {{ item.desc }}</div>
+            </button>
+          </div>
+          <div v-else class="p-2.5 rounded-xl bg-black/30 border border-dashed border-white/15 text-[11px] opacity-75">
+            暂无做局或秘药道具，可前往「舆图 → 内务府」或「京城鬼市」采办。
+          </div>
+        </fieldset>
 
         <fieldset class="space-y-1.5 min-w-0 p-2.5 rounded-2xl bg-black/25 border border-white/10">
           <legend class="px-0.5 font-bold text-[11px] text-[#F5DC9F]">槽位 ② 执行心腹宫人</legend>
-          <button
-            v-for="servant in store.state.servants"
-            :key="servant.id"
-            class="w-full px-3 py-2 rounded-xl text-left text-[11px] border flex items-center justify-between gap-2"
-            :class="store.state.scheme.actorId === servant.id ? 'cream-card font-bold' : 'bg-black/35 border-white/15 hover:bg-white/10'"
-            :aria-pressed="store.state.scheme.actorId === servant.id"
-            @click="store.state.scheme.actorId = servant.id"
-          >
-            <span>{{ servant.name }}</span>
-            <span class="text-[10px] opacity-80">机敏 {{ servant.clever }} · 忠诚 {{ servant.loyalty }}</span>
-          </button>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              v-for="servant in store.state.servants"
+              :key="servant.id"
+              type="button"
+              class="p-2 rounded-xl text-left text-[11px] border flex items-center gap-2 transition min-w-0"
+              :class="store.state.scheme.actorId === servant.id ? 'cream-card font-bold' : 'bg-black/35 border-white/15 hover:bg-white/10'"
+              :aria-pressed="store.state.scheme.actorId === servant.id"
+              @click="store.state.scheme.actorId = servant.id"
+            >
+              <img :src="getHeadUrl(servant.sprite)" alt="" class="w-7 h-7 rounded-full object-cover bg-[#FBF4E4] shrink-0" />
+              <span class="min-w-0">
+                <span class="block truncate">{{ servant.name }}</span>
+                <span class="block text-[9.5px] opacity-75 truncate">机敏 {{ servant.clever }} · 忠 {{ servant.loyalty }}</span>
+              </span>
+            </button>
+          </div>
         </fieldset>
 
-        <label class="block space-y-1 p-2.5 rounded-2xl bg-black/25 border border-white/10">
-          <span class="block font-bold text-[11px] text-[#F5DC9F]">槽位 ③ 嫁祸掩护</span>
-          <select v-model="chosenScapegoatId" class="scheme-select">
-            <option value="">不设嫁祸掩护</option>
-            <option v-for="item in scapegoatItems" :key="item.id" :value="item.id">{{ item.name }}（持有 ×{{ item.qty }}）</option>
-          </select>
-        </label>
+        <fieldset class="space-y-1.5 min-w-0 p-2.5 rounded-2xl bg-black/25 border border-white/10">
+          <legend class="px-0.5 font-bold text-[11px] text-[#F5DC9F]">槽位 ③ 嫁祸掩护</legend>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              class="p-2 rounded-xl text-left text-[11px] border transition min-w-0 space-y-0.5"
+              :class="!chosenScapegoatId ? 'cream-card font-bold' : 'bg-black/35 border-white/15 hover:bg-white/10'"
+              :aria-pressed="!chosenScapegoatId"
+              @click="chosenScapegoatId = ''"
+            >
+              <div class="truncate font-semibold">不设嫁祸掩护</div>
+              <div class="text-[9.5px] opacity-75 truncate">不额外消耗道具</div>
+            </button>
+            <button
+              v-for="item in scapegoatItems"
+              :key="item.id"
+              type="button"
+              class="p-2 rounded-xl text-left text-[11px] border transition min-w-0 space-y-0.5"
+              :class="chosenScapegoatId === item.id ? 'cream-card font-bold' : 'bg-black/35 border-white/15 hover:bg-white/10'"
+              :aria-pressed="chosenScapegoatId === item.id"
+              @click="chosenScapegoatId = item.id"
+            >
+              <div class="flex items-center justify-between gap-1">
+                <span class="truncate font-semibold">{{ item.name }}</span>
+                <span class="text-[9.5px] opacity-80 shrink-0">×{{ item.qty }}</span>
+              </div>
+              <div class="text-[9.5px] opacity-75 truncate">暴露风险 -15%</div>
+            </button>
+          </div>
+        </fieldset>
 
         <div class="p-2.5 rounded-2xl bg-black/35 border border-[#DFC793]/30 grid grid-cols-2 gap-2.5">
           <div class="space-y-1">
@@ -267,14 +312,22 @@ const blockedCoup = computed(() => coupBlock(store.state));
     >
       <div class="ink-card-strong rounded-2xl p-4 space-y-2.5">
         <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">密信传书</div>
-        <select
-          v-model="letterTargetId"
-          class="w-full px-3 py-2 rounded-xl bg-black/35 border border-[#DFC793]/35 text-[#FAF7F0]"
-        >
-          <option v-for="n in store.state.npcs.filter((npc) => canSocializeWithNpc(store.state, npc))" :key="n.id" :value="n.id">
-            {{ n.name }} · {{ n.title }}
-          </option>
-        </select>
+        <div class="grid grid-cols-2 gap-1.5 max-h-44 overflow-y-auto thin-scroll pr-0.5">
+          <button
+            v-for="n in store.state.npcs.filter((npc) => canSocializeWithNpc(store.state, npc))"
+            :key="n.id"
+            type="button"
+            class="p-2 rounded-xl text-left text-[11px] border flex items-center gap-2 transition min-w-0"
+            :class="letterTargetId === n.id ? 'cream-card font-bold' : 'bg-black/30 border-white/15 hover:bg-white/10'"
+            @click="letterTargetId = n.id"
+          >
+            <img :src="getHeadUrl(n.sprite)" alt="" class="w-7 h-7 rounded-full object-cover object-top bg-[#FBF4E4] shrink-0" />
+            <span class="min-w-0">
+              <span class="block truncate">{{ n.name }}</span>
+              <span class="block text-[9.5px] opacity-75 truncate">{{ n.title }} · 好感 {{ n.bond }}</span>
+            </span>
+          </button>
+        </div>
         <div class="flex gap-2">
           <input
             v-model="letterBody"
