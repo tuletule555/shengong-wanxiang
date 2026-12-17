@@ -1,3 +1,4 @@
+import { createCrisisState } from './crisis';
 import { createConsortState } from './imperialAudience';
 import { DEFAULT_PALACE_DECORS, ITEMS_60, OUTFITS, PETS, RANKS } from '@/data/items';
 import {
@@ -8,7 +9,7 @@ import {
 } from '@/data/rosters';
 import type { GameSettings, GameState, SaveSnapshot } from '@/types/game';
 
-import { emptyCourt } from './courtPlan';
+import { courtTurn, emptyCourt } from './courtPlan';
 
 export const CURRENT_SCHEMA_VERSION = 4;
 
@@ -116,8 +117,9 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
     },
     consort: createConsortState(),
     actionReadyTurns: {},
+    relationships: {},
     affair: { risk: 0, lastPartnerName: '' },
-    crisis: { active: false, title: '', day: 1, maxDays: 3 },
+    crisis: createCrisisState(),
     queenState: {
       status: 'active',
       holderName: '谢皇后（中宫皇后）',
@@ -341,6 +343,7 @@ export function createSnapshot(state: GameState, label: string, now: Date = new 
       pregnancy: state.pregnancy,
       consort: state.consort,
       actionReadyTurns: state.actionReadyTurns,
+      relationships: state.relationships,
       affair: state.affair,
       coup: state.coup,
       outerPass: state.outerPass,
@@ -402,15 +405,28 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   if (p.emp) state.emp = { ...state.emp, ...p.emp };
   if (p.dowager) state.dowager = { ...state.dowager, ...p.dowager };
   if (p.queenState) state.queenState = { ...state.queenState, ...p.queenState };
-  if (p.crisis) state.crisis = { ...state.crisis, ...p.crisis };
+  state.crisis = { ...createCrisisState(), ...p.crisis };
+  if (state.crisis.active && typeof p.crisis?.lastStartedTurn !== 'number') {
+    state.crisis.lastStartedTurn = courtTurn(state);
+  }
   if (p.estate) state.estate = { ...state.estate, ...p.estate };
   if (p.pregnancy) state.pregnancy = { ...state.pregnancy, ...p.pregnancy };
   state.consort = { ...createConsortState(), ...p.consort };
   state.actionReadyTurns = { ...p.actionReadyTurns };
+  state.relationships = { ...p.relationships };
+  if (!p.relationships && state.consort.romanceChapters.includes(4)) {
+    state.relationships.emperor = { trust: 8, stage: 4, lastChapterTurn: -999, committed: true };
+  }
   if (p.affair) state.affair = { ...state.affair, ...p.affair };
   if (p.coup) state.coup = { ...state.coup, ...p.coup };
   if (p.outerPass) state.outerPass = { ...state.outerPass, ...p.outerPass };
-  if (Array.isArray(p.npcs)) state.npcs = p.npcs;
+  if (Array.isArray(p.npcs)) {
+    state.npcs = p.npcs.map((npc: GameState['npcs'][number]) => {
+      if (!npc.bio?.startsWith('【8大特殊攻略')) return npc;
+      const original = NPCS_INIT.find((entry) => entry.id === npc.id);
+      return original ? { ...npc, bio: original.bio } : npc;
+    });
+  }
   if (Array.isArray(p.courtOfficials)) state.courtOfficials = p.courtOfficials;
   if (Array.isArray(p.palaceServants)) state.palaceServants = p.palaceServants;
   if (Array.isArray(p.otherHeirs)) state.otherHeirs = p.otherHeirs;

@@ -70,7 +70,7 @@ export const ENDINGS: EndingConfig[] = [
   {
     "id": "end_elope_other",
     "cat": "逃离樊笼",
-    "name": "天涯并蒂 · 其余攻略私奔",
+    "name": "天涯并蒂 · 同赴远方",
     "cond": "王爷/质子/名伶/道长/状元任意羁绊≥85 触发专属分支"
   },
   {
@@ -194,7 +194,7 @@ export const SCENES: Record<string, SceneTemplate> = {
           { speaker: '国师 · 谢云鹤', sprite: 'rom_master', text: '紫微星畔客星初现。施主命格非凡，深夜登台，所求是恩宠，还是江山？' }
         ],
         choices: [
-          { label: '求一纸吉兆谶语助我立威', fx: { prestige: 8, luck: 5 }, msg: '国师赠你星象吉签，已解锁特殊攻略「谢云鹤」' },
+          { label: '求一纸吉兆谶语助我立威', fx: { prestige: 8, luck: 5 }, msg: '国师赠你星象吉签，初识谢云鹤' },
           { label: '与国师清谈玄理，结为方外之交', fx: { mood: 10, talent: 5 }, msg: '心境澄明，国师羁绊大增' }
         ]
       },
@@ -204,7 +204,7 @@ export const SCENES: Record<string, SceneTemplate> = {
           { speaker: '名伶 · 柳惊鸿', sprite: 'rom_actor', text: '戏台上下皆是局。小主微服至此，是想听一曲《牡丹亭》，还是买一桩京城秘闻？' }
         ],
         choices: [
-          { label: '重金买下京城舆论风声（-50两）', fx: { silver: -50, popularity: 8, cunning: 5 }, msg: '已解锁特殊攻略「柳惊鸿」，民望与情报齐涨' },
+          { label: '重金买下京城舆论风声（-50两）', fx: { silver: -50, popularity: 8, cunning: 5 }, msg: '初识柳惊鸿，民望与情报齐涨' },
           { label: '请教梨园易容与水袖身段', fx: { beauty: 5, talent: 5 }, msg: '容貌与才艺精进，与柳惊鸿相谈甚欢' }
         ]
       },
@@ -214,7 +214,7 @@ export const SCENES: Record<string, SceneTemplate> = {
           { speaker: '寒门状元 · 裴清晏', sprite: 'rom_minister', text: '寒门子弟入仕维艰。阁下慷慨赠书资助，这份雪中送炭之情，清晏铭记于心。' }
         ],
         choices: [
-          { label: '资助银两结为前朝暗棋（-60两）', fx: { silver: -60, family: 8, prestige: 6 }, msg: '已解锁特殊攻略「裴清晏」，前朝暗棋落子' },
+          { label: '资助银两结为前朝暗棋（-60两）', fx: { silver: -60, family: 8, prestige: 6 }, msg: '初识裴清晏，前朝暗棋落子' },
           { label: '切磋时政策论，共议民生', fx: { talent: 6, popularity: 6 }, msg: '才艺与民间民望提升' }
         ]
       },
@@ -500,8 +500,8 @@ export const FIXED_ANNUAL_EVENTS: FixedAnnualEventRuntime[] = [
         ]
       },
       {
-        id: 'fy_y1_m10', year: 1, month: 10, tag: '史册大事件 · 第1年十月', title: '万寿圣节 · 年度晋封大考',
-        desc: '天子万寿节至，前朝后宫共贺千秋。此乃入宫第一年最关键的晋封节点，贺礼与应对将直接影响岁末考评。',
+        id: 'fy_y1_m10', year: 1, month: 10, tag: '史册大事件 · 第1年十月', title: '万寿圣节 · 紫宸贺宴',
+        desc: '十月万寿，殿上钟磬相应。前朝后宫依礼入席，各宫按次奉上贺礼。',
         choices: [
           { label: '耗银 120 两进献孤本珍玩贺寿', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { if (state.pc.silver < 120) { applyFx({ favor: 3, mood: 2 }); return '银两不足改献清茶，略表心意（圣宠+3）'; } state.pc.silver -= 120; applyFx({ favor: 12, prestige: 10 }); return '贺礼深合圣心，满殿称赞！（圣宠+12，威望+10）'; } },
           { label: '手抄祈福长卷敬呈帝后太后', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const d = state.npcs.find(n => n.id === 'dowager'); if (d) d.bond = Math.min(100, d.bond + 10); applyFx({ prestige: 8, suspicion: -6, maskCrack: -8 }); return '太后赞你纯孝端庄，破绽顿消（威望+8，太后好感+10，忌惮-6）'; } },

@@ -124,6 +124,11 @@ const plotPatterns: [string, string, string][] = [
   ['leverage', 'rumor', 'impeach']
 ];
 
+function fixedCourtMonths(year: number): number[] {
+  const months = FIXED_ANNUAL_EVENTS.filter((event) => event.year === year).map((event) => event.month);
+  return [...new Set([10, 12, ...(year % 3 === 0 ? [3] : []), ...months])].sort((a, b) => a - b);
+}
+
 export function makeCourtPackage(state: GameState, year: number): CourtPackage {
   const world = state.court;
   const rng = rngFor(world.id + ':' + year);
@@ -137,8 +142,7 @@ export function makeCourtPackage(state: GameState, year: number): CourtPackage {
   const nextMonth = year === state.year ? Math.min(12, state.month + 1) : 1;
   const scheduled = (index: number) => Math.min(12, nextMonth + index);
   const anchor = (index: number) => scored[index % scored.length]?.id || 'court';
-  const collisionMonths = FIXED_ANNUAL_EVENTS.filter((event) => event.year === year).map((event) => event.month);
-  collisionMonths.push(10);
+  const collisionMonths = fixedCourtMonths(year);
   const freeMonths = Array.from({length: 12}, (_, i) => i + 1).filter((m) => m >= nextMonth && !collisionMonths.includes(m));
   const plots = rivals.map(([id, actor], i) => {
     const rival = rivals.find(([other]) => other !== id && scored[i]?.actor === other);
@@ -191,7 +195,7 @@ export function generationDigest(state: GameState, year: number, genesis: boolea
     dowager: DOWAGER_PERSONALITIES.find((item) => item.id === state.dowager.persId)?.id,
     court: activeActors(state).map(([id, actor]) => [id, actor.profile.rankIdx, actor.profile.favor, actor.profile.silver,
       actor.debt, actor.profile.family, Object.keys(actor.shops), actor.profile.persId]),
-    fixedMonths: FIXED_ANNUAL_EVENTS.filter((event) => event.year === year).map((event) => event.month),
+    fixedMonths: fixedCourtMonths(year),
     plotResults: state.court.current?.plots.map(({ actor, target, status, stage }) => [actor, target, status, stage]) || [],
     facts: state.court.facts.slice(0, 25).map((fact) => [fact.id, fact.actor, fact.target, fact.kind, fact.detail.slice(0, 48)]),
     memories: state.court.memories.slice(0, 3)
@@ -202,7 +206,7 @@ const record = (value: unknown): Record<string, unknown> => value && typeof valu
 const inCatalog = (catalog: Record<string, unknown>, id: unknown): id is string =>
   typeof id === 'string' && Object.prototype.hasOwnProperty.call(catalog, id);
 
-export function acceptCourtPlan(state: GameState, base: CourtPackage, output: unknown, genesis = false) {
+export function acceptCourtPlan(state: GameState, base: CourtPackage, output: unknown, genesis = false): CourtPackage | null {
   const root = record(output);
   if (root.version !== 1 || root.year !== base.year) return null;
   const plots = Array.isArray(root.plots) ? root.plots : [];

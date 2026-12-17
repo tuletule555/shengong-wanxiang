@@ -652,7 +652,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "礼品教具",
     "price": 35,
     "qty": 1,
-    "desc": "玲珑巧手自制可升档，赠予攻略对象佳品",
+    "desc": "玲珑巧手自制可升档，可作相熟之人的见面礼",
     "fx": {
       "talent": 3
     }

@@ -45,8 +45,7 @@ function nextBeat() {
 function closeTheater() {
   if (timer) clearInterval(timer);
   timer = null;
-  store.state.theaterOpen = false;
-  store.state.vn = null;
+  store.closeTheater();
 }
 
 watch(
@@ -83,7 +82,9 @@ onUnmounted(() => {
       <span class="px-3.5 py-1.5 rounded-full ink-card text-xs font-serif-cn tracking-wide">
         {{ vn.location }}
       </span>
-      <button class="px-3 py-1.5 rounded-full ink-card text-xs" @click="closeTheater">
+      <button v-if="vn.event && !isLast" class="px-3 py-1.5 rounded-full ink-card text-xs shrink-0"
+        @click="vn.beatIdx = vn.beats.length - 1">跳到尾声</button>
+      <button v-else-if="!vn.event" class="px-3 py-1.5 rounded-full ink-card text-xs" @click="closeTheater">
         收起剧场
       </button>
     </div>

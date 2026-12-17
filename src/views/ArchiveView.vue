@@ -2,8 +2,7 @@
 import { computed, ref } from 'vue';
 import { ChevronRight } from 'lucide-vue-next';
 import { getHeadUrl, getSpriteUrl } from '@/data/assets';
-import { getChildSprite, getChildStageInfo, getOrientationLabel, getRomanceStage } from '@/engine/formulas';
-import { ROMANCE_ROUTES } from '@/data/rosters';
+import { getChildSprite, getChildStageInfo, getOrientationLabel } from '@/engine/formulas';
 import { useGameStore } from '@/stores/gameStore';
 import type { ArchiveSubTab, HeirState, NpcState } from '@/types/game';
 
@@ -22,19 +21,21 @@ const subTabs: { id: ArchiveSubTab; label: string }[] = [
 ];
 
 const filteredNpcs = computed(() => {
-  const f = store.state.npcFilter;
+  const f = store.state.npcFilter === 'romance' ? 'all' : store.state.npcFilter;
   return store.state.npcs.filter((n) => f === 'all' || n.group === f);
 });
 const selectedNpc = computed(() =>
-  filteredNpcs.value.find((npc) => npc.id === store.state.selectedArchiveId) || filteredNpcs.value[0]
+  filteredNpcs.value.find((npc) => npc.unlocked && npc.id === store.state.selectedArchiveId) || filteredNpcs.value.find((npc) => npc.unlocked)
 );
 
 function openNpc(npc: NpcState) {
+  if (!npc.unlocked) return;
   store.sfx('click');
   store.openSheet('npc_detail', { npcId: npc.id });
 }
 
 function selectNpc(npc: NpcState) {
+  if (!npc.unlocked) return;
   if (!pc.value || selectedNpc.value?.id === npc.id) {
     openNpc(npc);
     return;
@@ -142,12 +143,11 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
               { id: 'all', label: '全部' },
               { id: 'royal', label: '帝后太后' },
               { id: 'harem', label: '六宫妃嫔' },
-              { id: 'romance', label: '可攻略知己' },
               { id: 'servant', label: '心腹' }
             ]"
             :key="g.id"
             class="px-2.5 py-1 rounded-full text-[11px]"
-            :class="store.state.npcFilter === g.id ? 'cream-card font-bold' : 'ink-card'"
+            :class="(store.state.npcFilter === 'romance' ? 'all' : store.state.npcFilter) === g.id ? 'cream-card font-bold' : 'ink-card'"
             @click="store.sfx('click'); store.state.npcFilter = g.id"
           >
             {{ g.label }}
@@ -196,15 +196,16 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
             :key="n.id"
             class="w-full rounded-2xl p-2.5 text-left flex items-center gap-3 transition"
             :class="pc && selectedNpc?.id === n.id ? 'cream-card' : 'ink-card-strong hover:bg-white/10'"
+            :disabled="!n.unlocked"
             @click="selectNpc(n)"
           >
             <img
-              :src="getHeadUrl(n.sprite)"
+              v-if="n.unlocked" :src="getHeadUrl(n.sprite)"
               alt=""
               class="w-12 h-12 rounded-full object-cover border-2 border-[#DFC793] bg-[#FBF4E4] shrink-0"
-              :class="!n.unlocked ? 'grayscale opacity-60' : ''"
             />
-            <div class="min-w-0 flex-1 space-y-1">
+            <div v-else class="w-12 h-12 rounded-full bg-black border border-white/20 shrink-0" aria-hidden="true"></div>
+            <div v-if="n.unlocked" class="min-w-0 flex-1 space-y-1">
               <div class="flex items-center gap-1.5">
                 <span class="font-serif-cn font-bold text-xs truncate">{{ n.name }}</span>
                 <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-[#FBF4E4] text-[#1E423A] truncate">{{ n.title }}</span>
@@ -212,12 +213,9 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
               <div class="truncate text-[11px] opacity-80">
                 {{ n.personality }} · {{ n.age }}岁 · {{ n.id === 'emperor' ? `圣宠 ${store.state.pc.favor}` : `好感 ${n.bond} · 敌意 ${n.hostility}` }}
               </div>
-              <div v-if="ROMANCE_ROUTES[n.id]" class="text-[10px] opacity-80 truncate">
-                攻略阶段 {{ getRomanceStage(n.id === 'emperor' ? store.state.pc.favor : n.bond).idx }}/4 ·
-                {{ ROMANCE_ROUTES[n.id].endName }}
-              </div>
             </div>
-            <ChevronRight class="w-4 h-4 opacity-60 shrink-0" />
+            <span v-else class="text-white/50">未识之人</span>
+            <ChevronRight v-if="n.unlocked" class="w-4 h-4 opacity-60 shrink-0" />
           </button>
         </div>
         <aside

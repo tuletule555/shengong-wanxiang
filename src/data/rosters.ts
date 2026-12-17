@@ -92,7 +92,7 @@ export const NPCS_INIT: NpcState[] = [
     "grudges": [
       "soulmate"
     ],
-    "bio": "【8大特殊攻略·深宫知己】温婉通透，互为眼线可共谋双女主或结伴私奔。"
+    "bio": "温婉通透，熟知西苑各宫往来。"
   },
   {
     "id": "concubine_shen",
@@ -142,7 +142,7 @@ export const NPCS_INIT: NpcState[] = [
     "grudges": [
       "saved_life"
     ],
-    "bio": "【8大特殊攻略·太医】安胎、诊毒、炼制解药与龟息假死丸，温柔私奔首选。"
+    "bio": "安胎、诊毒、炼制解药与龟息假死丸，熟悉宫中药案。"
   },
   {
     "id": "lu",
@@ -158,7 +158,7 @@ export const NPCS_INIT: NpcState[] = [
     "loc": "loc_garden",
     "secret": "暗中掌握半数宫门夜巡换防图与密道钥匙",
     "grudges": [],
-    "bio": "【8大特殊攻略·禁军侍卫】护驾救命、递送密信、暗控宫禁兵权。"
+    "bio": "护驾救命、递送密信、暗控宫禁兵权。"
   },
   {
     "id": "rom_prince",
@@ -174,7 +174,7 @@ export const NPCS_INIT: NpcState[] = [
     "loc": "loc_villa",
     "secret": "城郊别院实为前朝暗庄枢纽，暗蓄宗室势力",
     "grudges": [],
-    "bio": "【8大特殊攻略·宗室王爷】宫外暗庄合作、宗室人脉、联手逼宫或禁忌私奔。"
+    "bio": "宫外暗庄合作、宗室人脉、行事惯留余地。"
   },
   {
     "id": "rom_minister",
@@ -190,7 +190,7 @@ export const NPCS_INIT: NpcState[] = [
     "loc": "loc_academy",
     "secret": "手握京畿漕运贪腐密账，只缺宫内助力上达天听",
     "grudges": [],
-    "bio": "【8大特殊攻略·寒门权臣】青云书院资助上位后成为前朝喉舌与朝堂暗棋。"
+    "bio": "青云书院资助上位后成为前朝喉舌与朝堂暗棋。"
   },
   {
     "id": "rom_hostage",
@@ -206,7 +206,7 @@ export const NPCS_INIT: NpcState[] = [
     "loc": "loc_villa",
     "secret": "腰间狼纹银扣藏有边疆布防与域外奇兵密印",
     "grudges": [],
-    "bio": "【8大特殊攻略·敌国质子】掌握边疆密报、域外奇兵与跨国塞外退路。"
+    "bio": "掌握边疆密报、域外奇兵与跨国塞外退路。"
   },
   {
     "id": "rom_master",
@@ -222,7 +222,7 @@ export const NPCS_INIT: NpcState[] = [
     "loc": "loc_observatory",
     "secret": "洞悉天象谶语之术，一句话可动摇帝王与太后心神",
     "grudges": [],
-    "bio": "【8大特殊攻略·国师道长】观星台夜遇，借天象造势、压制政敌或避世归隐。"
+    "bio": "观星台夜遇，借天象造势、压制政敌或避世归隐。"
   },
   {
     "id": "rom_actor",
@@ -238,7 +238,7 @@ export const NPCS_INIT: NpcState[] = [
     "loc": "loc_teahouse",
     "secret": "执掌京城三教九流情报网，精通梨园易容脱身术",
     "grudges": [],
-    "bio": "【8大特殊攻略·戏班名伶】茶楼梨园结识，舆论战与风雅易容出逃核心助力。"
+    "bio": "茶楼梨园结识，熟悉京城风声，精通戏妆与易容。"
   },
   {
     "id": "maid_qingdai",

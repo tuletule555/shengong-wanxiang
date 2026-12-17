@@ -60,7 +60,7 @@ describe('六宫推演', () => {
     expect(state.court.pending[0].status).toBe('stopped');
   });
 
-  it('婚约只落一户，策反和宫变先进入可应对的日程', () => {
+  it('婚约先到先得，策反会预告，宫变需要连环计与朝臣支持', () => {
     const state = createInitialGameState();
     initCourt(state, false, 'reserved-actions');
     const [first, second, third] = state.court.current!.plots;
@@ -92,6 +92,17 @@ describe('六宫推演', () => {
     state.xun = 1;
     runCourtTurn(state);
     expect(state.servants[0].bribedBy).toBe(third.actor);
+    expect(state.court.pending.some((intent) => intent.action === 'coup')).toBe(false);
+
+    state.pc.suspicion = 60;
+    actor.profile.rankIdx = 4;
+    for (const officer of state.courtOfficials.slice(0, 2)) actor.allies[officer.id] = 70;
+    first.stage = 2;
+    first.status = 'active';
+    first.steps[2] = 'coup';
+    first.months[2] = 1;
+    state.xun = 2;
+    runCourtTurn(state);
     expect(state.court.pending.some((intent) => intent.action === 'coup')).toBe(true);
   });
 

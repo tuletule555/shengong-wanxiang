@@ -95,26 +95,33 @@ describe('V3.2 内容扩充与机制合理化', () => {
     expect(r.ok).toBe(true);
   });
 
-  it('三日危机博弈：未激活拒绝、亮把柄降压、打点耗银', () => {
+  it('三日庭审限制每天一策，旧把柄须指向本案，打点可能失败', () => {
     const s = createInitialGameState();
     expect(resolveCrisisAction(s, 'debate').ok).toBe(false);
-
-    s.crisis = { ...s.crisis, active: true, title: '测试构陷', day: 1, maxDays: 3, pressure: 70 };
-    s.ap = 5;
+    s.crisis = { ...s.crisis, active: true, source: 'rival', title: '测试构陷', day: 1, maxDays: 3, pressure: 77, accuserId: 'hua' };
+    const wrong = s.npcs.find((n) => n.id === 'queen')!;
+    wrong.dirtHeld = true;
+    expect(resolveCrisisAction(s, 'counter_dirt').ok).toBe(false);
     const hua = s.npcs.find((n) => n.id === 'hua')!;
     hua.dirtHeld = true;
-    const r1 = resolveCrisisAction(s, 'counter_dirt', () => 0.5);
-    expect(r1.ok).toBe(true);
-    expect(s.crisis.pressure).toBe(12);
-    expect(hua.dirtHeld).toBe(false);
-
+    expect(resolveCrisisAction(s, 'counter_dirt', () => 0).ok).toBe(true);
+    expect(s.crisis.pressure).toBe(45);
+    expect(s.consort.reportedDirt).toContain('hua');
+    expect(resolveCrisisAction(s, 'debate').ok).toBe(false);
+    advanceXun(s, () => 0);
+    expect(resolveCrisisAction(s, 'counter_dirt').ok).toBe(false);
     s.items = s.items.filter((x) => x.id !== 'scheme_confess_note');
     s.pc.silver = 500;
-    const r2 = resolveCrisisAction(s, 'bribe_note', () => 0.5);
-    expect(r2.ok).toBe(true);
-    expect(r2.resolved).toBe(true);
-    expect(s.pc.silver).toBe(380);
+    const result = resolveCrisisAction(s, 'bribe_note', () => 0.99);
+    expect(result.ok).toBe(true);
+    expect(result.resolved).toBe(false);
+    expect(s.pc.silver).toBe(340);
+    expect(s.crisis.pressure).toBe(61);
+    advanceXun(s, () => 0);
+    const rank = s.pc.rankIdx;
+    advanceXun(s, () => 0);
     expect(s.crisis.active).toBe(false);
+    expect(s.pc.rankIdx).toBe(rank - 1);
   });
 
   it('体质耗尽在跨月结算时触发 end_poison 终局', () => {

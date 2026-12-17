@@ -5,10 +5,22 @@ import { getBgUrl, getHeadUrl, getSpriteUrl } from '@/data/assets';
 import { MAP_LOCATIONS } from '@/data/map';
 import { actionOnCooldown, isActiveConsort } from '@/engine/actionLimits';
 import { audienceBlock } from '@/engine/imperialAudience';
+import { crisisActionBlock } from '@/engine/crisis';
 import { empressSelectionBlock, hasCourtAlly } from '@/engine/palaceAccess';
 import { useGameStore } from '@/stores/gameStore';
+import type { CrisisActionKind } from '@/types/game';
 
 const store = useGameStore();
+const crisisActions: { id: CrisisActionKind; label: string }[] = [
+  { id: 'debate', label: '当庭答辩（心计与才艺检定）' },
+  { id: 'counter_dirt', label: '呈上针对告发者的证据' },
+  { id: 'bribe_note', label: '用串供暗条或 160 两疏通慎刑司' },
+  { id: 'call_backer', label: '请人作保（消耗人情）' },
+  { id: 'concede', label: '认下部分过失（罚银 100 两，损圣宠与威望）' }
+];
+const availableCrisisActions = computed(() => crisisActions.map((action) => ({
+  ...action, block: crisisActionBlock(store.state, action.id)
+})));
 const sheet = computed(() => store.activeSheet!);
 const selectionBlock = computed(() => empressSelectionBlock(store.state));
 const courtAlly = computed(() => hasCourtAlly(store.state));
@@ -37,26 +49,36 @@ const sneakRate = computed(() => Math.min(88, 34 + Math.round(store.state.pc.cun
 
 function requestOuterPass(method: 'edict' | 'bribe' | 'sneak') {
   const targetLocId = sheet.value.props?.targetLocId || 'loc_blackmarket';
+  function enterOuterMap() {
+    if (!sheet.value.props.returnToMap || store.state.tab !== 'map') {
+      return store.openSheet('outer_quarter', { locId: targetLocId, passReason: store.state.outerPass.method });
+    }
+    store.state.mapZone = 'outer';
+    store.state.mapLevel = 2;
+    store.state.selectedLocId = targetLocId;
+    store.state.selectedSubIdx = sheet.value.props.subIndex ?? null;
+    store.closeSheet();
+  }
   if (method === 'edict') {
     if (!canAskEdict.value) return store.showToast('须位分≥妃 或 太后好感≥65 方可请领省亲牌');
     store.state.outerPass = { grantedXunKey: store.getCurXunKey(), method: '奉慈宁/中宫省亲牌本旬合规出宫' };
     store.sfx('reward');
     store.showToast('已请得本旬省亲腰牌！');
-    store.openSheet('outer_quarter', { locId: targetLocId, passReason: store.state.outerPass.method });
+    enterOuterMap();
   } else if (method === 'bribe') {
     if (store.state.pc.silver < 50) return store.showToast('贿赂守门侍卫需银 50 两');
     store.state.pc.silver -= 50;
     store.state.outerPass = { grantedXunKey: store.getCurXunKey(), method: '贿赂西华门管事本旬私放' };
     store.sfx('click');
     store.showToast('花银 50 两买通西华门守卫，本旬可暗出外城！');
-    store.openSheet('outer_quarter', { locId: targetLocId, passReason: store.state.outerPass.method });
+    enterOuterMap();
   } else {
     if (!store.consumeAp(1)) return;
     if (Math.random() * 100 < sneakRate.value) {
       store.state.outerPass = { grantedXunKey: store.getCurXunKey(), method: '乔装偷溜出宫（切勿久留）' };
       store.sfx('reward');
       store.showToast('乔装混过宫门盘查，悄然溜出外城！');
-      store.openSheet('outer_quarter', { locId: targetLocId, passReason: store.state.outerPass.method });
+      enterOuterMap();
     } else {
       store.applyPcFx({ suspicion: 10 });
       store.addMaskCrack(10, '夜潜出宫险被巡防撞破');
@@ -69,6 +91,10 @@ function requestOuterPass(method: 'edict' | 'bribe' | 'sneak') {
 // --- 京城外城四坊枢纽 ---
 const outerLoc = computed(() => MAP_LOCATIONS.find((l) => l.id === sheet.value.props?.locId) || MAP_LOCATIONS[10]);
 
+const outerActions = computed(() => {
+  if (sheet.value.props?.action) return [sheet.value.props.action];
+  return outerLoc.value.subs.flatMap((sub) => sub.action ? [sub.action] : []);
+});
 const pawnItem = computed(() => store.state.items.find((item) => item.cat === '礼品教具' && item.qty > 0));
 const pawnValue = computed(() => pawnItem.value ? Math.floor(pawnItem.value.price * 0.5) : 0);
 
@@ -76,9 +102,18 @@ function outerHubAction(kind: string) {
   if (!store.hasSafeOuterPass().ok) return store.openSheet('palace_exit', { targetLocId: outerLoc.value.id });
   if (kind === 'casino') return store.openSheet('casino');
   if (kind === 'brothel') return store.openSheet('brothel');
+  if (kind === 'tea_rumor') {
+    const rumor = store.state.rumors.find((entry) => entry.spread < 100);
+    if (!rumor) return store.showToast('眼下没有可托说书人传开的流言。');
+    if (store.state.pc.silver < 40) return store.showToast('须备润口银 40 两。');
+    if (!store.startTimedAction('tea-storyteller', 3)) return;
+    store.state.pc.silver -= 40;
+    rumor.spread = Math.min(100, rumor.spread + 25);
+    return store.showToast('说书人已将这桩流言编入今夜的话本。');
+  }
   if (kind === 'shop_rare') {
     store.closeSheet();
-    store.state.activeRoom = 'eunuch';
+    store.state.activeRoom = 'blackmarket';
     store.state.tab = 'room';
     store.syncBgForTab('room');
     return;
@@ -120,9 +155,6 @@ function outerHubAction(kind: string) {
     store.state.estate.auditRisk = Math.max(0, store.state.estate.auditRisk - 12);
     store.sfx('reward');
     store.showToast(`城郊别院账册已整清，查账风险降至 ${store.state.estate.auditRisk}%。`);
-  } else if (kind === 'villa_prince') {
-    store.closeSheet();
-    store.triggerTheater('prince_villa');
   }
 }
 
@@ -259,7 +291,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
       <button class="p-1" aria-label="告退" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
     </div>
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
-      <p class="sheet-muted">{{ store.state.emp.name }}放下手里的奏折，等你开口。</p>
+      <p class="sheet-muted whitespace-pre-line">{{ store.audienceDialogue }}</p>
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('tea')">奉茶问安</button>
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('counsel')">借奏对为圣上分忧</button>
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('family')">替母族求情</button>
@@ -309,7 +341,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
   <!-- 3. 京城外城四坊枢纽 -->
   <template v-else-if="sheet.name === 'outer_quarter'">
     <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
-      <span class="font-serif-cn font-bold text-base">{{ outerLoc.name }} · 外城暗线枢纽</span>
+      <span class="font-serif-cn font-bold text-base">{{ sheet.props?.subName || outerLoc.name }}</span>
       <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
     </div>
     <div class="p-4 space-y-2.5 overflow-y-auto thin-scroll text-xs">
@@ -318,29 +350,28 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
         <div class="sheet-muted mt-0.5">{{ outerLoc.rumor }}</div>
       </div>
       <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-        <button class="py-2.5 px-3 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold" @click="outerHubAction('shop_rare')">
+        <button class="py-2.5 px-3 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold" v-if="outerActions.includes('shop_rare')" @click="outerHubAction('shop_rare')">
           绝版黑市孤品采买（虎符/圣旨/密道）
         </button>
-        <button class="py-2.5 px-3 rounded-2xl bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="outerHubAction('casino')">
+        <button class="py-2.5 px-3 rounded-2xl bg-[#8E2A2A] text-[#FBF4E4] font-bold" v-if="outerActions.includes('casino')" @click="outerHubAction('casino')">
           前往聚宝暗赌坊 / 借印子钱
         </button>
-        <button class="py-2.5 px-3 rounded-2xl bg-amber-700 text-white font-bold" @click="outerHubAction('brothel')">
+        <button class="py-2.5 px-3 rounded-2xl bg-amber-700 text-white font-bold" v-if="outerActions.includes('brothel')" @click="outerHubAction('brothel')">
           夜访醉月画舫（买把柄 / 洗白疑心）
         </button>
-        <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" @click="outerHubAction('pawn')">
+        <button v-if="outerActions.includes('tea_rumor')" class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold"
+          @click="outerHubAction('tea_rumor')">托说书人散布流言（40 两）</button>
+        <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" v-if="outerActions.includes('pawn')" @click="outerHubAction('pawn')">
           {{ pawnItem ? `典当${pawnItem.name}，得银 ${pawnValue} 两` : '匿名当铺 · 暂无可典当物品' }}
         </button>
-        <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" @click="outerHubAction('actor')">
+        <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" v-if="outerActions.includes('actor')" @click="outerHubAction('actor')">
           梨园后台访名伶柳惊鸿 (-1AP)
         </button>
-        <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" @click="outerHubAction('sponsor_scholars')">
+        <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" v-if="outerActions.includes('sponsor_scholars')" @click="outerHubAction('sponsor_scholars')">
           青云书院资助寒门（80 两）
         </button>
-        <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" @click="outerHubAction('villa_audit')">
+        <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" v-if="outerActions.includes('villa_audit')" @click="outerHubAction('villa_audit')">
           城郊别院整理暗庄账目
-        </button>
-        <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" @click="outerHubAction('villa_prince')">
-          别院密室会靖安王 & 赫连烬
         </button>
       </div>
     </div>
@@ -544,7 +575,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
   <!-- 11. 舆图地点动态偶遇 -->
   <template v-else-if="sheet.name === 'encounter' && enc && encNpc">
     <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
-      <span class="font-serif-cn font-bold text-base">{{ enc.subName }} · 偶遇{{ encNpc.name }}</span>
+      <span class="font-serif-cn font-bold text-base">{{ enc.subName }} · {{ encNpc.name }}</span>
       <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
     </div>
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
@@ -558,7 +589,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
           <div class="text-[10.5px] sheet-muted">此刻正「{{ enc.activity }}」</div>
         </div>
       </div>
-      <div class="parchment-subcard rounded-2xl p-3.5 font-serif-cn leading-relaxed text-[13px]">
+      <div class="parchment-subcard rounded-2xl p-3.5 font-serif-cn leading-relaxed whitespace-pre-line text-[13px]">
         {{ enc.spoken }}
       </div>
       <div class="space-y-2">
@@ -571,6 +602,7 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
           {{ c.label }}
         </button>
       </div>
+      <button v-if="!enc.choices.length" class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.closeSheet()">告辞</button>
     </div>
   </template>
 
@@ -587,12 +619,12 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
         <div class="flex items-center justify-between gap-2">
           <span class="font-serif-cn font-bold text-sm text-[#8E2A2A]">{{ store.state.crisis.title || '御前构陷风波' }}</span>
           <span class="px-2 py-0.5 rounded-full bg-[#8E2A2A] text-white text-[10.5px] font-bold">
-            剩余 AP：{{ store.state.ap }}/{{ store.state.maxAp }}
+            {{ store.state.crisis.actedDay === store.state.crisis.day ? '今日已应对' : '今日尚可应对' }}
           </span>
         </div>
         <div class="space-y-1">
           <div class="flex justify-between text-[11px] font-semibold">
-            <span>当前危机压迫度（降至 0% 立即反杀化解）</span>
+            <span>当前案情压迫</span>
             <span :class="(store.state.crisis.pressure ?? 65) >= 75 ? 'text-[#8E2A2A] font-bold' : 'sheet-gold'">
               {{ store.state.crisis.pressure ?? 65 }}%
             </span>
@@ -605,46 +637,20 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
             />
           </div>
           <div class="text-[10.5px] sheet-muted leading-relaxed">
-            第 3 日结算时若压迫度仍 ≥ 75%，将触发御前降位惩戒（低位且压迫 ≥ 85% 恐贬入冷宫；持有「御赐免死金牌」可抵免一次！）。
+            每天只能应对一次，同一手段全案只能用一次。第三日结案时，压迫低于 30 可洗清嫌疑，30 至 64 留察，65 以上重罚。
           </div>
         </div>
       </div>
 
       <div class="space-y-2">
-        <button
-          class="w-full py-2.5 px-3.5 rounded-2xl bg-[#1E423A] text-[#FBF4E4] font-bold text-left flex justify-between items-center"
-          @click="store.runCrisisAction('debate')"
-        >
-          <span>① 御前舌辩自证清白（心计/才艺检定 · 压迫-34%）</span>
-          <span class="text-[10px] opacity-85">-1 AP</span>
+        <button v-for="action in availableCrisisActions" :key="action.id" :disabled="!!action.block"
+          class="w-full py-2.5 px-3.5 rounded-2xl parchment-subcard text-left font-bold disabled:opacity-55"
+          @click="store.runCrisisAction(action.id)">
+          <span class="block">{{ action.label }}</span>
+          <span v-if="action.block" class="block sheet-muted text-[10px]">{{ action.block }}</span>
         </button>
-        <button
-          class="w-full py-2.5 px-3.5 rounded-2xl bg-[#8E2A2A] text-[#FBF4E4] font-bold text-left flex justify-between items-center"
-          @click="store.runCrisisAction('counter_dirt')"
-        >
-          <span>② 抛出后宫政敌实锤把柄反杀（需握有把柄 · 压迫-58%）</span>
-          <span class="text-[10px] opacity-85">-1 AP</span>
-        </button>
-        <button
-          class="w-full py-2.5 px-3.5 rounded-2xl parchment-subcard font-bold text-left flex justify-between items-center"
-          @click="store.runCrisisAction('bribe_note')"
-        >
-          <span>③ 递「串供暗条」或 120两疏通慎刑司（压迫-42%）</span>
-          <span class="text-[10px] sheet-muted">-1 AP</span>
-        </button>
-        <button
-          class="w-full py-2.5 px-3.5 rounded-2xl parchment-subcard font-bold text-left flex justify-between items-center"
-          @click="store.runCrisisAction('call_backer')"
-        >
-          <span>④ 叩请高好感靠山保驾（太后/皇后/陆沉舟/暗盟 · 压迫-48%）</span>
-          <span class="text-[10px] sheet-muted">-1 AP</span>
-        </button>
-        <button
-          class="w-full py-2.5 px-3.5 rounded-2xl border border-[#8E2A2A]/35 text-[#8E2A2A] font-bold text-left flex justify-between items-center"
-          @click="store.runCrisisAction('concede')"
-        >
-          <span>⑤ 弃车保帅主动请罪散银稳局（至多80两 · 压迫-38%）</span>
-          <span class="text-[10px]">-1 AP</span>
+        <button class="w-full rounded-full py-2 bg-[#8E2A2A] text-white font-bold" @click="store.advanceCrisisDay()">
+          {{ store.state.crisis.day === store.state.crisis.maxDays ? '听宣裁决' : '等候次日开审' }}
         </button>
       </div>
 

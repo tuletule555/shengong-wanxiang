@@ -5,6 +5,7 @@ import { DOWAGER_PERSONALITIES } from '@/data/creation';
 import { ENDINGS } from '@/data/events';
 import { ENDING_EPILOGUES } from '@/data/flavor';
 import { RANKS } from '@/data/items';
+import { startCrisis } from '@/engine/crisis';
 import { coupBlock } from '@/engine/palaceAccess';
 import { mapPcToDowagerPers } from '@/engine/progression';
 import { useGameStore } from '@/stores/gameStore';
@@ -102,14 +103,14 @@ function coupStep2(choice: 'edict' | 'poison' | 'prince') {
     store.state.pc.military = Math.max(10, store.state.pc.military - 30);
     store.state.pc.favor = Math.max(0, store.state.pc.favor - 30);
     store.state.pc.suspicion = 95;
-    store.state.crisis = { active: true, title: '宫变余波 · 免死金牌保命对质', day: 1, maxDays: 3 };
+    startCrisis(store.state, 'coup', '宫变余波 · 免死金牌保命对质', 78);
     store.closeSheet();
     store.showToast('逼宫失利！消耗「御赐免死金牌」保住一命，兵权大损并切入三日危机！');
   } else {
     store.state.pc.military = Math.max(5, store.state.pc.military - 35);
     store.state.pc.favor = Math.max(0, store.state.pc.favor - 40);
     store.state.pc.suspicion = 100;
-    store.state.crisis = { active: true, title: '谋逆逼宫败露 · 慎刑司绝境', day: 1, maxDays: 3 };
+    startCrisis(store.state, 'coup', '谋逆逼宫败露 · 慎刑司绝境', 91);
     store.closeSheet();
     store.showToast('宫变兵败！圣宠暴跌、忌惮拉满，切入「三日危机模式」！');
   }
@@ -406,10 +407,10 @@ const jsonText = ref('');
           <b>1. 双轨晋升与中宫大议：</b>答应→皇贵妃走月度礼部考核（子嗣与礼部交情减免门槛）+ 小概率破格恩旨；中宫皇后严禁自动晋升，须在废后/中宫空悬后通过五维筹码「立后大议」夺得。
         </div>
         <div class="parchment-subcard rounded-2xl p-3">
-          <b>2. 暴君机制与三日危机：</b>帝王暴戾值 ≥ 55 激活暴君月度事件（≥72 可能雷霆废后，≥70 宫变胜率+15%）；死仇 ≥ 80 或忌惮 ≥ 95 切入三日危机博弈。
+          <b>2. 暴君机制与三日危机：</b>帝王暴戾值 ≥ 55 激活暴君月度事件（≥72 可能雷霆废后，≥70 宫变胜率+15%）；政敌须有口供或实证，宫中也会先有风声。三日庭审每天可用一策。
         </div>
         <div class="parchment-subcard rounded-2xl p-3">
-          <b>3. 宫外经营与年度推演</b>　持出宫凭证可进入京城行市。AI 推演在开局选择，应用于创世和万寿节后的下一年图谋，整个游戏可以离线游玩。
+          <b>3. 宫外经营与年度推演</b>　持出宫凭证可进入京城行市。AI 推演在开局选择，应用于创世和十二月封册后的下一年图谋，整个游戏可以离线游玩。
         </div>
       </div>
     </div>

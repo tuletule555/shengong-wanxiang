@@ -147,6 +147,8 @@ export interface MapSubLocation {
   y: number;
   kind: 'room' | 'encounter' | 'yangxin' | 'outer_hub';
   roomKey?: string;
+  action?: 'shop_rare' | 'casino' | 'pawn' | 'brothel' | 'tea_rumor' | 'actor' | 'sponsor_scholars' | 'villa_audit';
+  visitor?: string;
   fxHint: string;
   desc: string;
 }
@@ -441,6 +443,7 @@ export interface PregnancyState {
   risk: number;
   symptomHinted: boolean;
   isAffair: boolean;
+  hearingOpened?: boolean;
   fatherName: string;
   empCoverOk: boolean;
   poisoned: PregnancyPoison | null;
@@ -473,7 +476,16 @@ export interface EstateState {
   ledger: { date: string; text: string }[];
 }
 
+export type CrisisActionKind = 'debate' | 'counter_dirt' | 'bribe_note' | 'call_backer' | 'concede';
+
 export interface CrisisState {
+  source?: 'rival' | 'suspicion' | 'affair' | 'pregnancy' | 'coup';
+  accuserId?: string;
+  lastStartedTurn: number;
+  rivalYear: number;
+  actedDay: number;
+  used: CrisisActionKind[];
+  warning: { source: 'rival' | 'suspicion' | 'affair'; turn: number; accuserId?: string } | null;
   active: boolean;
   title: string;
   day: number;
@@ -546,6 +558,9 @@ export interface TheaterState {
   choices: TheaterChoice[];
   done: boolean;
   npcId?: string;
+  relationshipStage?: number;
+  event?: 'birthday' | 'annual_review' | 'court_mini';
+  eventId?: string;
 }
 
 export interface EndingConfig {
@@ -625,6 +640,7 @@ export interface GameState {
   pregnancy: PregnancyState;
   consort: ConsortState;
   actionReadyTurns: Record<string, number>;
+  relationships: Record<string, { trust: number; stage: number; lastChapterTurn: number; committed?: boolean }>;
   affair: { risk: number; lastPartnerName: string };
   crisis: CrisisState;
   queenState: QueenState;

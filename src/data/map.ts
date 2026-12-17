@@ -26,24 +26,27 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "desc": "照料安胎草药、辨识寒麝香材",
         "x": 72,
         "y": 32,
-        "kind": "encounter",
-        "fxHint": "体质/药理"
+        "kind": "room",
+        "fxHint": "体质/药理",
+        "roomKey": "herbs"
       },
       {
         "name": "东暖阁妆台",
         "desc": "整理密匣书信、打磨假面言行",
         "x": 24,
         "y": 64,
-        "kind": "encounter",
-        "fxHint": "容貌/降破绽"
+        "kind": "room",
+        "fxHint": "容貌/降破绽",
+        "roomKey": "wardrobe"
       },
       {
         "name": "偏殿耳房",
         "desc": "召集心腹宫人核对各宫风声",
         "x": 68,
         "y": 64,
-        "kind": "encounter",
-        "fxHint": "心计/情报"
+        "kind": "room",
+        "fxHint": "心计/情报",
+        "roomKey": "servants"
       }
     ]
   },
@@ -65,7 +68,8 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 48,
         "y": 28,
         "kind": "encounter",
-        "fxHint": "威望/交锋"
+        "fxHint": "威望/交锋",
+        "visitor": "queen"
       },
       {
         "name": "西暖阁账房",
@@ -119,7 +123,8 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 70,
         "y": 38,
         "kind": "encounter",
-        "fxHint": "懿旨/前朝"
+        "fxHint": "懿旨/前朝",
+        "visitor": "dowager"
       },
       {
         "name": "慈宁长廊",
@@ -149,7 +154,8 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 22,
         "y": 34,
         "kind": "encounter",
-        "fxHint": "结盟/密报"
+        "fxHint": "结盟/密报",
+        "visitor": "rom_concubine"
       },
       {
         "name": "翊坤宫",
@@ -157,7 +163,8 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 74,
         "y": 30,
         "kind": "encounter",
-        "fxHint": "试探/交锋"
+        "fxHint": "试探/交锋",
+        "visitor": "hua"
       },
       {
         "name": "延禧宫",
@@ -165,7 +172,8 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 26,
         "y": 66,
         "kind": "encounter",
-        "fxHint": "才艺/结交"
+        "fxHint": "才艺/结交",
+        "visitor": "concubine_shen"
       },
       {
         "name": "永寿宫水榭",
@@ -303,7 +311,8 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 46,
         "y": 28,
         "kind": "encounter",
-        "fxHint": "国师/天象"
+        "fxHint": "国师/天象",
+        "visitor": "rom_master"
       },
       {
         "name": "祈福香阁",
@@ -349,7 +358,8 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 72,
         "y": 36,
         "kind": "encounter",
-        "fxHint": "心计/查毒"
+        "fxHint": "心计/查毒",
+        "visitor": "wen"
       },
       {
         "name": "煎药小院",
@@ -479,7 +489,8 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 28,
         "y": 34,
         "kind": "outer_hub",
-        "fxHint": "绝版孤品"
+        "fxHint": "绝版孤品",
+        "action": "shop_rare"
       },
       {
         "name": "兵甲黑铺",
@@ -487,7 +498,8 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 72,
         "y": 32,
         "kind": "outer_hub",
-        "fxHint": "兵权/黑货"
+        "fxHint": "兵权/黑货",
+        "action": "casino"
       },
       {
         "name": "匿名当铺",
@@ -495,15 +507,17 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 26,
         "y": 66,
         "kind": "outer_hub",
-        "fxHint": "急银套现"
+        "fxHint": "急银套现",
+        "action": "pawn"
       },
       {
         "name": "奇毒秘药摊",
         "desc": "搜罗龙涎暗药、龟息假死丸与解毒奇药",
         "x": 72,
         "y": 66,
-        "kind": "encounter",
-        "fxHint": "黑市奇遇"
+        "kind": "outer_hub",
+        "fxHint": "黑市奇遇",
+        "action": "shop_rare"
       }
     ]
   },
@@ -524,8 +538,9 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "desc": "买全城行踪暗报、听民间朝政议论",
         "x": 28,
         "y": 32,
-        "kind": "outer_hub",
-        "fxHint": "全城情报"
+        "kind": "encounter",
+        "fxHint": "全城情报",
+        "visitor": "rom_actor"
       },
       {
         "name": "梨园后台",
@@ -533,7 +548,8 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 72,
         "y": 34,
         "kind": "outer_hub",
-        "fxHint": "柳惊鸿线"
+        "fxHint": "柳惊鸿线",
+        "action": "actor"
       },
       {
         "name": "说书高台",
@@ -541,7 +557,8 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 26,
         "y": 66,
         "kind": "outer_hub",
-        "fxHint": "舆论造势"
+        "fxHint": "舆论造势",
+        "action": "tea_rumor"
       },
       {
         "name": "听雨茶室",
@@ -571,15 +588,17 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 30,
         "y": 34,
         "kind": "outer_hub",
-        "fxHint": "民望/裴清晏"
+        "fxHint": "民望/裴清晏",
+        "action": "sponsor_scholars"
       },
       {
         "name": "藏书竹亭",
         "desc": "清流论策、寻访前朝邸报与孤本策论",
         "x": 72,
         "y": 34,
-        "kind": "outer_hub",
-        "fxHint": "才艺/势力"
+        "kind": "encounter",
+        "fxHint": "才艺/势力",
+        "visitor": "rom_minister"
       },
       {
         "name": "寒门斋舍",
@@ -587,7 +606,8 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 28,
         "y": 66,
         "kind": "outer_hub",
-        "fxHint": "联名上书"
+        "fxHint": "联名上书",
+        "action": "sponsor_scholars"
       },
       {
         "name": "石桥论道台",
@@ -617,23 +637,26 @@ export const MAP_LOCATIONS: MapLocation[] = [
         "x": 28,
         "y": 34,
         "kind": "outer_hub",
-        "fxHint": "暗庄风控"
+        "fxHint": "暗庄风控",
+        "action": "villa_audit"
       },
       {
         "name": "密室沙盘",
         "desc": "密会靖安王萧承曜共谋宗室与兵权",
         "x": 72,
         "y": 34,
-        "kind": "outer_hub",
-        "fxHint": "靖安王/兵权"
+        "kind": "encounter",
+        "fxHint": "靖安王/兵权",
+        "visitor": "rom_prince"
       },
       {
         "name": "后山演武场",
         "desc": "夜访北狄质子赫连烬，互通边疆暗棋",
         "x": 28,
         "y": 66,
-        "kind": "outer_hub",
-        "fxHint": "赫连烬/兵权"
+        "kind": "encounter",
+        "fxHint": "赫连烬/兵权",
+        "visitor": "rom_hostage"
       },
       {
         "name": "听松水榭",

@@ -127,6 +127,7 @@ export interface CourtWorld {
   current: CourtPackage | null;
   next: CourtPackage | null;
   annualRequest: number;
+  lastReviewedYear?: number;
   lastTurn: number;
   schedule: CourtIntent[];
   pending: CourtIntent[];

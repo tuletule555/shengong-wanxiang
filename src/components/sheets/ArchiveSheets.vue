@@ -2,11 +2,12 @@
 import { computed } from 'vue';
 import { X } from 'lucide-vue-next';
 import { getHeadUrl } from '@/data/assets';
-import { RECRUITABLE_SERVANTS, ROMANCE_ROUTES } from '@/data/rosters';
-import { getPrincessMarriageFx, getRomanceStage } from '@/engine/formulas';
+import { RECRUITABLE_SERVANTS } from '@/data/rosters';
+import { getPrincessMarriageFx } from '@/engine/formulas';
 import { actionOnCooldown, canSocializeWithNpc, isActiveConsort } from '@/engine/actionLimits';
 import { audienceBlock, matchesEmperor } from '@/engine/imperialAudience';
 import { canPetitionCourt } from '@/engine/palaceAccess';
+import { NPC_BUSINESSES } from '@/engine/relationships';
 import { useGameStore } from '@/stores/gameStore';
 
 const store = useGameStore();
@@ -14,17 +15,13 @@ const sheet = computed(() => store.activeSheet!);
 
 // --- NPC Detail ---
 const npc = computed(() => store.state.npcs.find((n) => n.id === sheet.value.props?.npcId));
-const romanceRoute = computed(() => (npc.value ? ROMANCE_ROUTES[npc.value.id] : undefined));
+const business = computed(() => npc.value ? NPC_BUSINESSES[npc.value.id] : undefined);
+const invitation = computed(() => npc.value ? store.relationshipChapter(npc.value.id) : undefined);
 const romanceVal = computed(() => {
   if (!npc.value) return 0;
   return npc.value.id === 'emperor' ? store.state.pc.favor : npc.value.bond;
 });
-const romanceStage = computed(() => getRomanceStage(romanceVal.value));
 const ordinaryNpc = computed(() => !!npc.value && canSocializeWithNpc(store.state, npc.value));
-const emperorRomance = computed(() => matchesEmperor(store.state));
-const canEndEmperorRomance = computed(() => emperorRomance.value && store.state.pc.favor >= 85 &&
-  store.state.consort.romanceChapters.includes(4));
-
 function giftNpc() {
   if (!npc.value || !ordinaryNpc.value) return;
   if (npc.value.bond >= 100 && npc.value.hostility === 0) return store.showToast('交情已深，无须再备礼。');
@@ -444,7 +441,7 @@ function adoptOtherHeir() {
 
 <template>
   <!-- 1. NPC 详情 + 9 条攻略线 -->
-  <template v-if="sheet.name === 'npc_detail' && npc">
+  <template v-if="sheet.name === 'npc_detail' && npc?.unlocked">
     <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
       <span class="font-serif-cn font-bold text-base">{{ npc.name }} · {{ npc.title }}</span>
       <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
@@ -463,39 +460,15 @@ function adoptOtherHeir() {
       <div v-if="npc.id === 'emperor'" class="space-y-2">
         <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
           @click="store.openSheet('yangxin_gate')">赴养心殿求见</button>
-        <button v-if="canEndEmperorRomance" class="w-full py-2 rounded-full parchment-subcard font-bold"
-          @click="store.triggerRomanceEnding('emperor')">白首之约</button>
       </div>
       <p v-else-if="!ordinaryNpc" class="sheet-muted">眼下无法与此人往来。</p>
 
-      <div v-if="romanceRoute && ordinaryNpc" class="parchment-subcard rounded-2xl p-3 space-y-2 border border-[#B68938]/50">
-        <div class="flex items-center justify-between">
-          <span class="font-bold sheet-gold">专属攻略路线 · 阶段 {{ romanceStage.idx }}/4</span>
-          <span class="text-[11px] font-bold">{{ npc.id === 'emperor' ? '圣宠' : '羁绊' }} {{ romanceVal }}/85</span>
-        </div>
-        <div class="w-full h-1.5 rounded-full bg-black/10 overflow-hidden">
-          <div
-            class="h-full bg-gradient-to-r from-[#B68938] to-[#2B7A6C]"
-            :style="{ width: Math.min(100, Math.round((romanceVal / 85) * 100)) + '%' }"
-          />
-        </div>
-        <div class="font-semibold">{{ romanceStage.label }}</div>
-        <div class="text-[10.5px] sheet-muted">喜好：{{ romanceRoute.like }} · 终局方向：<b>{{ romanceRoute.endName }}</b></div>
-        <div class="grid gap-1.5" :class="romanceVal >= 85 ? 'grid-cols-2' : 'grid-cols-1'">
-          <button
-            class="py-2 px-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
-            @click="store.romanceDate(npc.id)"
-          >
-            {{ romanceRoute.actName }}（1 AP）
-          </button>
-          <button
-            v-if="romanceVal >= 85"
-            class="py-2 px-2.5 rounded-full bg-amber-600 text-white font-bold"
-            @click="store.triggerRomanceEnding(npc.id)"
-          >
-            达成专属终局 ✨
-          </button>
-        </div>
+      <div v-if="ordinaryNpc" class="space-y-2">
+        <button v-if="business" class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
+          @click="store.useNpcBusiness(npc.id)">{{ business.label }}</button>
+        <p v-if="business" class="text-center sheet-muted">{{ business.detail }}</p>
+        <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.npcConversation(npc.id)">坐下叙话（1 AP）</button>
+        <button v-if="invitation" class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.romanceDate(npc.id)">应下私下邀约</button>
       </div>
 
       <div v-if="ordinaryNpc" class="parchment-subcard rounded-2xl p-3 space-y-1">

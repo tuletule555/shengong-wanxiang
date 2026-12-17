@@ -506,7 +506,7 @@ export const PC_PERSONALITIES: PersonalityConfig[] = [
   {
     "id": "pc_romantic",
     "name": "情深孤勇",
-    "desc": "特殊攻略对象羁绊涨速 +20%，动真情易留破绽"
+    "desc": "更善与人叙话，私下情意仍需经得起时间"
   },
   {
     "id": "pc_chaotic",

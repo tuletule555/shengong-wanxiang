@@ -1,3 +1,5 @@
+import { actionOnCooldown, lockAction } from './actionLimits';
+import { canStartRivalCrisis, startCrisis } from './crisis';
 import { COURT_ACTIONS, COURT_EVENTS, MACRO_TEMPLATES, MARKET_ASSETS } from '@/data/court';
 import { MASKS, RANKS } from '@/data/items';
 import { MAP_LOCATIONS } from '@/data/map';
@@ -6,6 +8,7 @@ import type { FxRecord, GameState } from '@/types/game';
 import { activeActors, bounded, courtFact, courtNames, courtTurn, makeCourtPackage, pick, rngFor } from './courtPlan';
 import { applyFx, hasSafeOuterPass } from './formulas';
 
+const seriousAttacks = new Set(['poison', 'frame', 'audit', 'impeach']);
 const outer = new Set(MAP_LOCATIONS.filter((location) => location.zone === 'outer').map((location) => location.id));
 const participant = (state: GameState, id: string) => id === 'pc' ? undefined : state.court.actors[id];
 const isActive = (state: GameState, id: string) => {
@@ -77,6 +80,7 @@ function validAction(state: GameState, actorId: string, actionId: string, target
   if (!reserved && (a.ap < action.ap || action.item && !a.inventory[action.item])) return false;
   if (outer.has(action.location) && a.passUntil < turn) return false;
   if (action.target === 'rival' && (target === actorId || !isActive(state, target))) return false;
+  if (target === 'pc' && seriousAttacks.has(actionId) && actionOnCooldown(state, 'court-serious-attack')) return false;
   switch (actionId) {
     case 'marriage':
       return !state.court.marriageClaims[target] && (a.allies[target] || 0) >= 45 &&
@@ -96,7 +100,11 @@ function validAction(state: GameState, actorId: string, actionId: string, target
     case 'loan': return !a.debt && a.profile.silver < 160;
     case 'intercept': return (a.allies.ps_lidequan || 0) >= 22 && (state.consort.summoned || state.pc.favor >= 45);
     case 'mask': return a.profile.maskCrack >= 24;
-    case 'coup': return state.emp.tyranny >= 72 && a.profile.military >= 50 && turn - a.lastCoup >= 36;
+    case 'coup': return canStartRivalCrisis(state) && state.pc.suspicion >= 55 && state.emp.tyranny >= 78 &&
+      a.profile.military >= 70 && a.profile.rankIdx >= 4 && turn - a.lastCoup >= 36 &&
+      state.court.current?.plots.some((plot) => plot.actor === actorId && plot.stage >= 2 &&
+        plot.status !== 'failed' && plot.steps[2] === 'coup') === true &&
+      state.courtOfficials.filter((officer) => (a.allies[officer.id] || 0) >= 60).length >= 2;
     default: return true;
   }
 }
@@ -112,6 +120,7 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
     return;
   }
   intent.status = 'done';
+  if (target === 'pc' && seriousAttacks.has(action)) lockAction(state, 'court-serious-attack', 3);
   switch (action) {
     case 'gift':
     case 'alliance':
@@ -221,9 +230,9 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
     }
     case 'coup':
       a.lastCoup = intent.turn;
-      if (rng() * 100 < a.profile.military - state.emp.tyranny / 4 && !state.crisis.active) {
+      if (rng() * 100 < a.profile.military - state.emp.tyranny / 4 &&
+        startCrisis(state, 'rival', '禁军哗变 · 六宫待审', 84, id)) {
         state.coup.empWeakened = true;
-        state.crisis = { active: true, day: 1, maxDays: 3, pressure: 68, title: '禁军哗变 · 六宫待审' };
         state.emp.tyranny = bounded(state.emp.tyranny - 18);
       } else {
         a.status = 'exiled';
@@ -569,14 +578,31 @@ export function counterCourtPlot(state: GameState, plotId: string, method: 'stop
 }
 
 export function yearlyCourtReview(state: GameState) {
+  const turn = courtTurn(state);
+  const rng = rngFor(state.court.id + ':closing:' + state.year);
+  for (const intent of state.court.pending.filter((entry) => entry.turn <= turn && entry.status === 'scheduled')) {
+    settleAction(state, intent, rng);
+  }
+  state.court.pending = state.court.pending.filter((entry) => entry.status === 'scheduled');
+  for (const event of state.court.current?.events ?? []) {
+    if (event.status !== 'pending') continue;
+    if (event.major && event.month <= state.month) {
+      event.status = 'offered';
+      settleCourtEvent(state, event.id, false);
+    } else {
+      event.status = 'skipped';
+    }
+  }
   const outstanding = state.court.current?.plots.filter((plot) => plot.status === 'active' && plot.intercepted) || [];
   state.court.memories = state.court.facts
-    .filter((fact) => fact.turn >= courtTurn(state) - 35 && ['attack', 'plot', 'market', 'event'].includes(fact.kind))
+    .filter((fact) => fact.turn >= turn - 35 && ['attack', 'plot', 'market', 'event'].includes(fact.kind))
     .slice(0, 3).map((fact) => fact.kind + '·' + fact.detail.slice(0, 32));
-  const known = state.court.facts.filter((fact) => fact.public && fact.turn >= courtTurn(state) - 35).slice(0, 6);
+  const known = state.court.facts.filter((fact) => fact.public && fact.turn >= turn - 35).slice(0, 6);
   const notes = known.map((item) => item.detail);
   if (outstanding.length) notes.push('另有 ' + outstanding.length + ' 桩已截获的图谋尚未收网。');
-  tell(state, '万寿六宫暗流复盘', notes.length ? notes.join('。') : '本年暂无查明的争端。');
+  const review = notes.length ? notes : ['本年暂无查明的争端。'];
+  tell(state, '岁末六宫复盘', review.join('。'));
+  return review;
 }
 
 export function tradeCourtMarket(state: GameState, assetId: string, order: 'buy' | 'sell' | 'margin') {

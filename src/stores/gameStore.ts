@@ -8,19 +8,21 @@ import {
   PC_PERSONALITIES
 } from '@/data/creation';
 import { ENDINGS, FIXED_ANNUAL_EVENTS, SCENES, SPECIAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
+import { CHARACTER_LINES, LOCATION_DIALOGUE } from '@/data/characterDialogue';
 import { NPC_MOOD_LINES } from '@/data/expandedEvents';
+import { birthdayBeats, COURT_MINI_SCENES } from '@/data/festivalScenes';
 import { DAILY_FLAVOR_LOGS, ENDING_EPILOGUES, getMonthSeason } from '@/data/flavor';
 import { CRAFT_RECIPES, MASKS, RANKS } from '@/data/items';
 import { MAP_LOCATIONS } from '@/data/map';
-import { ROMANCE_STAGE_CHAPTERS } from '@/data/romanceStories';
-import { NPC_DYNAMIC_LINES, RECRUITABLE_SERVANTS, ROMANCE_ROUTES } from '@/data/rosters';
+import { NPC_DYNAMIC_LINES, RECRUITABLE_SERVANTS } from '@/data/rosters';
 import { actionOnCooldown, canSocializeWithNpc, currentTurn, isActiveConsort, lockAction } from '@/engine/actionLimits';
 import {
   accuseConsort, audienceBlock, consortBlock, matchesEmperor, offerAudienceStay,
   resolveConsortStay, type AudienceReply
 } from '@/engine/imperialAudience';
+import { deepenTrust, nextRelationshipChapter, NPC_BUSINESSES, relationshipEndings } from '@/engine/relationships';
 import { requestCourtPlan } from '@/engine/ai';
-import { COURT_EVENTS } from '@/data/court';
+import { COURT_EVENTS, MACRO_TEMPLATES } from '@/data/court';
 import {
   counterCourtPlot, findCourtEvent, runCourtTurn, settleCourtEvent, tradeCourtMarket, useCourtEvidence, witnessCourtIntent, yearlyCourtReview
 } from '@/engine/court';
@@ -47,7 +49,6 @@ import {
   getEventVisualMeta,
   getMaskMods,
   getPrincessMarriageFx,
-  getRomanceStage,
   hasSafeOuterPass
 } from '@/engine/formulas';
 import {
@@ -100,6 +101,7 @@ import type {
   MapSubLocation,
   PregnancyPoison,
   SaveSnapshot,
+  NpcState,
   SavesMap,
   SpecialEventConfig,
   TheaterChoice
@@ -206,6 +208,8 @@ export const useGameStore = defineStore('game', () => {
   const activeSpecialEvent = ref<SpecialEventConfig | null>(null);
   const activeTyrantEvent = ref<TyrantEventPayload | null>(null);
   const activeEncounter = ref<EncounterPayload | null>(null);
+  const recentLines = new Map<string, string[]>();
+  const audienceDialogue = ref('');
   const setupAiEnabled = ref(false);
   let pendingGeneration: { id: string; year: number } | null = null;
 
@@ -215,12 +219,22 @@ export const useGameStore = defineStore('game', () => {
     pendingGeneration = task;
     void requestCourtPlan(state, year, genesis).then((output) => {
       if (!output || pendingGeneration !== task || state.court.id !== task.id || state.terminal) return;
-      const base = genesis ? state.court.current : state.court.next;
-      if (!base || base.year !== year || (genesis ? !prologueOpen.value : state.year >= year)) return;
+      const alreadyEntered = !genesis && state.year === year && state.month === 1;
+      const base = genesis || alreadyEntered ? state.court.current : state.court.next;
+      if (!base || base.year !== year || (genesis && !prologueOpen.value) || (!genesis && state.year >= year && !alreadyEntered)) return;
       const packet = acceptCourtPlan(state, base, output, genesis);
       if (!packet) return;
       if (genesis) state.court.current = packet;
-      else state.court.next = packet;
+      else if (alreadyEntered) {
+        const underway = new Set(state.court.pending.map((intent) => intent.plotId));
+        packet.plots = packet.plots.map((plot, index) =>
+          plot.status !== 'active' || plot.stage > 0 || underway.has(plot.id) ? base.plots[index] : plot);
+        packet.events = packet.events.map((event, index) =>
+          event.status !== 'pending' || event.month <= state.month ? base.events[index] : event);
+        packet.macro = packet.macro.map((event, index) =>
+          event.month <= state.month ? base.macro[index] : event);
+        state.court.current = packet;
+      } else state.court.next = packet;
     }).catch(() => {
       // 当年已准备本地计划，模型或校验失败时继续使用它。
     }).finally(() => {
@@ -377,6 +391,7 @@ export const useGameStore = defineStore('game', () => {
     else if (tab === 'room') {
       const rm = state.activeRoom;
       if (rm === 'hospital') updateBg('hospital', false);
+      else if (rm === 'blackmarket') updateBg('blackmarket', false);
       else if (rm === 'cining') updateBg('cining', false);
       else if (rm === 'blackmarket' || rm === 'eunuch' || rm === 'neiwufu') updateBg('blackmarket', false);
       else updateBg('chamber', false);
@@ -386,6 +401,10 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function openSheet(name: SheetName, props: Record<string, any> = {}, modern = false) {
+    if (state.crisis.active && ['manual_retire', 'coup_prep', 'coup_battle', 'imperial_audience'].includes(name)) {
+      return showToast('当前有御前案件待审。');
+    }
+    if (name === 'npc_detail' && !state.npcs.some((npc) => npc.id === props.npcId && npc.unlocked)) return;
     if (state.terminal && name !== 'ending_settlement' && name !== 'ng_plus' &&
       !(name === 'import_json' && (state.tab === 'load' || state.tab === 'settings'))) return;
     if (name === 'appease') {
@@ -470,6 +489,8 @@ export const useGameStore = defineStore('game', () => {
     if (withSoup) state.pc.silver -= 35;
     const rate = calcYangxinPassRate(state, withSoup ? 14 : 0);
     if (Math.random() * 100 < rate) {
+      const emperor = state.npcs.find((npc) => npc.id === 'emperor');
+      audienceDialogue.value = emperor ? nextNpcLine(emperor, '养心殿', 'emperor') : '';
       openSheet('imperial_audience');
       sfx('reward');
     } else {
@@ -502,6 +523,10 @@ export const useGameStore = defineStore('game', () => {
     } else {
       applyPcFx({ family: trusted ? 2 : 1, suspicion: 4 });
       message = '天子听完对母族的请托，未当场表态。';
+    }
+    if (reply !== 'family' && trusted && !actionOnCooldown(state, 'trust:emperor')) {
+      deepenTrust(state, 'emperor');
+      lockAction(state, 'trust:emperor', 3);
     }
     const staying = offerAudienceStay(state, reply);
     finishAudience();
@@ -542,6 +567,10 @@ export const useGameStore = defineStore('game', () => {
     const outcome = resolveConsortStay(state);
     if (!outcome) return;
     applyPcFx(outcome.fx);
+    if (!actionOnCooldown(state, 'trust:emperor')) {
+      deepenTrust(state, 'emperor');
+      lockAction(state, 'trust:emperor', 3);
+    }
     addChronicle(state, `今旬${outcome.source}，与${state.emp.name}伴驾。`, '承恩侍寝');
     sfx('reward');
     showToast('承恩伴驾已毕。');
@@ -955,7 +984,14 @@ export const useGameStore = defineStore('game', () => {
     }
     activeFixedEvent.value = ev;
     sfx('drama');
-    openSheet('fixed_event');
+    if (ev.id === 'fy_y1_m10' || ev.id.startsWith('court-birthday-')) {
+      state.vn = {
+        bgKey: 'palace_hall', location: ev.title, event: 'birthday',
+        beats: birthdayBeats(state), beatIdx: 0,
+        choices: ev.choices.map((choice) => ({ label: choice.label, msg: '' })), done: false
+      };
+      state.theaterOpen = true;
+    } else openSheet('fixed_event');
   }
 
   function resolveFixedEventChoice(idx: number) {
@@ -973,11 +1009,11 @@ export const useGameStore = defineStore('game', () => {
     closeSheet();
     sfx('reward');
     showToast(msg);
-    if (ev.id === 'fy_y1_m10' || ev.id.startsWith('court-birthday-')) prepareNextCourtYear();
   }
 
   function triggerRandomSpecialEvent(force = false) {
-    if (!force && Math.random() > 0.42) return;
+    if (!force && (actionOnCooldown(state, 'surprise-event') || Math.random() > 0.14)) return;
+    lockAction(state, 'surprise-event', 6);
     const recent = state.recentSpecialIds || [];
     let candidates = SPECIAL_EVENTS.filter((e) => !recent.includes(e.id));
     if (!candidates.length) candidates = SPECIAL_EVENTS;
@@ -1040,22 +1076,46 @@ export const useGameStore = defineStore('game', () => {
     showToast(ch.toast || '奇遇事件已尘埃落定');
   }
 
-  function prepareNextCourtYear() {
+  function closeCourtYear() {
     const nextYear = state.year + 1;
-    if (state.court.annualRequest >= nextYear || state.terminal) return;
+    const review = yearlyCourtReview(state);
+    if (!ensureLife()) return;
+    state.court.lastReviewedYear = state.year;
     state.court.annualRequest = nextYear;
-    yearlyCourtReview(state);
     state.court.next = makeCourtPackage(state, nextYear);
     generateCourt(nextYear, false);
-    showToast('万寿复盘已载入宫志，新岁图谋正在筹备。');
+    state.vn = {
+      bgKey: 'palace_hall', location: `${state.era}${state.year}年 · 岁末封册`,
+      event: 'annual_review', beatIdx: 0, done: false,
+      beats: [
+        { speaker: '掌册宫人', sprite: 'maid_qingdai', text: '更漏将尽，朱印落在册尾。宫人捧上今年的簿册，逐一唱报各宫的明案与余波。' },
+        ...review.map((note) => ({ speaker: '宫志', sprite: 'maid_qingdai', text: note })),
+        { speaker: '岁末小结', sprite: 'maid_qingdai', text: `私房银 ${state.pc.silver} 两，圣宠 ${state.pc.favor}，威望 ${state.pc.prestige}。封存旧册后，明日启用新岁历。` }
+      ],
+      choices: [{ label: '合册 · 迎新岁', msg: '' }]
+    };
+    state.theaterOpen = true;
   }
 
   function offerCourtEvent(location?: string) {
     const event = findCourtEvent(state, location);
-    if (!event || state.terminal) return false;
+    if (!event || state.terminal || state.crisis.active) return false;
+    if (!location && actionOnCooldown(state, 'court-popups')) return false;
+    if (!location) lockAction(state, 'court-popups', 3);
     event.status = 'offered';
     const template = COURT_EVENTS[event.template];
     const clue = state.court.facts.find((fact) => fact.id === event.causedBy && fact.public)?.detail;
+    const dramatic = !event.major && COURT_MINI_SCENES[event.template];
+    if (dramatic) {
+      state.vn = {
+        bgKey: dramatic.bgKey, location: template.title, event: 'court_mini', eventId: event.id,
+        beats: [...dramatic.beats, ...(clue ? [{ speaker: '旁白', sprite: 'maid_qingdai', text: clue }] : [])],
+        beatIdx: 0, done: false,
+        choices: [{ label: template.choice, msg: '' }, { label: '默记此事，先行离开', msg: '' }]
+      };
+      state.theaterOpen = true;
+      return true;
+    }
     openSheet('court_event', { eventId: event.id, title: template.title, choice: template.choice,
       cost: Math.max(0, -(template.fx.silver || 0)), clue, narrative: event.narrative, major: event.major });
     return true;
@@ -1094,13 +1154,16 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function advanceXun() {
-    if (!ensureLife() || prologueOpen.value || activeEdict.value || activeSheet.value) return;
+    if (!ensureLife() || prologueOpen.value || activeEdict.value || activeSheet.value || state.theaterOpen) return;
     if (!state.court.current) initCourt(state);
     const wasCrisis = state.crisis.active;
-    const previousMonth = state.month;
+    if (!wasCrisis && state.month === 12 && state.xun === 2 && state.court.lastReviewedYear !== state.year) {
+      closeCourtYear();
+      return;
+    }
     const res = runAdvanceXun(state);
     if (res.fatalEndingId) {
-      openEndingSettlement(res.fatalEndingId, res.fatalEndingNote || '');
+      openEndingSettlement(res.fatalEndingId, res.fatalEndingNote || '', true);
       return;
     }
     if (!wasCrisis) runCourtTurn(state);
@@ -1108,7 +1171,6 @@ export const useGameStore = defineStore('game', () => {
     sfx(res.sfx);
     res.floats.forEach((f) => floatMsg(f));
     res.toasts.forEach((t) => showToast(t));
-    if (previousMonth === 10 && state.month === 11) prepareNextCourtYear();
     if (res.autoSaveLabel) saveToSlot('auto', res.autoSaveLabel);
     if (res.edict) {
       openEdict(res.edict);
@@ -1116,17 +1178,20 @@ export const useGameStore = defineStore('game', () => {
       openSheet('miscarriage_frame', { poison: res.triggerMiscarriageFrame.poison, wasConcealed: res.triggerMiscarriageFrame.wasConcealed });
     } else if (!wasCrisis && state.crisis.active) {
       openSheet('crisis_battle');
-    } else if (res.triggerTyrantEvent) {
-      triggerTyrantEvent();
     } else if (res.fixedEvent) {
       triggerFixedEvent(res.fixedEvent);
-    } else if (!wasCrisis && state.month === 10 && state.court.annualRequest <= state.year) {
-      const birthday = FIXED_ANNUAL_EVENTS.find((event) => event.id === 'fy_y1_m10');
-      if (birthday) triggerFixedEvent({ ...birthday, id: 'court-birthday-' + state.year, year: state.year,
-        tag: '年节 · 十月', title: '万寿圣节 · 六宫年议', desc: '各宫齐聚贺寿。宴后将整理本年明案与旧怨，为来年重新布势。' });
+    } else if (res.triggerTyrantEvent) {
+      triggerTyrantEvent();
     } else if (!wasCrisis && !offerCourtEvent() && res.shouldTrySpecialEvent) {
       triggerRandomSpecialEvent(false);
     }
+  }
+
+  function advanceCrisisDay() {
+    if (activeSheet.value?.name !== 'crisis_battle' || !state.crisis.active) return;
+    closeSheet();
+    advanceXun();
+    if (state.crisis.active) openSheet('crisis_battle');
   }
 
   // --- 剧场 ---
@@ -1147,11 +1212,42 @@ export const useGameStore = defineStore('game', () => {
     sfx('click');
   }
 
+  function closeTheater() {
+    state.theaterOpen = false;
+    state.vn = null;
+  }
+
   function chooseTheaterOption(idx: number) {
     const vn = state.vn;
-    if (!vn) return;
+    if (!vn || vn.beatIdx < vn.beats.length - 1) return;
     const c: TheaterChoice | undefined = vn.choices[idx];
     if (!c) return;
+    if (vn.event === 'birthday') {
+      closeTheater();
+      return resolveFixedEventChoice(idx);
+    }
+    if (vn.event === 'annual_review') {
+      closeTheater();
+      if (state.crisis.active) return openSheet('crisis_battle');
+      advanceXun();
+      return;
+    }
+    if (vn.event === 'court_mini' && vn.eventId) {
+      if (!settleCourtEvent(state, vn.eventId, idx === 0)) return showToast('眼下无法应下此事。');
+      closeTheater();
+      ensureLife();
+      showToast(idx === 0 ? '你已应下此事。' : '你暂且置身事外。');
+      return;
+    }
+    if (vn.relationshipStage && vn.npcId) {
+      const progress = state.relationships[vn.npcId] ??= { trust: 0, stage: 0, lastChapterTurn: -999 };
+      progress.lastChapterTurn = currentTurn(state);
+      if (vn.relationshipStage < 4 || idx === 0) progress.stage = vn.relationshipStage;
+      if (vn.relationshipStage === 4 && idx === 0) {
+        progress.committed = true;
+        addChronicle(state, c.msg, '情义已定');
+      }
+    }
     sfx('reward');
     applyPcFx(c.fx);
     if (c.npcDelta) {
@@ -1173,7 +1269,7 @@ export const useGameStore = defineStore('game', () => {
       state.affair.risk = Math.min(100, (state.affair.risk || 0) + riskGain);
       if (partner) state.affair.lastPartnerName = partner.name;
       if (
-        state.pc.gender === 'female' &&
+        state.pc.gender === 'female' && vn.npcId !== 'rom_concubine' &&
         !state.pregnancy.active &&
         !state.consort.avoidConceive &&
         Math.random() < 0.35
@@ -1218,12 +1314,31 @@ export const useGameStore = defineStore('game', () => {
     state.vn = null;
   }
 
+  function nextNpcLine(npc: NpcState, sub: string, location: string) {
+    const mood = NPC_MOOD_LINES[npc.id];
+    const extras = npc.hostility >= 55 ? mood?.cold : npc.bond >= 70 ? mood?.warm : undefined;
+    const lines = [...(CHARACTER_LINES[npc.id] ?? []), ...(sub && npc.bond >= 55 && npc.hostility < 40 ? NPC_DYNAMIC_LINES[npc.id] ?? [] : []), ...(extras ?? [])];
+    const recent = recentLines.get(npc.id) ?? [];
+    const available = lines.filter((line) => !recent.includes(line));
+    const pool = available.length ? available : lines;
+    const line = pool[Math.floor(Math.random() * pool.length)] ?? '“你来得正好，请进来说话。”';
+    recentLines.set(npc.id, [line, ...recent].slice(0, 8));
+    const stage = LOCATION_DIALOGUE[location.replace('loc_', '')];
+    const setting = stage?.[(currentTurn(state) + recent.length) % stage.length];
+    const dialogue = line.replaceAll('{sub}', sub || '此处').replaceAll('{pc}', state.pc.name);
+    return setting ? setting + '\n' + dialogue : dialogue;
+  }
+
   // --- 舆图地点动态偶遇 ---
-  function triggerDynamicLocEncounter(loc: MapLocation, sub?: MapSubLocation | null) {
+  function triggerDynamicLocEncounter(loc: MapLocation, sub?: MapSubLocation | null, preferredId?: string) {
     const subName = sub ? sub.name : loc.name;
     const subIndex = sub ? loc.subs.indexOf(sub) : undefined;
     if (exploreCourt(loc.id, subIndex)) return;
-    const present = state.npcs.filter((n) => n.loc === loc.id && n.id !== 'maid_qingdai' && n.id !== 'emperor' && !state.court.actors[n.id]);
+    const present = state.npcs.filter((npc) => {
+      if (npc.id === preferredId) return !state.court.actors[npc.id] || isActiveConsort(state, npc, true);
+      return npc.loc === loc.id && npc.id !== 'maid_qingdai' && npc.id !== 'emperor' &&
+        !state.court.actors[npc.id] && (npc.id !== 'queen' || state.queenState.holderNpcId === 'queen');
+    });
     let candidates = present.filter((n) => !(state.recentEncounterKeys || []).includes(n.id));
     if (!candidates.length) candidates = present;
 
@@ -1234,18 +1349,11 @@ export const useGameStore = defineStore('game', () => {
       return;
     }
 
-    const npc = candidates[Math.floor(Math.random() * candidates.length)];
+    const npc = present.find((entry) => entry.id === preferredId) ?? candidates[Math.floor(Math.random() * candidates.length)];
     state.recentEncounterKeys = [npc.id, ...(state.recentEncounterKeys || [])].slice(0, 4);
     const wasLocked = !npc.unlocked;
     if (wasLocked) npc.unlocked = true;
-    const moodPack = NPC_MOOD_LINES[npc.id];
-    let lines = NPC_DYNAMIC_LINES[npc.id] || ['“真巧，竟在{sub}遇上了{pc}。”'];
-    if (moodPack) {
-      if ((npc.bond || 0) >= 65 && moodPack.warm.length) lines = moodPack.warm;
-      else if ((npc.hostility || 0) >= 55 && moodPack.cold.length) lines = moodPack.cold;
-    }
-    const rawLine = lines[Math.floor(Math.random() * lines.length)];
-    const spoken = rawLine.replace(/\{sub\}/g, subName).replace(/\{pc\}/g, state.pc.name);
+    const spoken = nextNpcLine(npc, subName, loc.id);
     const actText = npc.activity || '缓步而行';
     const isHostile = (npc.hostility || 0) >= 50;
 
@@ -1256,7 +1364,7 @@ export const useGameStore = defineStore('game', () => {
           { label: '借故退步，暗中记下随行宫人动向（破绽-3 · 心计+3）', fx: { maskCrack: -3, cunning: 3 }, msg: `你悄然记下了${npc.name}在${subName}的行踪细节` }
         ]
       : [
-          { label: '寒暄叙旧，言谈甚欢（好感+7 · 心境+4）', fx: { mood: 4 }, npcDelta: { bond: 7 }, msg: `与${npc.name}在${subName}相谈甚欢（羁绊+7）` },
+          { label: '就眼前的事叙话', fx: { mood: 2 }, npcDelta: { bond: 3 }, msg: `与${npc.name}在${subName}叙了会儿话。` },
           { label: '不动声色打探宫中暗流（心计+4 · 好感+3）', fx: { cunning: 4 }, npcDelta: { bond: 3 }, msg: `从${npc.name}口中探得些许紧要风声` },
           { label: '借景赠诗/展示才艺留佳印象（才艺+3 · 容貌+2）', fx: { talent: 3, beauty: 2 }, npcDelta: { bond: 5 }, msg: `${npc.name}对你气韵才情颇为赞赏` }
         ];
@@ -1302,115 +1410,120 @@ export const useGameStore = defineStore('game', () => {
     closeSheet();
   }
 
-  function openOuterGateOrQuarter(locId: string) {
+  function openOuterGateOrQuarter(locId: string, subName?: string, action?: MapSubLocation['action']) {
     const pass = hasSafeOuterPass(state);
     if (!pass.ok) {
       openSheet('palace_exit', { targetLocId: locId });
       return;
     }
-    openSheet('outer_quarter', { locId, passReason: pass.reason });
+    openSheet('outer_quarter', { locId, subName, action, passReason: pass.reason });
   }
 
   // --- 攻略线（9 人物 × 4 阶段独立剧场章节） & 结局 ---
+  function relationshipChapter(npcId: string) {
+    const npc = state.npcs.find((entry) => entry.id === npcId);
+    return npc ? nextRelationshipChapter(state, npc) : undefined;
+  }
+
   function emperorChapterAvailable(): boolean {
-    const stage = getRomanceStage(state.pc.favor).idx;
-    return matchesEmperor(state) && !state.consort.romanceChapters.includes(stage) &&
-      (stage < 3 || state.consort.lastEmpMonth === state.year * 12 + state.month);
+    return !!relationshipChapter('emperor');
+  }
+
+  function npcConversation(npcId: string) {
+    const npc = state.npcs.find((entry) => entry.id === npcId);
+    if (!npc || !canSocializeWithNpc(state, npc) || state.crisis.active) return;
+    if (!startTimedAction(`relationship:${npcId}`, 3, 1, '近三旬已与此人叙过话。')) return;
+    const ease = state.pc.persId === 'pc_romantic' && npc.bond < 70 ? 1 : 0;
+    npc.bond = Math.min(100, npc.bond + (npc.hostility >= 35 ? 1 : npc.bond >= 70 ? 2 : 4 + ease));
+    const dialogue = nextNpcLine(npc, '', 'visit');
+    activeEncounter.value = {
+      npcId, locName: npc.title, subName: '叙话', wasLocked: false,
+      spoken: dialogue, activity: '应邀与你稍坐', choices: []
+    };
+    openSheet('encounter');
+  }
+
+  function useNpcBusiness(npcId: string) {
+    const npc = state.npcs.find((entry) => entry.id === npcId);
+    const business = NPC_BUSINESSES[npcId];
+    if (!npc || !business || !canSocializeWithNpc(state, npc) || state.crisis.active) return;
+    if (npc.bond < (business.bond ?? 0) || npc.hostility >= 45) return showToast('交情尚浅，对方暂不便相助。');
+    const cost = npcId === 'rom_minister' ? 60 : npcId === 'rom_actor' ? 20 : 0;
+    if (state.pc.silver < cost) return showToast(`须备银 ${cost} 两。`);
+    const unknown = state.npcs.find((other) => other.id !== npcId && isActiveConsort(state, other) && !other.dirtHeld);
+    if (npcId === 'rom_concubine' && !unknown) return showToast('最近没听见可核实的新消息。');
+    if (npcId === 'rom_prince' && !state.estate.shops.some((shop) => shop.owned && shop.status !== 'closed')) {
+      return showToast('名下暂无营业中的商号。');
+    }
+    if (!startTimedAction(`npc-business:${npcId}`, 6, 1, '此事近两个月已托付过。')) return;
+    state.pc.silver -= cost;
+    deepenTrust(state, npcId);
+    npc.bond = Math.min(100, npc.bond + 3);
+    let message = business.label + '，对方已应下。';
+    if (npcId === 'wen') {
+      if (state.pregnancy.active && (!state.pregnancy.isAffair || state.pregnancy.empCoverOk)) {
+        state.pregnancy.discovered = true;
+        state.pregnancy.protected = true;
+      }
+      applyPcFx({ health: 5 });
+    } else if (npcId === 'lu') {
+      state.outerPass = { grantedXunKey: getCurXunKey(state), method: '陆统领安排本旬护送' };
+    } else if (npcId === 'rom_concubine' && unknown) {
+      unknown.dirtHeld = true;
+      message = `苏婉清悄悄递来「${unknown.name}」的一份把柄。`;
+    } else if (npcId === 'rom_prince') {
+      state.estate.auditRisk = Math.max(0, state.estate.auditRisk - 9);
+    } else if (npcId === 'rom_minister') {
+      applyPcFx({ popularity: 3 });
+    } else if (npcId === 'rom_hostage') {
+      const clue = state.court.current?.macro.find((event) => event.month >= state.month);
+      const label = clue && MACRO_TEMPLATES[clue.template]?.label;
+      message = label ? `赫连烬低声提醒，近日行市或受「${label}」影响。` : '边市近日暂无新风声。';
+    } else if (npcId === 'rom_master') {
+      applyPcFx({ maskCrack: -6, mood: 3 });
+    } else if (npcId === 'rom_actor') {
+      applyPcFx({ talent: 2, maskCrack: -3 });
+    }
+    showToast(message);
   }
 
   function romanceDate(npcId: string) {
-    const n = state.npcs.find((x) => x.id === npcId);
-    const rt = ROMANCE_ROUTES[npcId];
-    if (!n || !rt) return;
-    const isEmperor = npcId === 'emperor';
-    const st = getRomanceStage(isEmperor ? state.pc.favor : n.bond);
-    if (isEmperor) {
-      if (activeSheet.value?.name !== 'imperial_audience' || !hasOpenAudience()) {
-        return openSheet('yangxin_gate');
-      }
-      if (!emperorChapterAvailable()) return showToast('此段御前情缘尚无新缘分。');
-      state.consort.romanceChapters.push(st.idx);
-      finishAudience();
-    } else {
-      if (!canSocializeWithNpc(state, n)) return showToast('此人眼下无法相约。');
-      if (!startTimedAction(`relationship:${npcId}`, 3, 1, '近三旬已与此人往来。')) return;
-      const romanticExtra = state.pc.persId === 'pc_romantic' ? 1 : 0;
-      const gain = Math.min(100 - n.bond, (n.bond >= 65 ? 3 : 5) + romanticExtra);
-      n.bond += gain;
-      if (actionOnCooldown(state, `romance:${npcId}:${st.idx}`)) {
-        applyPcFx({ mood: 2 });
-        return showToast(`与${n.name}叙话片刻，羁绊 +${gain}。`);
-      }
-      lockAction(state, `romance:${npcId}:${st.idx}`, 9);
+    if (state.theaterOpen || state.terminal) return;
+    const npc = state.npcs.find((entry) => entry.id === npcId);
+    if (!npc) return;
+    if (npcId === 'emperor' && (activeSheet.value?.name !== 'imperial_audience' || !hasOpenAudience())) {
+      return openSheet('yangxin_gate');
     }
-    sfx('reward');
-    const chapters = ROMANCE_STAGE_CHAPTERS[npcId];
-    const chapter = chapters?.find((ch) => ch.stage === st.idx) || chapters?.[0];
+    const chapter = relationshipChapter(npcId);
+    if (!chapter) return showToast('眼下没有新的私下邀约。');
+    if (npcId === 'emperor') finishAudience();
+    else if (!startTimedAction(`relationship:${npcId}`, 3)) return;
     closeSheet();
-
-    if (chapter) {
-      const empName = state.emp.name || '萧景琰';
-      const beats = deepClone(chapter.beats).map((b) => ({
-        ...b,
-        speaker: b.speaker.replace(/萧景琰/g, empName),
-        text: b.text.replace(/萧景琰/g, empName)
-      }));
-      const choices: TheaterChoice[] = chapter.choices.map((ch) => ({
-        label: ch.label,
-        fx: ch.fx ? deepClone(ch.fx) : undefined,
-        npcDelta:
-          npcId !== 'emperor' && (ch.bondDelta || ch.hostilityDelta)
-            ? { id: n.id, bond: ch.bondDelta, hostility: ch.hostilityDelta }
-            : null,
-        affairIntimate: ch.affairIntimate,
-        msg: ch.msg
-      }));
-      state.vn = {
-        bgKey: chapter.bgKey,
-        location: `${n.name} · 第${chapter.stage}阶段「${chapter.title}」`,
-        npcId: n.id,
-        beats,
-        beatIdx: 0,
-        choices,
-        done: false
-      };
-    } else {
-      state.vn = {
-        bgKey: npcId === 'wen' ? 'hospital' : npcId === 'rom_master' ? 'observatory' : npcId === 'emperor' ? 'palace_hall' : 'garden',
-        location: `${n.name} · ${rt.actName}`,
-        npcId: n.id,
-        beats: [{ speaker: `${n.title.split(' · ')[0]} · ${n.name}`, sprite: n.sprite, text: rt.line }],
-        beatIdx: 0,
-        choices: [
-          {
-            label: '执手深谈，互诉衷肠（羁绊+4 · 心境+4）',
-            fx: { mood: 4 },
-            npcDelta: npcId !== 'emperor' ? { id: n.id, bond: 4 } : null,
-            msg: `与${n.name}情意更深（羁绊再+4）`
-          },
-          {
-            label: '借机打探宫中暗流与助力（心计+5）',
-            fx: { cunning: 5 },
-            msg: `${n.name}悄声告知了数条紧要密报`
-          }
-        ],
-        done: false
-      };
-    }
+    const empName = state.emp.name || '萧景琰';
+    state.vn = {
+      bgKey: chapter.bgKey,
+      location: `${npc.name} · ${chapter.title}`,
+      npcId,
+      relationshipStage: chapter.stage,
+      beats: chapter.beats.map((beat) => ({
+        ...beat, speaker: beat.speaker.replaceAll('萧景琰', empName), text: beat.text.replaceAll('萧景琰', empName)
+      })),
+      choices: chapter.choices.map((choice, index) => ({
+        label: choice.label.replace(/（触发私情暗线）/g, ''),
+        fx: chapter.stage === 4 && index !== 0 ? undefined : Object.fromEntries(
+          Object.entries(choice.fx ?? {}).map(([key, value]) => [key, Math.sign(value) * Math.ceil(Math.abs(value) / 2)])),
+        npcDelta: npcId !== 'emperor' ? { id: npcId, bond: 2 } : null,
+        affairIntimate: choice.affairIntimate && npcId !== 'emperor',
+        msg: chapter.stage === 4 ? (index === 0 ? `你与${npc.name}定下了彼此的承诺。` : '你们把话留在今夜，仍可来日再谈。') : '这次叙话让你们更了解彼此。'
+      })),
+      beatIdx: 0, done: false
+    };
     state.theaterOpen = true;
   }
 
   function triggerRomanceEnding(npcId: string) {
-    const n = state.npcs.find((x) => x.id === npcId);
-    const rt = ROMANCE_ROUTES[npcId];
-    if (!n || !rt) return;
-    if (npcId === 'emperor' ? !matchesEmperor(state) || state.pc.favor < 85 ||
-      !state.consort.romanceChapters.includes(4) : !canSocializeWithNpc(state, n) || n.bond < 85) {
-      return showToast('这段情缘尚未走到最终章。');
-    }
-    const hasForeignSeal = (state.items.find((x) => x.id === 'rare_foreign_seal')?.qty || 0) > 0;
-    const actualEndId = npcId === 'rom_hostage' && hasForeignSeal ? 'end_steppe_queen' : rt.endId;
-    openEndingSettlement(actualEndId, `你与「${n.name}」走完四阶段专属感情线——「${rt.line}」`);
+    const ending = relationshipEndings(state).find((entry) => entry.npcId === npcId);
+    if (ending) openEndingSettlement(ending.id, ending.note, true);
   }
 
   function resumeTerminal() {
@@ -1508,6 +1621,13 @@ export const useGameStore = defineStore('game', () => {
     sfx('reward');
     applyPcFx(mergedFx);
     const narrative = pick ? pick.text : `在翠微宫完成「${actionName}」`;
+    if (actionId === 'incense' && !actionOnCooldown(state, 'maid-dialogue')) {
+      const maid = state.npcs.find((npc) => npc.id === 'maid_qingdai');
+      if (maid) {
+        lockAction(state, 'maid-dialogue', 1);
+        showToast(maid.name + ' ' + nextNpcLine(maid, '', 'visit'));
+      }
+    }
     showToast(extraTags.length ? `${narrative} 【${extraTags.join(' · ')}】` : narrative);
   }
 
@@ -1771,6 +1891,10 @@ export const useGameStore = defineStore('game', () => {
     reportConsortToEmperor,
     attendEmperor,
     emperorChapterAvailable,
+    audienceDialogue,
+    relationshipChapter,
+    npcConversation,
+    useNpcBusiness,
     applyThemeAndLayoutDom,
     updateSettings,
     toggleBgm,
@@ -1810,6 +1934,7 @@ export const useGameStore = defineStore('game', () => {
     advanceXun,
     triggerTheater,
     chooseTheaterOption,
+    closeTheater,
     triggerDynamicLocEncounter,
     resolveEncounterChoice,
     openOuterGateOrQuarter,
@@ -1818,6 +1943,7 @@ export const useGameStore = defineStore('game', () => {
     openEndingSettlement,
     performDailyAction,
     runCrisisAction,
+    advanceCrisisDay,
     launchSecondGen,
     restartFreshGame,
     useOrBuyItem,

@@ -20,7 +20,7 @@ export const MONTH_SEASONS: MonthSeasonInfo[] = [
   { month: 7, elegantName: '孟秋 · 巧月', season: 'autumn', seasonLabel: '初秋', atmosphere: '新凉初至，银河清浅，六宫女红巧思皆在七夕争辉。', bonusHint: '乞巧雅集：才艺修习额外+1' },
   { month: 8, elegantName: '仲秋 · 桂月', season: 'autumn', seasonLabel: '仲秋', atmosphere: '丹桂飘香，玉露微凉，中秋月圆最牵动君王与游子心绪。', bonusHint: '桂月清辉：月下约会与飞花令最易动情' },
   { month: 9, elegantName: '季秋 · 菊月', season: 'autumn', seasonLabel: '深秋', atmosphere: '霜染红叶，菊蕊盈枝，秋狝猎场与前朝秋审暗流并起。', bonusHint: '肃杀之秋：兵权与前朝风向尤为关键' },
-  { month: 10, elegantName: '孟冬 · 露月', season: 'winter', seasonLabel: '初冬', atmosphere: '朔风渐紧，万寿圣节将至，内务府银炭与贡礼暗战悄然打响。', bonusHint: '岁末大考：万寿献礼与礼部考核权重提升' },
+  { month: 10, elegantName: '孟冬 · 露月', season: 'winter', seasonLabel: '初冬', atmosphere: '朔风渐紧，万寿圣节将至，内务府银炭与贡礼暗战悄然打响。', bonusHint: '紫宸贺宴：各宫依序入席、呈上贺礼' },
   { month: 11, elegantName: '仲冬 · 冬月', season: 'winter', seasonLabel: '仲冬', atmosphere: '大雪纷飞，银装素裹，各宫门户紧闭，正是围炉密谋的好时辰。', bonusHint: '围炉夜话：密信与闭门研卷心计额外+1' },
   { month: 12, elegantName: '季冬 · 腊月', season: 'winter', seasonLabel: '隆冬', atmosphere: '腊梅破雪，红泥火炉，岁末封赏与除夕合宫夜宴一触即发。', bonusHint: '岁终大封：威望与圣宠直接影响开年格局' }
 ];

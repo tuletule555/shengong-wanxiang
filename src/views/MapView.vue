@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { ChevronLeft, Lock, Search, X } from 'lucide-vue-next';
 import { getSpriteUrl } from '@/data/assets';
 import { MAP_LOCATIONS } from '@/data/map';
+import { canUseHerbGarden } from '@/engine/palaceAccess';
 import { isActiveConsort } from '@/engine/actionLimits';
 import { useGameStore } from '@/stores/gameStore';
 import type { MapLocation, MapSubLocation } from '@/types/game';
@@ -17,7 +18,7 @@ const roomPortrait = computed(() => {
 const roomName = computed(() => {
   if (store.state.activeRoom === 'hospital') return '太医院 · 御药房';
   if (store.state.activeRoom === 'cining') return '慈宁宫 · 佛堂';
-  return '内务府 · 采办司';
+  return store.state.activeRoom === 'blackmarket' ? '京城鬼市 · 旧货铺' : '内务府 · 采办司';
 });
 const shopCatFilter = ref('全部');
 
@@ -54,7 +55,7 @@ function switchZone(zone: 'inner' | 'outer') {
 function selectPrimaryLoc(loc: MapLocation) {
   store.sfx('click');
   if (loc.zone === 'outer' && !outerPass.value.ok) {
-    store.openSheet('palace_exit', { targetLocId: loc.id });
+    store.openSheet('palace_exit', { targetLocId: loc.id, returnToMap: true });
     return;
   }
   store.state.selectedLocId = loc.id;
@@ -66,7 +67,7 @@ function enterSubLocation(sub: MapSubLocation, idx: number) {
   store.state.selectedSubIdx = idx;
   const loc = currentLoc.value;
   if (loc.zone === 'outer' && !outerPass.value.ok) {
-    store.openSheet('palace_exit', { targetLocId: loc.id });
+    store.openSheet('palace_exit', { targetLocId: loc.id, returnToMap: true, subIndex: idx });
     return;
   }
   if (sub.kind !== 'encounter' && store.exploreCourt(loc.id, idx)) return;
@@ -77,12 +78,17 @@ function enterSubLocation(sub: MapSubLocation, idx: number) {
   }
   if (sub.kind === 'outer_hub') {
     store.sfx('click');
-    store.openOuterGateOrQuarter(loc.id);
+    store.openOuterGateOrQuarter(loc.id, sub.name, sub.action);
     return;
   }
   if (sub.kind === 'room') {
     store.sfx('click');
-    const rmKey = loc.room || (loc.id === 'loc_home' ? 'chamber' : loc.id.replace('loc_', ''));
+    if (sub.roomKey === 'wardrobe' || sub.roomKey === 'servants') return store.openSheet(sub.roomKey);
+    if (sub.roomKey === 'herbs') {
+      if (!canUseHerbGarden(store.state)) return store.showToast('晋升贵人后可在寝宫药圃采药。');
+      return store.performDailyAction('garden_herb', { health: 2, silver: 35 }, '药圃采药');
+    }
+    const rmKey = sub.roomKey || loc.room || (loc.id === 'loc_home' ? 'chamber' : loc.id.replace('loc_', ''));
     if (rmKey === 'chamber') {
       store.setTab('chamber');
       return;
@@ -93,7 +99,7 @@ function enterSubLocation(sub: MapSubLocation, idx: number) {
     return;
   }
   if (!store.consumeAp(1)) return;
-  store.triggerDynamicLocEncounter(loc, sub);
+  store.triggerDynamicLocEncounter(loc, sub, sub.visitor);
 }
 
 const LOC_THEATER_POOLS: Record<string, string[]> = {
@@ -114,7 +120,7 @@ const LOC_THEATER_POOLS: Record<string, string[]> = {
 function blindExploreLoc() {
   const loc = currentLoc.value;
   if (loc.zone === 'outer' && !outerPass.value.ok) {
-    store.openSheet('palace_exit', { targetLocId: loc.id });
+    store.openSheet('palace_exit', { targetLocId: loc.id, returnToMap: true });
     return;
   }
   if (loc.id === 'loc_emperor') return store.openSheet('yangxin_gate');
@@ -132,7 +138,8 @@ function blindExploreLoc() {
 // --- Room 子页面（太医院 4 太医 / 慈宁佛堂 / 内务府采办司） ---
 const shopCategories = ['全部', '调香养颜', '医理子嗣', '毒药秘药', '解药急救', '礼品教具', '做局嫁祸', '情报出宫', '绝版终局'];
 const filteredShopItems = computed(() =>
-  store.state.items.filter((it) => shopCatFilter.value === '全部' || it.cat === shopCatFilter.value)
+  store.state.items.filter((it) => (shopCatFilter.value === '全部' || it.cat === shopCatFilter.value) &&
+    (store.state.activeRoom === 'blackmarket' || it.cat !== '绝版终局'))
 );
 
 function hospitalAction(doctor: 'wen' | 'zhang' | 'lin' | 'chen') {
@@ -143,6 +150,10 @@ function hospitalAction(doctor: 'wen' | 'zhang' | 'lin' | 'chen') {
   }
   if (doctor === 'zhang') {
     if (!store.startTimedAction('imperial-physician', 1)) return;
+    if (store.state.pregnancy.active && store.state.pregnancy.isAffair && !store.state.pregnancy.empCoverOk) {
+      store.applyPcFx({ health: 4 });
+      return store.showToast('张院正暂开一剂温养方。脉案日期仍需你自行料理。');
+    }
     if (store.state.pregnancy.active) {
       store.state.pregnancy.discovered = true;
       store.state.pregnancy.protected = true;
@@ -233,12 +244,12 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
       <div class="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
         <div class="flex items-center gap-3">
           <div>
-            <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">温叙白 · 太医院院判（可攻略）</div>
+            <div class="font-serif-cn font-bold text-sm text-[#F5DC9F]">温叙白 · 太医院院判</div>
             <div class="text-[11px] opacity-80">把脉护胎、私授医理、高好感每月赠补药</div>
           </div>
         </div>
         <button class="w-full py-2 rounded-full cream-card font-bold" @click="hospitalAction('wen')">
-          拜会温叙白（查看攻略线/互动）
+          拜会温叙白
         </button>
       </div>
 
@@ -384,7 +395,7 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
     </div>
   </div>
 
-  <div v-else class="map-view">
+  <div v-else class="map-view map-view--secondary">
     <header class="map-heading flex items-center justify-between gap-1.5 shrink-0">
       <button class="map-control" @click="backToPrimary">
         <ChevronLeft class="w-4 h-4" />返回大舆图
@@ -401,13 +412,14 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
       <button
         v-for="(sub, index) in currentLoc.subs"
         :key="sub.name"
-        class="map-pin"
+        class="map-pin map-pin--secondary"
+        :aria-label="sub.name"
         :style="{ '--pin-x': sub.x + '%', top: sub.y + '%' }"
         :aria-pressed="store.state.selectedSubIdx === index"
         @click="store.sfx('click'); store.state.selectedSubIdx = index"
       >
         <span class="map-pin-label map-pin-label--secondary" :class="store.state.selectedSubIdx === index ? 'cream-card font-bold' : 'ink-card-strong'">
-          {{ sub.name }}<span v-if="pc && sub.fxHint" class="ml-1 text-[9.5px] opacity-75">· {{ sub.fxHint }}</span>
+          {{ sub.name }}
         </span>
         <span class="map-pin-dot" :class="{ 'map-pin-dot--active': store.state.selectedSubIdx === index }" aria-hidden="true"></span>
       </button>
@@ -554,6 +566,14 @@ body.is-pc .room-actions { max-height: 100%; }
   white-space: nowrap;
   transition: scale 150ms ease;
 }
+.map-view--secondary .map-detail {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+}
+.map-pin--secondary {
+  transform: translate(-50%, calc(-100% + 5px));
+}
 .map-pin:hover, .map-pin:focus-visible {
   scale: 1.06;
   z-index: 1;
@@ -592,6 +612,7 @@ body.is-pc .room-actions { max-height: 100%; }
 @media (max-height: 560px) {
   .map-pin { gap: 2px; }
   .map-pin-label { padding-block: 1px; }
+  .map-pin--secondary { transform: translate(-50%, calc(-100% + 3px)); }
   .map-pin-dot { width: 6px; height: 6px; box-shadow: 0 0 0 3px rgb(124 227 204 / 25%); }
   .map-detail { padding-bottom: 4px; }
 }
