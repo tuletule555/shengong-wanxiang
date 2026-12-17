@@ -105,9 +105,6 @@ onUnmounted(() => {
     <!-- 移动端悬浮 5 项底栏 -->
     <BottomDock />
 
-    <!-- 飘字 & Toast 反馈层 -->
-    <ToastFloatLayer />
-
     <!-- 通用弹窗层（移动端抽屉 / PC 居中模态） -->
     <SheetModal />
 
@@ -122,5 +119,7 @@ onUnmounted(() => {
 
     <!-- 新手引导遮罩 -->
     <NewbieGuideOverlay />
+
+    <ToastFloatLayer />
   </div>
 </template>

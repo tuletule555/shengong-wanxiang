@@ -1,3 +1,4 @@
+import { createConsortState } from './imperialAudience';
 import { DEFAULT_PALACE_DECORS, ITEMS_60, OUTFITS, PETS, RANKS } from '@/data/items';
 import {
   DEFAULT_COURT_OFFICIALS,
@@ -113,15 +114,8 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
       empCoverOk: false,
       poisoned: null
     },
-    consort: {
-      summoned: false,
-      source: '',
-      bribed: false,
-      incenseBoost: false,
-      avoidConceive: false,
-      lastEmpMonth: -99,
-      yangxinBribed: false
-    },
+    consort: createConsortState(),
+    actionReadyTurns: {},
     affair: { risk: 0, lastPartnerName: '' },
     crisis: { active: false, title: '', day: 1, maxDays: 3 },
     queenState: {
@@ -273,9 +267,9 @@ export function ensureWorldRosters(state: GameState): void {
     state.palaceServants = deepClone(DEFAULT_PALACE_SERVANTS);
   } else {
     DEFAULT_PALACE_SERVANTS.forEach((def) => {
-      if (!state.palaceServants.some((s) => s.id === def.id)) {
-        state.palaceServants.push(deepClone(def));
-      }
+      const existing = state.palaceServants.find((servant) => servant.id === def.id);
+      if (!existing) state.palaceServants.push(deepClone(def));
+      else if (def.perkKey === 'summon_boost' || def.perkKey === 'green_tablet') existing.perkLabel = def.perkLabel;
     });
   }
 
@@ -346,6 +340,7 @@ export function createSnapshot(state: GameState, label: string, now: Date = new 
       estate: state.estate,
       pregnancy: state.pregnancy,
       consort: state.consort,
+      actionReadyTurns: state.actionReadyTurns,
       affair: state.affair,
       coup: state.coup,
       outerPass: state.outerPass,
@@ -410,7 +405,8 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   if (p.crisis) state.crisis = { ...state.crisis, ...p.crisis };
   if (p.estate) state.estate = { ...state.estate, ...p.estate };
   if (p.pregnancy) state.pregnancy = { ...state.pregnancy, ...p.pregnancy };
-  if (p.consort) state.consort = { ...state.consort, ...p.consort };
+  state.consort = { ...createConsortState(), ...p.consort };
+  state.actionReadyTurns = { ...p.actionReadyTurns };
   if (p.affair) state.affair = { ...state.affair, ...p.affair };
   if (p.coup) state.coup = { ...state.coup, ...p.coup };
   if (p.outerPass) state.outerPass = { ...state.outerPass, ...p.outerPass };
@@ -419,7 +415,13 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   if (Array.isArray(p.palaceServants)) state.palaceServants = p.palaceServants;
   if (Array.isArray(p.otherHeirs)) state.otherHeirs = p.otherHeirs;
   if (Array.isArray(p.servants)) state.servants = p.servants;
-  if (Array.isArray(p.items)) state.items = p.items;
+  if (Array.isArray(p.items)) {
+    state.items = p.items.map((item: GameState['items'][number]) => {
+      if (item.id !== 'incense_allure' && item.id !== 'med_fertility_tea') return item;
+      const original = ITEMS_60.find((entry) => entry.id === item.id);
+      return original ? { ...item, desc: original.desc, fx: { ...original.fx } } : item;
+    });
+  }
   if (Array.isArray(p.outfits)) state.outfits = p.outfits;
   if (Array.isArray(p.pets)) state.pets = p.pets;
   if (Array.isArray(p.children)) state.children = p.children;

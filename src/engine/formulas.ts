@@ -127,30 +127,15 @@ export function addMaskCrack(state: GameState, delta: number, reason = ''): Mask
 }
 
 export function calcYangxinPassRate(state: GameState, extraBonus = 0): number {
-  if (state.consort.summoned) return 100;
   const rankBase = [16, 26, 40, 56, 70, 82, 90, 96, 100][state.pc.rankIdx] ?? 25;
   let rate = rankBase + Math.round((state.pc.favor || 0) * 0.28) + extraBonus;
   if (state.consort.yangxinBribed) rate += 30;
-  if ((state.pc.suspicion || 0) >= 60) rate -= 20;
+  rate -= Math.round(Math.max(0, state.pc.suspicion - 20) * 0.37);
+  if (state.emp.tyranny > 55) rate -= 6;
   if (state.emp.persId === 'emp_ascetic') rate -= 10;
   if (state.emp.persId === 'emp_suspicious') rate -= 8;
   rate += getMaskMods(state).yangxin;
   return Math.max(8, Math.min(98, rate));
-}
-
-export function calcGreenTabletRate(state: GameState): number {
-  let rate = 12 + Math.round((state.pc.favor || 0) * 0.35);
-  if (state.emp.persId === 'emp_ascetic') rate -= 14;
-  if (state.emp.persId === 'emp_playboy') rate += 8;
-  if (state.emp.persId === 'emp_obsessive' && state.pc.favor >= 75) rate += 22;
-  if (state.consort.bribed) rate += 28;
-  if (state.consort.incenseBoost) rate += 15;
-  if ((state.servants || []).some((s) => s.id === 'sv_fuan')) rate += 15;
-  if ((state.pc.suspicion || 0) >= 60) rate -= 15;
-  const mm = getMaskMods(state);
-  rate += mm.tablet;
-  if (state.pc.maskId === 'mask_pious' && state.emp.persId === 'emp_ascetic') rate += 14;
-  return Math.max(5, Math.min(95, rate));
 }
 
 export interface EmpressRaceCandidate {

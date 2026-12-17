@@ -1,3 +1,4 @@
+import { createConsortState, rollGreenTablet } from './imperialAudience';
 import { DOWAGER_PERSONALITIES, EMP_PERSONALITIES, LOOKS } from '@/data/creation';
 import { FIXED_ANNUAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
 import { PROMO_RULES, RANKS, XUN_NAMES } from '@/data/items';
@@ -7,7 +8,6 @@ import {
   applyFx,
   calcDeposeQueenChance,
   calcEmpressRace,
-  calcGreenTabletRate,
   getMaskMods,
   getOrientationLabel,
   rollChildOrientation
@@ -148,33 +148,6 @@ export function birthNewChild(
   state.hasChildren = true;
   state.selectedChildId = newChild.id;
   return newChild;
-}
-
-export function rollGreenTablet(
-  state: GameState,
-  rng: () => number = Math.random
-): { summoned: boolean; toast?: string } {
-  if (state.pc.gender === 'male' && state.emp.orientation === 'female') {
-    state.consort.summoned = false;
-    state.consort.yangxinBribed = false;
-    return { summoned: false };
-  }
-  if (state.pc.gender === 'female' && state.emp.orientation === 'male') {
-    state.consort.summoned = false;
-    state.consort.yangxinBribed = false;
-    return { summoned: false };
-  }
-  const rate = calcGreenTabletRate(state);
-  const hit = rng() * 100 < rate;
-  state.consort.summoned = hit;
-  state.consort.source = hit ? (state.consort.bribed ? '敬事房暗推绿头牌' : '圣心自选翻牌') : '';
-  state.consort.bribed = false;
-  state.consort.incenseBoost = false;
-  state.consort.yangxinBribed = false;
-  if (hit) {
-    return { summoned: true, toast: '敬事房传旨：圣上今旬翻了你的绿头牌！可前往「寝殿 → 承恩」侍寝' };
-  }
-  return { summoned: false };
 }
 
 export function processPregnancyMonth(
@@ -353,7 +326,7 @@ export function checkMonthlyRankAndDanger(
   if (state.pc.rankIdx < 6) {
     const rule = PROMO_RULES[state.pc.rankIdx + 1];
     if (rule) {
-      const childBonus = (state.children || []).length;
+      const childBonus = Math.min(2, state.children.length);
       const offSu = state.courtOfficials.find((o) => o.id === 'off_su');
       const suHelp = offSu && offSu.bond >= 65 ? 8 : 0;
       const effFavor = Math.max(18, rule.favor - childBonus * 8);
@@ -368,10 +341,11 @@ export function checkMonthlyRankAndDanger(
       const luckyBreakthrough =
         !regularPass &&
         suspOk &&
-        (state.pc.monthsInRank || 0) >= 1 &&
+        state.pc.monthsInRank >= Math.ceil(rule.months * 0.75) &&
+        state.pc.prestige >= effPrestige &&
         (state.pc.suspicion || 0) < 35 &&
         state.pc.favor >= Math.max(65, effFavor - 6) &&
-        rng() < (state.emp.tyranny >= 60 && state.pc.favor >= 85 ? 0.045 : 0.025);
+        rng() < (state.emp.tyranny >= 60 && state.pc.favor >= 85 ? 0.03 : 0.015);
 
       if (regularPass || luckyBreakthrough) {
         state.pc.rankIdx++;
@@ -801,6 +775,7 @@ export function advanceXun(
   if ((state.xun as number) > 2) {
     state.xun = 0;
     state.month++;
+    state.consort.avoidConceive = false;
     const sal = RANKS[state.pc.rankIdx]?.salary || 20;
     state.pc.silver += sal;
 
@@ -1147,15 +1122,8 @@ export function launchSecondGen(
     empCoverOk: false,
     poisoned: null
   };
-  state.consort = {
-    summoned: false,
-    source: '',
-    bribed: false,
-    incenseBoost: false,
-    avoidConceive: false,
-    lastEmpMonth: -99,
-    yangxinBribed: false
-  };
+  state.consort = createConsortState();
+  state.actionReadyTurns = {};
   state.affair = { risk: 0, lastPartnerName: '' };
   state.children = [];
   state.hasChildren = false;

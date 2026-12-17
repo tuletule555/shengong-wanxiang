@@ -197,7 +197,10 @@ function settleAction(state: GameState, intent: CourtIntent, rng: () => number) 
     case 'loan': a.profile.silver += 125; a.debt = 125; a.loanDue = intent.turn + 9; break;
     case 'intercept':
       a.profile.favor = bounded(a.profile.favor + 5);
-      if (state.consort.summoned) state.consort.summoned = false;
+      if (state.consort.summoned && state.consort.source !== '御前留宿') {
+        state.consort.summoned = false;
+        state.consort.source = '';
+      }
       if (state.pc.favor >= 45) apply(state, 'pc', { favor: -2 });
       break;
     case 'mask':

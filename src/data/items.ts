@@ -84,12 +84,12 @@ export const RANKS: RankConfig[] = [
  */
 export const PROMO_RULES: PromoRule[] = [
   { favor: 0, prestige: 0, months: 0 },   // 0 答应
-  { favor: 26, prestige: 14, months: 2 }, // 1 常在
-  { favor: 44, prestige: 26, months: 2 }, // 2 贵人
-  { favor: 58, prestige: 38, months: 3 }, // 3 嫔
-  { favor: 70, prestige: 50, months: 3 }, // 4 妃
-  { favor: 80, prestige: 62, months: 4 }, // 5 贵妃
-  { favor: 88, prestige: 74, months: 4 }  // 6 皇贵妃（常规封顶）
+  { favor: 26, prestige: 18, months: 2 }, // 1 常在
+  { favor: 43, prestige: 30, months: 3 }, // 2 贵人
+  { favor: 57, prestige: 42, months: 4 }, // 3 嫔
+  { favor: 68, prestige: 54, months: 5 }, // 4 妃
+  { favor: 78, prestige: 66, months: 6 }, // 5 贵妃
+  { favor: 86, prestige: 76, months: 8 }  // 6 皇贵妃（常规封顶）
 ];
 
 export const MASKS: MaskConfig[] = [
@@ -318,11 +318,8 @@ export const ITEMS_60: GameItem[] = [
     "cat": "调香养颜",
     "price": 80,
     "qty": 0,
-    "desc": "侍寝圣宠 +8，容貌气韵临时提升",
-    "fx": {
-      "favor": 8,
-      "beauty": 2
-    }
+    "desc": "点香熏衣，提高下旬递牌比选的权重",
+    "fx": {}
   },
   {
     "id": "incense_sandal",
@@ -410,7 +407,7 @@ export const ITEMS_60: GameItem[] = [
     "cat": "医理子嗣",
     "price": 90,
     "qty": 0,
-    "desc": "调理气血，提升侍寝受孕几率，体质 +4",
+    "desc": "有受孕机会时，伴驾自动用一份以提高几率。也可单独服用补养体质",
     "fx": {
       "health": 4
     }

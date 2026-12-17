@@ -1,0 +1,31 @@
+import type { GameState, NpcState } from '@/types/game';
+import { courtTurn as currentTurn } from './courtPlan';
+
+export { currentTurn };
+
+export function actionOnCooldown(state: GameState, key: string): boolean {
+  return (state.actionReadyTurns[key] ?? -1) > currentTurn(state);
+}
+
+export function lockAction(state: GameState, key: string, turns: number) {
+  const now = currentTurn(state);
+  for (const [action, ready] of Object.entries(state.actionReadyTurns)) {
+    if (ready <= now) delete state.actionReadyTurns[action];
+  }
+  state.actionReadyTurns[key] = now + turns;
+}
+
+function isPresent(state: GameState, npc: NpcState): boolean {
+  const actor = state.court.actors[npc.id];
+  return (!actor || (actor.status === 'active' && actor.profile.health > 0))
+    && (npc.id !== 'queen' || state.queenState.holderNpcId === 'queen');
+}
+
+export function canSocializeWithNpc(state: GameState, npc: NpcState): boolean {
+  return npc.id !== 'emperor' && npc.group !== 'servant' && npc.unlocked && isPresent(state, npc);
+}
+
+export function isActiveConsort(state: GameState, npc: NpcState, includeUnknown = false): boolean {
+  return (includeUnknown || npc.unlocked) && isPresent(state, npc) &&
+    (npc.group === 'harem' || npc.id === state.queenState.holderNpcId);
+}

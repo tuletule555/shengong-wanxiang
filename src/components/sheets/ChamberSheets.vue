@@ -5,7 +5,8 @@ import { getHeadUrl } from '@/data/assets';
 import { EMP_PERSONALITIES, LOOKS, ORIGINS, PC_PERSONALITIES, TRAITS } from '@/data/creation';
 import { POETRY_QUIZ_POOL, type PoetryQuestion } from '@/data/flavor';
 import { MASKS, MASK_EFFECTS, PROMO_RULES, RANKS } from '@/data/items';
-import { calcGreenTabletRate } from '@/engine/formulas';
+import { actionOnCooldown } from '@/engine/actionLimits';
+import { calcGreenTabletRate, consortBlock, matchesEmperor } from '@/engine/imperialAudience';
 import {
   canManagePalace, canUseHerbGarden, courtDraftBlock, courtDraftVerdictBlock,
   deposeQueenBlock, empressSelectionBlock, judgeCourtCandidate
@@ -38,7 +39,10 @@ const pcPers = computed(() => PC_PERSONALITIES.find((p) => p.id === store.state.
 const empPers = computed(() => EMP_PERSONALITIES.find((p) => p.id === store.state.emp.persId) || EMP_PERSONALITIES[0]);
 const pcTraits = computed(() => TRAITS.filter((t) => store.state.pc.traitIds.includes(t.id)));
 
-const greenTabletRate = computed(() => calcGreenTabletRate(store.state));
+const greenTabletRate = computed(() => calcGreenTabletRate(store.state, 1));
+const stayBlock = computed(() => consortBlock(store.state));
+const stayOffered = computed(() => store.state.consort.source === '御前留宿');
+const poetryCooling = computed(() => actionOnCooldown(store.state, 'poetry'));
 const availableLooks = computed(() =>
   LOOKS.filter((l) => l.gender === store.state.pc.gender)
 );
@@ -76,7 +80,7 @@ const quizLastFeedback = ref('');
 const quizRewardSummary = ref('');
 
 function startPoetryQuiz() {
-  if (!store.consumeAp(1)) return;
+  if (!store.startTimedAction('poetry', 3, 1, '近三旬已参加过飞花令。')) return;
   const shuffled = [...POETRY_QUIZ_POOL].sort(() => Math.random() - 0.5);
   quizQuestions.value = shuffled.slice(0, 3);
   quizIdx.value = 0;
@@ -89,6 +93,7 @@ function startPoetryQuiz() {
 }
 
 function answerPoetryQuiz(optIdx: number) {
+  if (!quizActive.value || quizFinished.value) return;
   const q = quizQuestions.value[quizIdx.value];
   if (!q) return;
   const right = optIdx === q.answerIdx;
@@ -114,11 +119,11 @@ function answerPoetryQuiz(optIdx: number) {
   const mult = (isLitEmp ? 1.4 : 1) * (isSharp ? 1.15 : 1);
 
   const fx: FxRecord = {
-    talent: Math.round((2 + s * 2) * mult),
+    talent: Math.round((1 + s) * mult),
     mood: 3 + s * 2,
-    favor: s >= 2 ? Math.round((s === 3 ? 7 : 3) * mult) + (isMidAutumn ? 2 : 0) : 0,
-    prestige: s === 3 ? 6 : s === 2 ? 3 : 0,
-    silver: s === 3 ? 80 : s === 2 ? 30 : 0
+    favor: s >= 2 ? Math.round((s === 3 ? 3 : 1) * mult) + (isMidAutumn ? 1 : 0) : 0,
+    prestige: s === 3 ? 3 : s === 2 ? 1 : 0,
+    silver: s === 3 ? 40 : s === 2 ? 15 : 0
   };
   store.applyPcFx(fx);
   const bonusNote = [
@@ -126,7 +131,7 @@ function answerPoetryQuiz(optIdx: number) {
     isMidAutumn ? '桂月清辉加成' : '',
     isSharp ? '玲珑剔透加成' : ''
   ].filter(Boolean).join(' · ');
-  quizRewardSummary.value = `三轮飞花令答对 ${s}/3 题！${s === 3 ? '夺得今宵魁首获赐彩头银 80 两！' : s === 2 ? '才思敏捷赢得满堂彩！' : '虽未夺魁亦增几分诗心。'}${bonusNote ? `（${bonusNote}）` : ''}`;
+  quizRewardSummary.value = `三轮飞花令答对 ${s}/3 题！${s === 3 ? '夺得今宵魁首获赐彩头银 40 两！' : s === 2 ? '才思敏捷赢得满堂彩！' : '虽未夺魁亦增几分诗心。'}${bonusNote ? `（${bonusNote}）` : ''}`;
   if (s === 3) {
     store.addChronicle(`御前飞花令三战全捷艳压群芳，夺得诗词魁首并获御赐彩头！`, '飞花令夺魁');
   }
@@ -145,57 +150,24 @@ function interactPet(petId: string) {
     store.showToast(`已迎回御宠「${pet.name}」！`);
     return;
   }
-  if (!store.consumeAp(1)) return;
-  store.applyPcFx({ mood: 8, talent: pet.id === 'pet_thrush' ? 3 : 0, cunning: pet.id === 'pet_fox' ? 2 : 0 });
+  if (!store.startTimedAction('pet-play', 1, 1, '本旬已陪过御宠。')) return;
+  store.applyPcFx({ mood: 6, talent: pet.id === 'pet_thrush' ? 3 : 0, cunning: pet.id === 'pet_fox' ? 2 : 0 });
   store.sfx('reward');
   store.showToast(`与「${pet.name}」嬉戏互动，心境大好！`);
 }
 
-function attendEmperor() {
-  if (!store.state.consort.summoned) {
-    return store.showToast('今旬尚未被翻绿头牌，可先打点敬事房或赴养心殿求见');
-  }
-  if (!store.consumeAp(1)) return;
-  store.state.consort.summoned = false;
-  store.state.consort.lastEmpMonth = store.state.year * 12 + store.state.month;
-  const hasAllure = (store.state.items.find((x) => x.id === 'incense_allure')?.qty || 0) > 0;
-  store.applyPcFx({ favor: hasAllure ? 12 : 8, prestige: 3, mood: 5 });
-
-  // 受孕判定
-  if (store.state.pc.gender === 'female' && !store.state.pregnancy.active && !store.state.consort.avoidConceive) {
-    const hasFertility = (store.state.items.find((x) => x.id === 'med_fertility_tea')?.qty || 0) > 0;
-    const prob = hasFertility ? 0.55 : 0.34;
-    if (Math.random() < prob) {
-      store.state.pregnancy = {
-        active: true,
-        discovered: false,
-        month: 0,
-        protected: false,
-        risk: 0,
-        symptomHinted: false,
-        isAffair: false,
-        fatherName: store.state.emp.name,
-        empCoverOk: true,
-        poisoned: null
-      };
-    }
-  }
-  store.state.consort.avoidConceive = false;
-  store.addChronicle(`今夜奉召伴驾承恩，${store.state.emp.name}龙颜大悦，赏赐颇丰。`, '承恩侍寝');
-  store.sfx('reward');
-  store.showToast('承恩伴驾圆满！圣宠大涨，静候佳音');
-}
-
 function bribeGreenTablet() {
+  if (!matchesEmperor(store.state) || store.state.pc.rankIdx >= 8) return store.showToast('此时打点敬事房无益。');
   if (store.state.consort.bribed) return store.showToast('本旬已打点过敬事房');
   if (store.state.pc.silver < 80) return store.showToast('打点敬事房需银 80 两');
   store.state.pc.silver -= 80;
   store.state.consort.bribed = true;
   store.sfx('click');
-  store.showToast('已暗中打点敬事房（下旬翻牌概率 +28%）');
+  store.showToast('已暗中打点敬事房。若圣上愿意召幸，下旬绿头牌更有机会被选中。');
 }
 
 function protectPregnancy() {
+  if (!store.state.pregnancy.active || store.state.pregnancy.protected) return store.showToast('当前无须再设安胎防护。');
   const tonic = store.state.items.find((x) => x.id === 'med_fetal_tonic');
   if (tonic && tonic.qty > 0) {
     tonic.qty--;
@@ -367,9 +339,12 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
       <div class="parchment-subcard rounded-2xl p-3 space-y-1.5">
         <div class="flex justify-between font-bold">
-          <span>今旬翻牌状态</span>
+          <span>今旬承恩</span>
           <span :class="store.state.consort.summoned ? 'text-rose-700' : 'sheet-muted'">
-            {{ store.state.consort.summoned ? '已翻绿头牌！' : `未翻牌（下旬预估 ${greenTabletRate}%）` }}
+            {{ stayBlock && store.state.consort.summoned ? stayBlock :
+              store.state.consort.summoned ? (stayOffered ? '奉旨留宿' : '已翻绿头牌') :
+              store.state.consort.attendedTurn === store.currentTurn() ? '本旬已承恩' :
+              `未得召幸 · 下旬翻牌约 ${greenTabletRate.toFixed(1)}%` }}
           </span>
         </div>
         <div class="text-[10.5px] sheet-muted">
@@ -380,13 +355,16 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
         <div class="grid grid-cols-2 gap-2 pt-1">
           <button
             class="py-2 rounded-full font-bold"
-            :class="store.state.consort.summoned ? 'bg-[#8E2A2A] text-[#FBF4E4]' : 'parchment-subcard opacity-75'"
-            @click="attendEmperor"
+            :class="stayBlock ? 'parchment-subcard opacity-60' : 'bg-[#8E2A2A] text-[#FBF4E4]'"
+            :disabled="!!stayBlock"
+            @click="store.attendEmperor()"
           >
-            奉召伴驾承恩 (-1 AP)
+            {{ stayOffered ? '应旨留宿' : '奉召伴驾（1 AP）' }}
           </button>
-          <button class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="bribeGreenTablet">
-            打点敬事房 80两 (+28%)
+          <button class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold disabled:opacity-55"
+            :disabled="store.state.consort.bribed || !matchesEmperor(store.state) || store.state.pc.rankIdx >= 8"
+            @click="bribeGreenTablet">
+            {{ store.state.consort.bribed ? '已递牌待下旬' : '打点敬事房（80 两）' }}
           </button>
         </div>
       </div>
@@ -797,11 +775,11 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
       <div v-if="!quizActive" class="space-y-3">
         <div class="parchment-subcard rounded-2xl p-3 leading-relaxed">
-          御花园曲水亭中，诸位妃嫔以花月为令、流觞接句。三轮对诗答得越多，才艺、心境与圣宠赏赐越丰厚；全中可夺魁首彩头银 80 两。
+          御花园曲水亭中，诸位妃嫔以花月为令、流觞接句。三轮对诗答得越多，才艺、心境与圣宠赏赐越丰厚；全中可夺魁首彩头银 40 两。
           <span class="sheet-gold font-semibold">风雅文青帝王、桂月（八月）与「玲珑剔透」天赋均有额外加成。</span>
         </div>
-        <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="startPoetryQuiz">
-          入席行令 (-1 AP)
+        <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold disabled:opacity-55" :disabled="poetryCooling" @click="startPoetryQuiz">
+          {{ poetryCooling ? '近三旬已参加飞花令' : '入席行令（1 AP）' }}
         </button>
       </div>
       <div v-else-if="!quizFinished && quizQuestions[quizIdx]" class="space-y-2.5">
@@ -828,7 +806,6 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
           {{ quizRewardSummary }}
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <button class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="startPoetryQuiz">再开一局 (-1 AP)</button>
           <button class="py-2 rounded-full parchment-subcard font-bold" @click="store.closeSheet()">离席回宫</button>
         </div>
       </div>

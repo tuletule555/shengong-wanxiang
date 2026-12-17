@@ -454,6 +454,12 @@ export interface ConsortState {
   avoidConceive: boolean;
   lastEmpMonth: number;
   yangxinBribed: boolean;
+  audienceTurn: number;
+  audienceResolvedTurn: number;
+  attendedTurn: number;
+  quietUntilTurn: number;
+  romanceChapters: number[];
+  reportedDirt: string[];
 }
 
 export interface EstateState {
@@ -618,6 +624,7 @@ export interface GameState {
   estate: EstateState;
   pregnancy: PregnancyState;
   consort: ConsortState;
+  actionReadyTurns: Record<string, number>;
   affair: { risk: number; lastPartnerName: string };
   crisis: CrisisState;
   queenState: QueenState;

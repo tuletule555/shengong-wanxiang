@@ -31,7 +31,7 @@ const dailyActions: { id: string; name: string; sub: string; fx: FxRecord }[] = 
 
 const consortLabel = computed(() => {
   if (store.state.pregnancy.active && store.state.pregnancy.discovered) return '护胎';
-  if (store.state.consort.summoned) return '翻牌!';
+  if (store.state.consort.summoned) return store.state.consort.source === '御前留宿' ? '留宿' : '翻牌';
   return '承恩';
 });
 

@@ -71,7 +71,11 @@ function relBadge(rel: string) {
 function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
   const ch = selectedChild.value;
   if (!ch) return;
-  if (!store.consumeAp(1)) return;
+  if (act === 'title' && (ch.age < 15 || ch.titled)) {
+    return store.showToast(ch.titled ? '此皇嗣已经受封。' : '皇嗣须满 15 岁方可请封。');
+  }
+  if (act === 'support' && ch.support >= 100) return store.showToast('该皇嗣的储望已无须再造势。');
+  if (!store.startTimedAction(`heir-care:${ch.id}:${act}`, act === 'support' ? 3 : 1)) return;
   if (act === 'study') {
     ch.talent = Math.min(100, (ch.talent || 40) + 7);
     ch.recklessness = Math.max(0, (ch.recklessness || 10) - 4);
@@ -93,10 +97,6 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
     store.sfx('reward');
     store.showToast(`在帝后与前朝重臣前替${ch.name}造势，储望+10`);
   } else if (act === 'title') {
-    if (ch.age < 15) {
-      store.state.ap = Math.min(store.state.maxAp, store.state.ap + 1);
-      return store.showToast('须满 15 岁成年后方可请旨封爵/议亲');
-    }
     ch.titled = true;
     ch.support = Math.min(100, (ch.support || 30) + 16);
     store.applyPcFx({ prestige: 8 });
@@ -177,14 +177,14 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
                 <img :src="getHeadUrl(n.sprite)" class="w-9 h-9 rounded-full object-cover border border-[#DFC793]" />
                 <div>
                   <div class="font-bold">{{ n.name }} · {{ n.title }}</div>
-                  <div class="text-[10.5px] opacity-75">好感 {{ n.bond }} · 敌意 {{ n.hostility }}</div>
+                  <div class="text-[10.5px] opacity-75">{{ n.id === 'emperor' ? `圣宠 ${store.state.pc.favor} · 忌惮 ${store.state.pc.suspicion}` : `好感 ${n.bond} · 敌意 ${n.hostility}` }}</div>
                 </div>
               </div>
               <button class="px-2.5 py-1 rounded-full cream-card text-[10.5px] font-bold" @click="store.openSheet('npc_detail', { npcId: n.id })">
                 详情
               </button>
             </div>
-            <div class="text-[11px] opacity-85">
+            <div v-if="n.id !== 'emperor'" class="text-[11px] opacity-85">
               把柄状态：{{ n.dirtHeld ? `【已握把柄】${n.secret}` : '尚未查实（可派宫人或陈药童查探）' }}
             </div>
           </div>
@@ -210,7 +210,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
                 <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-[#FBF4E4] text-[#1E423A] truncate">{{ n.title }}</span>
               </div>
               <div class="truncate text-[11px] opacity-80">
-                {{ n.personality }} · {{ n.age }}岁 · 好感 {{ n.id === 'emperor' ? store.state.pc.favor : n.bond }} · 敌意 {{ n.hostility }}
+                {{ n.personality }} · {{ n.age }}岁 · {{ n.id === 'emperor' ? `圣宠 ${store.state.pc.favor}` : `好感 ${n.bond} · 敌意 ${n.hostility}` }}
               </div>
               <div v-if="ROMANCE_ROUTES[n.id]" class="text-[10px] opacity-80 truncate">
                 攻略阶段 {{ getRomanceStage(n.id === 'emperor' ? store.state.pc.favor : n.bond).idx }}/4 ·
@@ -232,13 +232,13 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
               <h2 class="font-serif-cn font-bold text-lg text-[#F5DC9F]">{{ selectedNpc.name }}</h2>
               <p class="opacity-85">{{ selectedNpc.title }} · {{ selectedNpc.age }}岁 · {{ selectedNpc.personality }}</p>
               <div class="flex flex-wrap gap-1.5">
-                <span class="px-2 py-1 rounded-xl bg-white/15">好感 {{ selectedNpc.id === 'emperor' ? store.state.pc.favor : selectedNpc.bond }}</span>
-                <span class="px-2 py-1 rounded-xl bg-white/15">敌意 {{ selectedNpc.hostility }}</span>
+                <span class="px-2 py-1 rounded-xl bg-white/15">{{ selectedNpc.id === 'emperor' ? `圣宠 ${store.state.pc.favor}` : `好感 ${selectedNpc.bond}` }}</span>
+                <span class="px-2 py-1 rounded-xl bg-white/15">{{ selectedNpc.id === 'emperor' ? `忌惮 ${store.state.pc.suspicion}` : `敌意 ${selectedNpc.hostility}` }}</span>
               </div>
               <p class="opacity-85 leading-relaxed">{{ selectedNpc.bio }}</p>
             </div>
           </div>
-          <div v-if="selectedNpc.dirtHeld" class="p-3 rounded-2xl bg-black/25 border border-[#DFC793]/25 text-xs">
+          <div v-if="selectedNpc.id !== 'emperor' && selectedNpc.dirtHeld" class="p-3 rounded-2xl bg-black/25 border border-[#DFC793]/25 text-xs">
             <p class="text-[#F5DC9F] font-semibold">已掌握的把柄</p>
             <p class="opacity-85 mt-1">{{ selectedNpc.secret }}</p>
           </div>
@@ -385,7 +385,8 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
                 <button class="px-3 py-1.5 rounded-full ink-card" @click="educateChild('virtue')">严教抑骄 (-1 AP)</button>
                 <button class="px-3 py-1.5 rounded-full ink-card" @click="educateChild('nurse')">查验乳母 (-1 AP)</button>
                 <button class="px-3 py-1.5 rounded-full ink-card" @click="educateChild('support')">前朝造势 (-1 AP)</button>
-                <button class="px-3 py-1.5 rounded-full ink-card" @click="educateChild('title')">请旨封爵 (-1 AP)</button>
+                <button :disabled="selectedChild.age < 15 || selectedChild.titled" class="px-3 py-1.5 rounded-full ink-card disabled:opacity-55"
+                  @click="educateChild('title')">{{ selectedChild.titled ? '已受封' : '请旨封爵（1 AP）' }}</button>
               </div>
             </div>
           </div>

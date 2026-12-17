@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { ChevronLeft, Lock, Search, X } from 'lucide-vue-next';
 import { getSpriteUrl } from '@/data/assets';
 import { MAP_LOCATIONS } from '@/data/map';
+import { isActiveConsort } from '@/engine/actionLimits';
 import { useGameStore } from '@/stores/gameStore';
 import type { MapLocation, MapSubLocation } from '@/types/game';
 
@@ -100,7 +101,6 @@ const LOC_THEATER_POOLS: Record<string, string[]> = {
   loc_dowager: ['cining_tea', 'garden_hua'],
   loc_hospital: ['hospital_rain'],
   loc_eunuch: ['eunuch_auction'],
-  loc_emperor: ['emperor_tea', 'court_storm'],
   loc_queen: ['queen_audience', 'moon_feast'],
   loc_concubines: ['garden_hua', 'snow_plum'],
   loc_observatory: ['master_stars'],
@@ -117,6 +117,7 @@ function blindExploreLoc() {
     store.openSheet('palace_exit', { targetLocId: loc.id });
     return;
   }
+  if (loc.id === 'loc_emperor') return store.openSheet('yangxin_gate');
   if (!store.consumeAp(1)) return;
   if (store.exploreCourt(loc.id)) return;
   const pool = LOC_THEATER_POOLS[loc.id] || (loc.theater ? [loc.theater] : []);
@@ -141,7 +142,7 @@ function hospitalAction(doctor: 'wen' | 'zhang' | 'lin' | 'chen') {
     return;
   }
   if (doctor === 'zhang') {
-    if (!store.consumeAp(1)) return;
+    if (!store.startTimedAction('imperial-physician', 1)) return;
     if (store.state.pregnancy.active) {
       store.state.pregnancy.discovered = true;
       store.state.pregnancy.protected = true;
@@ -157,7 +158,10 @@ function hospitalAction(doctor: 'wen' | 'zhang' | 'lin' | 'chen') {
   }
   if (doctor === 'lin') {
     if (store.state.pc.silver < 60) return store.showToast('银两不足（林太医伪造脉案需 60 两）');
-    if (!store.consumeAp(1)) return;
+    if (store.state.pregnancy.active && store.state.pregnancy.isAffair && store.state.pregnancy.empCoverOk) {
+      return store.showToast('此胎的脉案已遮掩。');
+    }
+    if (!store.startTimedAction('lin-physician', 3)) return;
     store.state.pc.silver -= 60;
     if (store.state.pregnancy.active && store.state.pregnancy.isAffair) {
       store.state.pregnancy.empCoverOk = true;
@@ -173,18 +177,17 @@ function hospitalAction(doctor: 'wen' | 'zhang' | 'lin' | 'chen') {
   }
   // chen
   if (store.state.pc.silver < 25) return store.showToast('银两不足（打探各宫抓药情报需 25 两）');
-  if (!store.consumeAp(1)) return;
+  const hidden = store.state.npcs.find((npc) => isActiveConsort(store.state, npc) && !npc.dirtHeld);
+  if (!hidden) return store.showToast('最近没有新的抓药情报。');
+  if (!store.startTimedAction('medical-intel', 3)) return;
   store.state.pc.silver -= 25;
-  const hidden = store.state.npcs.find((n) => n.group === 'harem' && n.unlocked && !n.dirtHeld);
   if (hidden && Math.random() < 0.6) {
     hidden.dirtHeld = true;
-    store.applyPcFx({ cunning: 4 });
+    store.applyPcFx({ cunning: 2 });
     store.sfx('reward');
     store.showToast(`陈药童悄声递来抓药单！你握住了「${hidden.name}」的隐秘把柄！`);
   } else {
-    store.applyPcFx({ cunning: 4 });
-    store.sfx('reward');
-    store.showToast('陈药童告知了近日各宫暗抓暖宫药与安神散的动向（心计+4）');
+    store.showToast('陈药童手中只有往常的抓药单，这次未找到把柄。');
   }
 }
 
@@ -194,20 +197,20 @@ function ciningAction(kind: 'pray' | 'sutra' | 'dowager') {
     store.openSheet('npc_detail', { npcId: 'dowager' });
     return;
   }
-  if (!store.consumeAp(1)) return;
+  if (!store.startTimedAction(kind === 'pray' ? 'cining-pray' : 'cining-sutra', 3)) return;
   const dw = store.state.npcs.find((n) => n.id === 'dowager');
   if (kind === 'pray') {
-    if (dw) dw.bond = Math.min(100, dw.bond + 6);
-    store.applyPcFx({ mood: 8, maskCrack: -6, prestige: 3 });
+    if (dw) dw.bond = Math.min(100, dw.bond + 3);
+    store.applyPcFx({ mood: 5, maskCrack: -3, prestige: 1 });
     store.sfx('reward');
-    store.showToast('在慈宁佛堂焚香祈福，周太后颇感欣慰（太后好感+6 · 破绽-6）');
+    store.showToast('在慈宁佛堂焚香祈福，周太后颇感欣慰（太后好感+3 · 破绽-3）');
   } else {
     const it = store.state.items.find((x) => x.id === 'gift_sutra');
     if (it) it.qty++;
-    if (dw) dw.bond = Math.min(100, dw.bond + 4);
+    if (dw) dw.bond = Math.min(100, dw.bond + 2);
     store.applyPcFx({ talent: 3, mood: 5 });
     store.sfx('reward');
-    store.showToast('静心抄完一卷「手抄佛经」（已收入行囊，太后好感+4）');
+    store.showToast('静心抄完一卷「手抄佛经」（已收入行囊，太后好感+2）');
   }
 }
 </script>

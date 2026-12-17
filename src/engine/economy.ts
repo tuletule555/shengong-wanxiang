@@ -188,6 +188,7 @@ export function playCasinoRoll(
   bet: number,
   rng: () => number = Math.random
 ): { ok: boolean; win: boolean; message: string } {
+  if (!Number.isSafeInteger(bet) || bet <= 0) return { ok: false, win: false, message: '筹码须为正整数。' };
   if (state.pc.silver < bet) {
     return { ok: false, win: false, message: `银两不足（需 ${bet} 两筹码）` };
   }
@@ -197,10 +198,10 @@ export function playCasinoRoll(
   const d2 = 1 + Math.floor(rng() * 6);
   const d3 = 1 + Math.floor(rng() * 6);
   const sum = d1 + d2 + d3;
+  const triple = d1 === d2 && d2 === d3;
 
   if (mode === 'big') {
-    const winRate = Math.min(62, 46 + Math.round((state.pc.luck || 50) * 0.12));
-    if (rng() * 100 < winRate) {
+    if (sum >= 11 && !triple) {
       state.pc.silver += bet * 2;
       return { ok: true, win: true, message: `骰盅开出 ${d1}-${d2}-${d3}（${sum}点）大胜！赢得 +${bet} 两！` };
     }
@@ -208,8 +209,7 @@ export function playCasinoRoll(
   }
 
   if (mode === 'triple') {
-    const win = d1 === d2 && d2 === d3 || rng() < 0.14;
-    if (win) {
+    if (triple) {
       const prize = bet * 7;
       state.pc.silver += prize;
       return { ok: true, win: true, message: `豹子围骰奇迹！押 ${bet} 两狂赢 +${bet * 6} 两！` };
@@ -218,12 +218,11 @@ export function playCasinoRoll(
   }
 
   // cheat
-  const cheatRate = Math.min(82, 42 + Math.round((state.pc.cunning || 50) * 0.42));
+  const cheatRate = Math.min(48, 23 + Math.round(state.pc.cunning * 0.25));
   if (rng() * 100 < cheatRate) {
-    const gain = Math.round(bet * 2.5);
+    const gain = bet * 2;
     state.pc.silver += gain;
-    applyFx(state, { cunning: 2 });
-    return { ok: true, win: true, message: `听骰出老千神不知鬼不觉！净赢 +${gain - bet} 两（心计+2）` };
+    return { ok: true, win: true, message: `听骰出老千神不知鬼不觉！净赢 +${gain - bet} 两` };
   }
   state.estate.auditRisk = Math.min(100, state.estate.auditRisk + 12);
   applyFx(state, { suspicion: 6 });

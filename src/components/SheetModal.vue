@@ -35,6 +35,7 @@ const archiveSet = new Set([
 ]);
 const mapEventSet = new Set([
   'yangxin_gate',
+  'imperial_audience',
   'palace_exit',
   'outer_quarter',
   'casino',

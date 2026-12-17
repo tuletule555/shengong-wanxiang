@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { getHeadUrl } from '@/data/assets';
 import { FIXED_ANNUAL_EVENTS } from '@/data/events';
+import { canSocializeWithNpc, isActiveConsort } from '@/engine/actionLimits';
 import { coupBlock } from '@/engine/palaceAccess';
 import { useGameStore } from '@/stores/gameStore';
 import type { SchemesSubTab } from '@/types/game';
@@ -32,13 +33,13 @@ const chosenScapegoatId = computed({
   set: (id: string) => { store.state.scheme.scapegoatId = id; }
 });
 const rivalTargets = computed(() =>
-  store.state.npcs.filter((n) => n.unlocked && n.group === 'harem')
+  store.state.npcs.filter((npc) => isActiveConsort(store.state, npc))
 );
 
 const schemeRates = computed(() => {
   const mm = store.getMaskMods();
   const actor = store.state.servants.find((s) => s.id === store.state.scheme.actorId) || store.state.servants[0];
-  const hasScapegoat = scapegoatItems.value.some((x) => x.id === store.state.scheme.scapegoatId);
+  const hasScapegoat = scapegoatItems.value.some((x) => x.id === store.state.scheme.scapegoatId && x.id !== store.state.scheme.itemId);
   const succ = Math.max(
     18,
     Math.min(
@@ -59,26 +60,27 @@ const schemeRates = computed(() => {
 function executeScheme() {
   const item = store.state.items.find((x) => x.id === store.state.scheme.itemId);
   const target = store.state.npcs.find((n) => n.id === store.state.scheme.targetId);
-  if (!item || item.qty <= 0) return store.showToast('请先在内务府或鬼市备妥毒药/做局道具！');
-  if (!target) return store.showToast('请选择要做局打击的政敌');
-  if (!store.consumeAp(1)) return;
-
-  item.qty--;
-  const scape = store.state.items.find((x) => x.id === store.state.scheme.scapegoatId);
-  if (scape && scape.qty > 0 && scape.id !== item.id) scape.qty--;
+  if (!item || !schemeItems.value.includes(item)) return store.showToast('请先在内务府或鬼市备妥毒药或做局道具。');
+  if (!target || !isActiveConsort(store.state, target)) return store.showToast('请选择仍在宫中的政敌。');
+  if (!store.startTimedAction(`scheme:${target.id}`, 3)) return;
 
   const { succ, exp } = schemeRates.value;
+  item.qty--;
+  const scape = scapegoatItems.value.find((x) => x.id === store.state.scheme.scapegoatId);
+  if (scape && scape.id !== item.id) scape.qty--;
   const hit = Math.random() * 100 < succ;
   const exposed = Math.random() * 100 < exp;
 
   if (hit) {
     target.hostility = Math.min(100, (target.hostility || 30) + 18);
-    store.applyPcFx({ cunning: 5, ruthless: 6, prestige: 6 });
+    const profile = store.state.court.actors[target.id]?.profile;
+    if (profile) profile.favor = Math.max(0, profile.favor - 5);
+    store.applyPcFx({ cunning: 2, ruthless: 3, prestige: 2 });
     store.addChronicle(`暗中动用「${item.name}」对「${target.name}」设局得手，令其失势于御前。`, '深宫做局得手');
     store.sfx('reward');
-    store.showToast(`做局大成！「${target.name}」中招吃瘪（心计+5 · 威望+6）`);
+    store.showToast(`做局大成！「${target.name}」中招吃瘪（心计+2 · 威望+2）`);
   } else {
-    store.applyPcFx({ cunning: 2, ruthless: 3 });
+    store.applyPcFx({ ruthless: 1 });
     store.sfx('drama');
     store.showToast(`做局未竟全功，「${target.name}」似有防备`);
   }
@@ -98,10 +100,11 @@ const rumorContent = ref('');
 
 function sendLetter() {
   const npc = store.state.npcs.find((n) => n.id === letterTargetId.value);
-  if (!npc) return;
+  if (!npc || !canSocializeWithNpc(store.state, npc)) return store.showToast('此人当前无法收取密信。');
   if (!letterBody.value.trim()) return store.showToast('请先写下密信内容');
-  if (!store.consumeAp(1)) return;
-  npc.bond = Math.min(100, (npc.bond || 40) + 6);
+  if (!store.startTimedAction(`relationship:${npc.id}`, 3, 1, '近三旬已与此人往来。')) return;
+  const gain = Math.min(100 - npc.bond, npc.bond >= 65 ? 2 : 4);
+  npc.bond += gain;
   store.state.lettersLog.unshift({
     from: `致 · ${npc.name}`,
     date: `${store.state.era}${store.state.year}年·${store.state.month}月`,
@@ -109,12 +112,12 @@ function sendLetter() {
   });
   letterBody.value = '';
   store.sfx('reward');
-  store.showToast(`密信已悄然送达「${npc.name}」处（好感+6）`);
+  store.showToast(`密信已悄然送达「${npc.name}」处（好感+${gain}）`);
 }
 
 function spreadRumor() {
   if (!rumorContent.value.trim()) return store.showToast('请输入要散播的六宫流言');
-  if (!store.consumeAp(1)) return;
+  if (!store.startTimedAction('spread-rumor', 1)) return;
   store.state.rumors.unshift({
     id: `r_${Date.now()}`,
     target: rumorTarget.value,
@@ -123,7 +126,6 @@ function spreadRumor() {
     cred: Math.min(92, 45 + Math.round(store.state.pc.cunning * 0.35))
   });
   rumorContent.value = '';
-  store.applyPcFx({ cunning: 3 });
   store.addMaskCrack(6, '散播六宫流言');
   store.sfx('click');
   store.showToast('新流言已在东西六宫悄然传开！');
@@ -131,12 +133,12 @@ function spreadRumor() {
 
 function boostRumor(id: string) {
   const r = store.state.rumors.find((x) => x.id === id);
-  if (!r) return;
+  if (!r || r.spread >= 100) return store.showToast('这条流言已传遍六宫。');
   if (store.state.pc.silver < 40) return store.showToast('银两不足 40 两');
+  if (!store.startTimedAction(`rumor:${id}`, 1, 0)) return;
   store.state.pc.silver -= 40;
   r.spread = Math.min(100, r.spread + 22);
   r.cred = Math.min(100, r.cred + 12);
-  store.applyPcFx({ prestige: 3 });
   store.sfx('reward');
   store.showToast(`花银 40 两买通茶楼说书人，流言扩散至 ${r.spread}%！`);
 }
@@ -266,7 +268,7 @@ const blockedCoup = computed(() => coupBlock(store.state));
           v-model="letterTargetId"
           class="w-full px-3 py-2 rounded-xl bg-black/35 border border-[#DFC793]/35 text-[#FAF7F0]"
         >
-          <option v-for="n in store.state.npcs.filter((x) => x.unlocked && x.id !== 'maid_qingdai')" :key="n.id" :value="n.id">
+          <option v-for="n in store.state.npcs.filter((npc) => canSocializeWithNpc(store.state, npc))" :key="n.id" :value="n.id">
             {{ n.name }} · {{ n.title }}
           </option>
         </select>

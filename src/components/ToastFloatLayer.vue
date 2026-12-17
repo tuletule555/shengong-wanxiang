@@ -17,7 +17,7 @@ const store = useGameStore();
   </div>
 
   <!-- 轻提示 Toast -->
-  <div id="toast-box" class="absolute top-16 @sm:top-20 inset-x-0 z-50 pointer-events-none flex flex-col items-center gap-1.5 px-4">
+  <div id="toast-box" class="absolute top-16 @sm:top-20 inset-x-0 z-[100] pointer-events-none flex flex-col items-center gap-1.5 px-4">
     <div
       v-for="t in store.toasts"
       :key="t.id"

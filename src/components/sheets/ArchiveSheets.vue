@@ -4,6 +4,8 @@ import { X } from 'lucide-vue-next';
 import { getHeadUrl } from '@/data/assets';
 import { RECRUITABLE_SERVANTS, ROMANCE_ROUTES } from '@/data/rosters';
 import { getPrincessMarriageFx, getRomanceStage } from '@/engine/formulas';
+import { actionOnCooldown, canSocializeWithNpc, isActiveConsort } from '@/engine/actionLimits';
+import { audienceBlock, matchesEmperor } from '@/engine/imperialAudience';
 import { canPetitionCourt } from '@/engine/palaceAccess';
 import { useGameStore } from '@/stores/gameStore';
 
@@ -18,27 +20,32 @@ const romanceVal = computed(() => {
   return npc.value.id === 'emperor' ? store.state.pc.favor : npc.value.bond;
 });
 const romanceStage = computed(() => getRomanceStage(romanceVal.value));
+const ordinaryNpc = computed(() => !!npc.value && canSocializeWithNpc(store.state, npc.value));
+const emperorRomance = computed(() => matchesEmperor(store.state));
+const canEndEmperorRomance = computed(() => emperorRomance.value && store.state.pc.favor >= 85 &&
+  store.state.consort.romanceChapters.includes(4));
 
 function giftNpc() {
-  if (!npc.value) return;
+  if (!npc.value || !ordinaryNpc.value) return;
+  if (npc.value.bond >= 100 && npc.value.hostility === 0) return store.showToast('交情已深，无须再备礼。');
   if (store.state.pc.silver < 40) return store.showToast('备礼银两不足 40 两');
-  if (!store.consumeAp(1)) return;
+  if (!store.startTimedAction(`relationship:${npc.value.id}`, 3, 1, '近三旬已与此人往来。')) return;
   store.state.pc.silver -= 40;
-  npc.value.unlocked = true;
-  if (npc.value.id === 'emperor') store.applyPcFx({ favor: 7 });
-  else npc.value.bond = Math.min(100, (npc.value.bond || 0) + 10);
-  npc.value.hostility = Math.max(0, (npc.value.hostility || 0) - 6);
+  const gain = Math.min(100 - npc.value.bond, npc.value.bond >= 65 ? 3 : 6);
+  npc.value.bond += gain;
+  npc.value.hostility = Math.max(0, npc.value.hostility - 6);
   store.sfx('reward');
-  store.showToast(`赠礼「${npc.value.name}」大获欢心（好感+10 · 敌意-6）`);
+  store.showToast(`「${npc.value.name}」收下礼物，交情 +${gain}。`);
 }
 
 function spyNpcDirt() {
-  if (!npc.value) return;
-  if (!store.consumeAp(1)) return;
-  const ok = Math.random() * 100 < 38 + store.state.pc.cunning * 0.55;
+  if (!npc.value || !ordinaryNpc.value) return;
+  if (npc.value.dirtHeld) return store.showToast('已掌握此人的把柄。');
+  if (!store.startTimedAction(`investigate:${npc.value.id}`, 3)) return;
+  const ok = Math.random() * 100 < Math.min(80, 30 + store.state.pc.cunning * 0.48);
   if (ok) {
     npc.value.dirtHeld = true;
-    store.applyPcFx({ cunning: 4 });
+    store.applyPcFx({ cunning: 2 });
     store.sfx('reward');
     store.showToast(`查实「${npc.value.name}」隐秘把柄！`);
   } else {
@@ -51,43 +58,39 @@ function spyNpcDirt() {
 // --- Appease ---
 const appeaseRate = computed(() => (npc.value ? store.calcAppeaseGiftRate(npc.value) : 50));
 function tryAppease(method: 'gift' | 'elder') {
-  if (!npc.value) return;
-  if (!store.consumeAp(1)) return;
-  if (method === 'gift') {
-    if (store.state.pc.silver < 80) {
-      store.state.ap = Math.min(store.state.maxAp, store.state.ap + 1);
-      return store.showToast('重礼赔罪需银 80 两');
-    }
-    store.state.pc.silver -= 80;
-    if (Math.random() * 100 < appeaseRate.value) {
-      npc.value.hostility = Math.max(0, npc.value.hostility - 28);
-      npc.value.bond = Math.min(100, npc.value.bond + 8);
-      store.sfx('reward');
-      store.showToast(`「${npc.value.name}」收下赔礼，敌意大降 -28！`);
-    } else {
-      store.sfx('warn');
-      store.showToast(`「${npc.value.name}」冷笑拒收，暂未消气`);
-    }
-  } else {
-    const dw = store.state.npcs.find((n) => n.id === 'dowager');
-    const q = store.state.npcs.find((n) => n.id === 'queen');
-    if ((dw?.bond || 0) < 60 && (q?.bond || 0) < 60) {
-      store.state.ap = Math.min(store.state.maxAp, store.state.ap + 1);
-      return store.showToast('须太后或皇后好感 ≥ 60 方可请长辈居中调停');
-    }
-    npc.value.hostility = Math.max(0, npc.value.hostility - 35);
-    store.sfx('reward');
-    store.showToast(`慈宁/中宫出面斡旋，「${npc.value.name}」被迫敛锋（敌意-35）！`);
+  if (!npc.value || !ordinaryNpc.value) return;
+  if (npc.value.hostility <= 0) return store.showToast('此人目前并无敌意。');
+  const dw = store.state.npcs.find((n) => n.id === 'dowager');
+  const q = store.state.npcs.find((n) => n.id === 'queen');
+  if (method === 'gift' && store.state.pc.silver < 80) return store.showToast('重礼赔罪需银 80 两。');
+  if (method === 'elder' && ![dw, q].some((elder) => elder && elder.id !== npc.value?.id &&
+    canSocializeWithNpc(store.state, elder) && elder.bond >= 60)) {
+    return store.showToast('请另一位在位长辈出面斡旋，须与其交情达到 60。');
   }
+  if (!store.startTimedAction(`relationship:${npc.value.id}`, 3, 1, '近三旬已与此人往来。')) return;
+  if (method === 'gift') {
+    store.state.pc.silver -= 80;
+    if (Math.random() * 100 >= appeaseRate.value) {
+      store.sfx('warn');
+      store.showToast(`「${npc.value.name}」冷笑拒收，暂未消气。`);
+      return;
+    }
+  }
+  npc.value.hostility = Math.max(0, npc.value.hostility - (method === 'gift' ? 18 : 24));
+  store.sfx('reward');
+  store.showToast(`「${npc.value.name}」愿将此事暂且揭过。`);
 }
 
 // --- Official Detail & Marriage ---
 const official = computed(() =>
   store.state.courtOfficials.find((o) => o.id === sheet.value.props?.officialId)
 );
+const courtPetitionCooling = computed(() => actionOnCooldown(store.state, 'court-petition'));
+const canUseOfficialPerk = computed(() => canPetitionCourt(store.state) && !!official.value &&
+  (official.value.bond >= 60 || official.value.dirtFound) && !courtPetitionCooling.value);
 const canBorrowImpeachment = computed(() => canPetitionCourt(store.state) &&
   !!official.value && (official.value.bond >= 50 || official.value.dirtFound));
-const unmarriedKids = computed(() => store.state.children.filter((c) => !c.spouse));
+const unmarriedKids = computed(() => store.state.children.filter((c) => c.age >= 15 && !c.spouse));
 
 function officialAction(act: 'clan' | 'befriend' | 'perk' | 'impeach' | 'investigate') {
   const o = official.value;
@@ -95,60 +98,44 @@ function officialAction(act: 'clan' | 'befriend' | 'perk' | 'impeach' | 'investi
   if (act === 'impeach' && !canBorrowImpeachment.value) {
     return store.showToast('借刀参劾须达到妃位，并与该官员交情达到 50 或握有其把柄。');
   }
-  if (!store.consumeAp(1)) return;
+  if (act === 'perk' && (!canPetitionCourt(store.state) || (o.bond < 60 && !o.dirtFound))) {
+    return store.showToast('前朝请托须达到妃位，且交情达到 60 或握有其把柄。');
+  }
+  if (act === 'investigate' && o.dirtFound) return store.showToast('已握其把柄，可在请托时使用。');
+  const clanCost = o.clanRel === 'feud' ? 80 : o.clanRel === 'neutral' ? 40 : 20;
+  if (act === 'clan' && o.clanRel === 'feud' && store.state.pc.family < 45 && store.state.pc.cunning < 65) {
+    return store.showToast('宿仇破冰须母族势力达到 45 或心计达到 65。');
+  }
+  const cost = act === 'clan' ? clanCost : act === 'befriend' ? 50 : 0;
+  if (store.state.pc.silver < cost) return store.showToast(`需备银 ${cost} 两。`);
+  const rival = act === 'impeach' ? store.state.npcs.filter((npc) => isActiveConsort(store.state, npc))
+    .sort((a, b) => b.hostility - a.hostility)[0] : undefined;
+  if (act === 'impeach' && !rival) return store.showToast('当前无合适的参劾对象。');
+  const key = act === 'perk' || act === 'impeach' ? 'court-petition' : `court-contact:${o.id}`;
+  if (!store.startTimedAction(key, act === 'perk' ? 6 : 3)) return;
+  store.state.pc.silver -= cost;
 
   if (act === 'clan') {
     if (o.clanRel === 'feud') {
-      if (store.state.pc.silver < 80 || (store.state.pc.family < 45 && store.state.pc.cunning < 65)) {
-        store.state.ap = Math.min(store.state.maxAp, store.state.ap + 1);
-        return store.showToast('宿仇破冰需 80 两且「母族势力≥45 或 心计≥65」');
-      }
-      store.state.pc.silver -= 80;
       o.clanRel = 'neutral';
-      o.bond = Math.min(100, o.bond + 16);
-      store.sfx('reward');
-      store.addChronicle(`请母族长辈亲携厚礼登门拜会「${o.name}」，成功化解两族多年宿仇！`, '宿仇破冰');
-      store.showToast(`宿仇冰释！「${o.name}」转为中立（交情+16）`);
-    } else if (o.clanRel === 'ally' || o.clanRel === 'inlaw') {
-      if (store.state.pc.silver < 20) {
-        store.state.ap = Math.min(store.state.maxAp, store.state.ap + 1);
-        return store.showToast('现银不足 20 两');
-      }
-      store.state.pc.silver -= 20;
-      o.bond = Math.min(100, o.bond + 18);
-      store.applyPcFx({ family: 4 });
-      store.sfx('reward');
-      store.showToast(`借母族世交/亲家情面走动，与「${o.name}」交情+18、母族+4`);
+      o.bond = Math.min(100, o.bond + 8);
+      store.addChronicle(`母族与「${o.name}」化解两族多年宿仇。`, '宿仇破冰');
+      store.showToast(`宿仇冰释！「${o.name}」转为中立。`);
     } else {
-      if (store.state.pc.silver < 40) {
-        store.state.ap = Math.min(store.state.maxAp, store.state.ap + 1);
-        return store.showToast('现银不足 40 两');
-      }
-      store.state.pc.silver -= 40;
-      const gain = store.state.pc.family >= 55 ? 16 : 11;
+      const gain = o.clanRel === 'neutral' ? 5 : 7;
       o.bond = Math.min(100, o.bond + gain);
-      if (store.state.pc.family >= 65 && o.bond >= 55) o.clanRel = 'ally';
-      store.applyPcFx({ family: 3 });
-      store.sfx('reward');
-      store.showToast(`母族设宴引荐「${o.name}」，交情+${gain}${o.clanRel === 'ally' ? '（晋为母族世交！）' : ''}`);
+      if (o.clanRel === 'neutral' && store.state.pc.family >= 65 && o.bond >= 55) o.clanRel = 'ally';
+      store.showToast(`母族引荐「${o.name}」，当前交情 ${o.bond}。`);
     }
-  } else if (act === 'befriend') {
-    if (store.state.pc.silver < 50) {
-      store.state.ap = Math.min(store.state.maxAp, store.state.ap + 1);
-      return store.showToast('银两不足 50 两');
-    }
-    store.state.pc.silver -= 50;
-    const gain = o.clanRel === 'feud' ? 6 : o.clanRel === 'ally' ? 18 : 14;
-    o.bond = Math.min(100, o.bond + gain);
-    store.applyPcFx({ family: 3, prestige: 2 });
-    store.addChronicle(`暗中遣人厚礼结交前朝「${o.name}（${o.title}）」，交情升至 ${o.bond}。`, '结交前朝');
     store.sfx('reward');
-    store.showToast(`与「${o.name}」交情+${gain}（当前 ${o.bond}）`);
+  } else if (act === 'befriend') {
+    const gain = o.clanRel === 'feud' ? 3 : o.clanRel === 'ally' ? 7 : 5;
+    o.bond = Math.min(100, o.bond + gain);
+    store.sfx('reward');
+    store.showToast(`与「${o.name}」来往，当前交情 ${o.bond}。`);
   } else if (act === 'perk') {
-    if (o.bond < 60 && !o.dirtFound) {
-      store.state.ap = Math.min(store.state.maxAp, store.state.ap + 1);
-      return store.showToast('需交情≥60 或握有其把柄方可请托职权');
-    }
+    if (o.bond >= 60) o.bond -= 8;
+    else store.applyPcFx({ suspicion: 4 });
     store.sfx('reward');
     const pk = o.perkKey;
     if (pk === 'reputation') store.applyPcFx({ prestige: 8, suspicion: -10 });
@@ -175,29 +162,22 @@ function officialAction(act: 'clan' | 'befriend' | 'perk' | 'impeach' | 'investi
     } else if (pk === 'duke_honor') store.applyPcFx({ prestige: 10, military: 10, family: 8 });
     store.addChronicle(`动用前朝暗线「${o.name}（${o.title}）」职权请托：${o.perkLabel}`, '前朝请托');
     store.showToast(`「${o.name}」已应允请托：${o.perkLabel}`);
-  } else if (act === 'impeach') {
-    const rival = store.state.npcs
-      .filter((n) => n.group === 'harem' && n.unlocked)
-      .sort((a, b) => (b.hostility || 0) - (a.hostility || 0))[0];
-    store.applyPcFx({ prestige: 6, cunning: 4 });
-    if (rival) {
-      rival.hostility = Math.min(100, (rival.hostility || 20) + 12);
-      rival.bond = Math.max(0, (rival.bond || 30) - 10);
-      store.addChronicle(`借「${o.name}」在朝堂参劾「${rival.name}」母族，令其在后宫气焰大挫。`, '借刀参劾');
-      store.showToast(`朝堂奏折直指「${rival.name}」母族！威望+6、心计+4`);
-    } else {
-      store.showToast(`借「${o.name}」敲打朝堂政敌，威望+6、心计+4`);
+  } else if (act === 'impeach' && rival) {
+    const actor = store.state.court.actors[rival.id];
+    if (actor) {
+      actor.profile.prestige = Math.max(0, actor.profile.prestige - 5);
+      actor.profile.favor = Math.max(0, actor.profile.favor - 3);
     }
+    rival.hostility = Math.min(100, rival.hostility + 12);
+    rival.bond = Math.max(0, rival.bond - 5);
+    store.applyPcFx({ prestige: 2, suspicion: 3 });
+    store.addChronicle(`借「${o.name}」在朝堂参劾「${rival.name}」母族。`, '借刀参劾');
     store.sfx('reward');
+    store.showToast(`朝堂奏折直指「${rival.name}」母族！`);
   } else if (act === 'investigate') {
-    if (o.dirtFound) {
-      o.bond = Math.min(100, o.bond + 18);
-      store.applyPcFx({ cunning: 3 });
-      store.sfx('reward');
-      store.showToast(`亮出把柄暗中敲打「${o.name}」，交情+18`);
-    } else if (Math.random() * 100 < 42 + store.state.pc.cunning * 0.55) {
+    if (Math.random() * 100 < Math.min(85, 38 + store.state.pc.cunning * 0.48)) {
       o.dirtFound = true;
-      store.applyPcFx({ cunning: 5 });
+      store.applyPcFx({ cunning: 2 });
       store.addChronicle(`暗查前朝「${o.name}」，成功握住其隐秘罪证！`, '查实前朝把柄');
       store.sfx('reward');
       store.showToast(`查实「${o.name}」把柄！可凭此胁迫请托`);
@@ -263,9 +243,13 @@ function palaceSvAction(act: 'bribe' | 'perk' | 'li_mood' | 'li_whisper') {
     store.showToast(`打点「${s.name}」收买度 +${gain}（当前 ${s.bribe}${s.isSpy ? ' · 已成暗桩！' : ''}）`);
   } else if (act === 'perk') {
     if (!s.isSpy && s.bribe < 60) return store.showToast('需收买度 ≥ 60 转为暗桩后方可启用特权');
-    if (!store.consumeAp(1)) return;
     const pk = s.perkKey;
-    if (pk === 'summon_boost') { store.applyPcFx({ favor: 8 }); store.state.consort.bribed = true; }
+    const pushesTablet = ['summon_boost', 'green_tablet', 'force_summon'].includes(pk);
+    if (pushesTablet && (store.state.consort.bribed || !matchesEmperor(store.state) || store.state.pc.rankIdx >= 8)) {
+      return store.showToast('此时无须再递绿头牌。');
+    }
+    if (!store.startTimedAction(`servant-perk:${s.id}`, 6)) return;
+    if (pushesTablet) store.state.consort.bribed = true;
     else if (pk === 'dowager_praise' || pk === 'dowager_favor') {
       const dw = store.state.npcs.find((n) => n.id === 'dowager');
       if (dw) dw.bond = Math.min(100, dw.bond + 12);
@@ -278,9 +262,6 @@ function palaceSvAction(act: 'bribe' | 'perk' | 'li_mood' | 'li_whisper') {
       const hua = store.state.npcs.find((n) => n.id === 'hua');
       if (hua) hua.dirtHeld = true;
       store.applyPcFx({ cunning: 6, maskCrack: -8 });
-    } else if (pk === 'green_tablet' || pk === 'force_summon') {
-      store.state.consort.summoned = true;
-      store.state.consort.source = '敬事房暗桩硬推绿头牌';
     } else if (pk === 'food_shield') {
       if (store.state.pregnancy.active && store.state.pregnancy.poisoned) {
         store.state.pregnancy.poisoned = null;
@@ -289,35 +270,27 @@ function palaceSvAction(act: 'bribe' | 'perk' | 'li_mood' | 'li_whisper') {
     } else if (pk === 'prison_rumor' || pk === 'prison_leak') {
       store.applyPcFx({ cunning: 7, prestige: 5, suspicion: -6 });
     } else if (pk === 'dress_buff' || pk === 'dress_boost') {
-      store.applyPcFx({ beauty: 6, talent: 4, favor: 4 });
+      store.applyPcFx({ beauty: 3, talent: 2 });
     }
     store.addChronicle(`启用内廷暗桩「${s.name}」特权：${s.perkLabel}`, '暗桩建功');
     store.sfx('reward');
     store.showToast(`暗桩「${s.name}」特权生效：${s.perkLabel}`);
-  } else if (act === 'li_mood') {
+  } else if (act === 'li_mood' && s.id === 'ps_lidequan') {
+    const block = audienceBlock(store.state);
+    if (block) return store.showToast(block);
+    if (store.state.consort.yangxinBribed) return store.showToast('本旬御前已打点。');
     if (store.state.pc.silver < 30) return store.showToast('需银 30 两打点御前总管');
-    if (!store.consumeAp(1)) return;
+    if (!store.startTimedAction('eunuch-mood', 3)) return;
     store.state.pc.silver -= 30;
     store.state.consort.yangxinBribed = true;
-    store.applyPcFx({ suspicion: -8 });
-    if (store.state.emp.tyranny >= 40) store.state.emp.tyranny = Math.max(0, store.state.emp.tyranny - 8);
+    store.applyPcFx({ suspicion: -3 });
     store.sfx('reward');
-    store.showToast('李德全细述圣上今日喜怒：养心殿本旬必顺、疑心-8、暴戾平缓！');
-  } else if (act === 'li_whisper') {
-    if (!store.consumeAp(1)) return;
-    if (s.bribe >= 65) {
-      const foe = store.state.npcs
-        .filter((n) => n.group === 'harem' && n.unlocked)
-        .sort((a, b) => (b.hostility || 0) - (a.hostility || 0))[0];
-      if (foe) foe.bond = Math.max(0, foe.bond - 12);
-      store.applyPcFx({ favor: 6, prestige: 4 });
-      store.sfx('reward');
-      store.showToast(`李德全御前巧言上眼药，打压「${foe?.name || '政敌'}」，圣宠+6、威望+4！`);
-    } else {
-      store.applyPcFx({ suspicion: 12, favor: -6 });
-      store.sfx('warn');
-      store.showToast('交情尚浅（需收买度≥65）冒然开口反遭李德全御前告密（疑心+12、圣宠-6）！');
-    }
+    store.showToast('李德全愿帮忙通传，今旬求见更容易。');
+  } else if (act === 'li_whisper' && s.id === 'ps_lidequan') {
+    const foe = store.state.npcs.filter((npc) => isActiveConsort(store.state, npc))
+      .sort((a, b) => b.hostility - a.hostility)[0];
+    if (!foe) return store.showToast('当前无在宫的妃嫔可供指摘。');
+    store.reportConsortToEmperor(foe.id, true);
   }
 }
 
@@ -338,17 +311,20 @@ function ownServantAct(svId: string, act: 'reward' | 'task' | 'check' | 'feed_fa
     store.sfx('reward');
     store.showToast(`赏赐「${s.name}」25两，忠诚升至 ${s.loyalty}`);
   } else if (act === 'task') {
-    if (!store.consumeAp(1)) return;
+    if (s.id === 'sv_fuan' && (store.state.consort.bribed || !matchesEmperor(store.state) || store.state.pc.rankIdx >= 8)) {
+      return store.showToast('此时无须再递绿头牌。');
+    }
+    if (!store.startTimedAction(`servant-task:${svId}`, 3)) return;
     if (s.id === 'sv_wanqing') {
       const hanky = store.state.items.find((x) => x.id === 'scheme_hanky');
       if (hanky) hanky.qty++;
       store.showToast('晚晴巧手缝制「仿制绣帕」×1 入库！');
     } else if (s.id === 'sv_fuan') {
-      store.applyPcFx({ favor: 4 });
-      store.showToast('福安从敬事房探得圣驾风向（圣宠+4）！');
+      store.state.consort.bribed = true;
+      store.showToast('福安已替你在敬事房递话，下旬绿头牌更容易被选中。');
     } else if (s.id === 'sv_weisan') {
-      store.applyPcFx({ cunning: 7 });
-      store.showToast('魏三深入掖庭查得各宫暗线密报（心计+7）！');
+      store.applyPcFx({ cunning: 3 });
+      store.showToast('魏三深入掖庭查得各宫暗线密报（心计+3）。');
     } else if (s.id === 'sv_bitao') {
       store.applyPcFx({ health: 4 });
       store.showToast('碧桃排查膳房隐患（体质+4）！');
@@ -369,7 +345,9 @@ function ownServantAct(svId: string, act: 'reward' | 'task' | 'check' | 'feed_fa
       store.showToast(`暗查完毕，「${s.name}」忠心清白，并无通敌痕迹`);
     }
   } else if (act === 'feed_fake') {
-    const buyer = s.bribedBy || '政敌';
+    if (!s.exposed || !s.bribedBy) return store.showToast('须查实通敌才能使反间计。');
+    if (!store.consumeAp(1)) return;
+    const buyer = s.bribedBy;
     s.bribedBy = undefined;
     s.exposed = false;
     s.loyalty = Math.min(100, s.loyalty + 20);
@@ -378,6 +356,8 @@ function ownServantAct(svId: string, act: 'reward' | 'task' | 'check' | 'feed_fa
     store.sfx('reward');
     store.showToast(`将计就计大胜！反坑「${buyer}」，心计+8、疑心-10、威望+5！`);
   } else if (act === 'punish') {
+    if (!s.exposed || !s.bribedBy) return store.showToast('须查实通敌才可发落。');
+    if (!store.consumeAp(1)) return;
     const name = s.name;
     store.state.servants.splice(idx, 1);
     store.applyPcFx({ prestige: 6, ruthless: 5, suspicion: -6 });
@@ -413,10 +393,11 @@ const otherHeir = computed(() =>
 
 function bondOtherHeir() {
   const h = otherHeir.value;
-  if (!h) return;
-  if (!store.consumeAp(1)) return;
-  h.bond = Math.min(100, h.bond + 12);
-  store.applyPcFx({ prestige: 2, mood: 3 });
+  if (!h || h.adopted || store.state.court.adoptionClaims[h.id]) return;
+  if (h.bond >= 100) return store.showToast('与这位皇嗣已十分亲近。');
+  if (!store.startTimedAction(`heir-visit:${h.id}`, 3)) return;
+  h.bond = Math.min(100, h.bond + 6);
+  store.applyPcFx({ mood: 2 });
   store.sfx('reward');
   store.showToast(`送去点心教具亲近「${h.name}」，亲近度升至 ${h.bond}！`);
 }
@@ -424,7 +405,7 @@ function bondOtherHeir() {
 function adoptOtherHeir() {
   const h = otherHeir.value;
   if (!h) return;
-  if (!h.adoptable || h.adopted) return store.showToast('该皇嗣已有高位生母抚养，不可过继');
+  if (!h.adoptable || h.adopted || store.state.court.adoptionClaims[h.id]) return store.showToast('该皇嗣已有高位生母抚养，不可过继');
   if (store.state.pc.rankIdx < 3 || h.bond < 60) {
     return store.showToast('须位分 ≥ 嫔 且与该皇嗣亲近度 ≥ 60 方可奏请过继！');
   }
@@ -473,13 +454,21 @@ function adoptOtherHeir() {
         <img :src="getHeadUrl(npc.sprite)" class="w-14 h-14 rounded-2xl object-cover border border-[#DFC793]" />
         <div class="space-y-0.5 min-w-0">
           <div class="font-bold text-sm">{{ npc.name }}（{{ npc.age }}岁 · {{ npc.personality }}）</div>
-          <div class="sheet-muted">好感 {{ romanceVal }} · 敌意 {{ npc.hostility }}</div>
+          <div v-if="npc.id === 'emperor'" class="sheet-muted">圣宠 {{ romanceVal }} · 忌惮 {{ store.state.pc.suspicion }}</div>
+          <div v-else class="sheet-muted">好感 {{ romanceVal }} · 敌意 {{ npc.hostility }}</div>
           <div v-if="npc.bio" class="text-[11px] opacity-85">{{ npc.bio }}</div>
         </div>
       </div>
 
-      <!-- 9 条专属攻略线 -->
-      <div v-if="romanceRoute" class="parchment-subcard rounded-2xl p-3 space-y-2 border border-[#B68938]/50">
+      <div v-if="npc.id === 'emperor'" class="space-y-2">
+        <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
+          @click="store.openSheet('yangxin_gate')">赴养心殿求见</button>
+        <button v-if="canEndEmperorRomance" class="w-full py-2 rounded-full parchment-subcard font-bold"
+          @click="store.triggerRomanceEnding('emperor')">白首之约</button>
+      </div>
+      <p v-else-if="!ordinaryNpc" class="sheet-muted">眼下无法与此人往来。</p>
+
+      <div v-if="romanceRoute && ordinaryNpc" class="parchment-subcard rounded-2xl p-3 space-y-2 border border-[#B68938]/50">
         <div class="flex items-center justify-between">
           <span class="font-bold sheet-gold">专属攻略路线 · 阶段 {{ romanceStage.idx }}/4</span>
           <span class="text-[11px] font-bold">{{ npc.id === 'emperor' ? '圣宠' : '羁绊' }} {{ romanceVal }}/85</span>
@@ -497,7 +486,7 @@ function adoptOtherHeir() {
             class="py-2 px-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
             @click="store.romanceDate(npc.id)"
           >
-            {{ romanceRoute.actName }} (-1AP · +9羁绊)
+            {{ romanceRoute.actName }}（1 AP）
           </button>
           <button
             v-if="romanceVal >= 85"
@@ -509,14 +498,14 @@ function adoptOtherHeir() {
         </div>
       </div>
 
-      <div class="parchment-subcard rounded-2xl p-3 space-y-1">
+      <div v-if="ordinaryNpc" class="parchment-subcard rounded-2xl p-3 space-y-1">
         <div class="font-bold">隐秘把柄档案</div>
         <div class="sheet-muted">
           {{ npc.dirtHeld ? `【已实锤】${npc.secret}` : '尚未查实（可派人暗查，或通过内廷暗桩/秘闻录获取）' }}
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-2">
+      <div v-if="ordinaryNpc" class="grid grid-cols-3 gap-2">
         <button class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="giftNpc">厚礼结交 40两</button>
         <button class="py-2 rounded-full parchment-subcard font-bold" @click="spyNpcDirt">暗查把柄 (-1AP)</button>
         <button
@@ -530,7 +519,7 @@ function adoptOtherHeir() {
   </template>
 
   <!-- 2. 赔罪与调停 -->
-  <template v-else-if="sheet.name === 'appease' && npc">
+  <template v-else-if="sheet.name === 'appease' && npc && ordinaryNpc">
     <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
       <span class="font-serif-cn font-bold text-base">化解恩怨 · {{ npc.name }}（敌意 {{ npc.hostility }}）</span>
       <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
@@ -540,10 +529,10 @@ function adoptOtherHeir() {
         当前直接登门重礼赔罪成功率估算：<b>{{ appeaseRate }}%</b>（受对方敌意、你之心计与假面加成影响）。
       </div>
       <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="tryAppease('gift')">
-        备重礼 80 两登门赔罪（成功敌意-28 · -1 AP）
+        备重礼 80 两登门赔罪（成功敌意-18 · -1 AP）
       </button>
       <button class="w-full py-2.5 rounded-full parchment-subcard font-bold" @click="tryAppease('elder')">
-        叩请太后/中宫长辈居中调停（需好感≥60 · 敌意-35 · -1 AP）
+        叩请太后/中宫长辈居中调停（需好感≥60 · 敌意-24 · -1 AP）
       </button>
     </div>
   </template>
@@ -564,7 +553,7 @@ function adoptOtherHeir() {
       </div>
 
       <div class="parchment-subcard rounded-2xl p-3 space-y-1">
-        <div class="font-bold">专属职权请托（交情≥60或握把柄）：<span class="sheet-jade">{{ official.perkLabel }}</span></div>
+        <div class="font-bold">专属职权请托（妃位，交情达到 60 或持有把柄）：<span class="sheet-jade">{{ official.perkLabel }}</span></div>
         <div class="sheet-muted">把柄：{{ official.dirtFound ? `【已握把柄】${official.secret}` : '尚未查实（可暗查敲打）' }}</div>
         <div class="sheet-muted">适婚子嗣：{{ official.heirMatch.boy }} / {{ official.heirMatch.girl }}</div>
       </div>
@@ -574,12 +563,13 @@ function adoptOtherHeir() {
           {{ official.clanRel === 'feud' ? '母族登门赔礼破冰 (80两)' : official.clanRel === 'ally' || official.clanRel === 'inlaw' ? '世交/亲家走动 (20两)' : '母族设宴斡旋 (40两)' }}
         </button>
         <button class="py-2 rounded-full parchment-subcard font-bold" @click="officialAction('befriend')">厚礼结交 50两</button>
-        <button class="py-2 rounded-full bg-amber-700 text-white font-bold" @click="officialAction('perk')">请托专属职权</button>
+        <button class="py-2 rounded-full bg-amber-700 text-white font-bold disabled:opacity-55"
+          :disabled="!canUseOfficialPerk" @click="officialAction('perk')">{{ courtPetitionCooling ? '前朝请托冷却中' : '请托专属职权' }}</button>
         <button class="py-2 rounded-full parchment-subcard font-bold" @click="officialAction('investigate')">
           {{ official.dirtFound ? '亮把柄胁迫 (+18交情)' : '暗查贪腐把柄' }}
         </button>
         <button class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-50"
-          :disabled="!canBorrowImpeachment" @click="officialAction('impeach')">
+          :disabled="!canBorrowImpeachment || courtPetitionCooling" @click="officialAction('impeach')">
           {{ canBorrowImpeachment ? '借刀朝堂参劾' : '参劾需妃位及交情 / 把柄' }}
         </button>
         <button
@@ -645,10 +635,10 @@ function adoptOtherHeir() {
       <div v-if="palaceSv.id === 'ps_lidequan'" class="parchment-subcard rounded-2xl p-3 space-y-2 border border-[#B68938]/50">
         <div class="font-bold sheet-gold">乾清宫大总管专属双机制</div>
         <button class="w-full py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="palaceSvAction('li_mood')">
-          探听圣意与龙颜喜怒 (-1AP · 30两 · 通传必顺/疑心-8/降暴戾)
+          探听圣意与龙颜喜怒 (-1AP · 30两 · 提高通传机会)
         </button>
         <button class="w-full py-2 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="palaceSvAction('li_whisper')">
-          御前巧言上眼药 (-1AP · 须收买度≥65，否则反噬告密!)
+          御前巧言上眼药 (-1AP · 须收买度≥65，可能被御前驳回)
         </button>
       </div>
     </div>

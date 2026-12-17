@@ -3,6 +3,8 @@ import { computed, ref } from 'vue';
 import { X } from 'lucide-vue-next';
 import { getBgUrl, getHeadUrl, getSpriteUrl } from '@/data/assets';
 import { MAP_LOCATIONS } from '@/data/map';
+import { actionOnCooldown, isActiveConsort } from '@/engine/actionLimits';
+import { audienceBlock } from '@/engine/imperialAudience';
 import { empressSelectionBlock, hasCourtAlly } from '@/engine/palaceAccess';
 import { useGameStore } from '@/stores/gameStore';
 
@@ -11,32 +13,21 @@ const sheet = computed(() => store.activeSheet!);
 const selectionBlock = computed(() => empressSelectionBlock(store.state));
 const courtAlly = computed(() => hasCourtAlly(store.state));
 
-// --- 养心殿通传门禁 ---
-const yangxinRate = computed(() => store.calcYangxinPassRate(0));
+const yangxinBlock = computed(() => audienceBlock(store.state));
+const yangxinRate = computed(() => store.calcYangxinPassRate());
 const soupRate = computed(() => store.calcYangxinPassRate(14));
+const courtRivals = computed(() => store.state.npcs.filter((npc) => isActiveConsort(store.state, npc)));
+const accusationTarget = ref('');
+const accusationCooling = computed(() => actionOnCooldown(store.state, 'imperial-accusation'));
 
 function bribeYangxin() {
+  if (yangxinBlock.value) return store.showToast(yangxinBlock.value);
   if (store.state.consort.yangxinBribed) return store.showToast('本旬已打点过御前总管');
   if (store.state.pc.silver < 50) return store.showToast('打点御前总管需银 50 两');
   store.state.pc.silver -= 50;
   store.state.consort.yangxinBribed = true;
   store.sfx('click');
-  store.showToast('已打点养心殿总管太监（本旬通传率 +30%）');
-}
-
-function tryEnterYangxin(withSoup = false) {
-  if (withSoup && store.state.pc.silver < 35) return store.showToast('备御膳参汤需银 35 两');
-  if (!store.consumeAp(1)) return;
-  if (withSoup) store.state.pc.silver -= 35;
-  const rate = withSoup ? soupRate.value : yangxinRate.value;
-  if (Math.random() * 100 < rate) {
-    store.closeSheet();
-    store.triggerTheater('emperor_tea');
-  } else {
-    store.applyPcFx({ mood: -4 });
-    store.sfx('warn');
-    store.showToast(`养心殿前候驾未得通传（本次成功率 ${rate}%），只得先行回宫`);
-  }
+  store.showToast('已打点御前总管，本旬通传机会提高。');
 }
 
 // --- 出宫门禁 ---
@@ -78,6 +69,9 @@ function requestOuterPass(method: 'edict' | 'bribe' | 'sneak') {
 // --- 京城外城四坊枢纽 ---
 const outerLoc = computed(() => MAP_LOCATIONS.find((l) => l.id === sheet.value.props?.locId) || MAP_LOCATIONS[10]);
 
+const pawnItem = computed(() => store.state.items.find((item) => item.cat === '礼品教具' && item.qty > 0));
+const pawnValue = computed(() => pawnItem.value ? Math.floor(pawnItem.value.price * 0.5) : 0);
+
 function outerHubAction(kind: string) {
   if (!store.hasSafeOuterPass().ok) return store.openSheet('palace_exit', { targetLocId: outerLoc.value.id });
   if (kind === 'casino') return store.openSheet('casino');
@@ -89,33 +83,43 @@ function outerHubAction(kind: string) {
     store.syncBgForTab('room');
     return;
   }
-  if (!store.consumeAp(1)) return;
+  if (kind === 'pawn' && !pawnItem.value) return store.showToast('当铺只收行囊里可典当的礼品教具。');
+  if (kind === 'sponsor_scholars' && store.state.pc.silver < 80) return store.showToast('资助寒门学子需银 80 两。');
+  if (kind === 'villa_audit' && !store.state.estate.shops.some((shop) => shop.owned && shop.status !== 'closed')) {
+    return store.showToast('须有营业中的暗庄才能整理账册。');
+  }
+  if (kind === 'villa_audit' && store.state.estate.auditRisk <= 0) return store.showToast('账目清晰，无须登门理账。');
+  if (!store.startTimedAction(`outing:${kind}`, kind === 'sponsor_scholars' ? 6 : 3)) return;
   if (kind === 'pawn') {
-    store.applyPcFx({ silver: 160, prestige: -2 });
+    const item = pawnItem.value!;
+    const value = pawnValue.value;
+    item.qty--;
+    store.applyPcFx({ silver: value });
     store.sfx('reward');
-    store.showToast('在匿名当铺典当旧藏，急筹现银 +160 两！');
+    store.showToast(`典当「${item.name}」一件，得银 ${value} 两。`);
   } else if (kind === 'actor') {
-    const a = store.state.npcs.find((n) => n.id === 'rom_actor');
-    if (a) { a.unlocked = true; a.bond = Math.min(100, a.bond + 10); }
-    store.applyPcFx({ cunning: 4, mood: 5 });
-    store.sfx('reward');
-    store.showToast('拜访梨园魁首柳惊鸿，习易容妙术（柳惊鸿羁绊+10 · 心计+4）');
-  } else if (kind === 'sponsor_scholars') {
-    if (store.state.pc.silver < 80) {
-      store.state.ap = Math.min(store.state.maxAp, store.state.ap + 1);
-      return store.showToast('资助寒门学子需银 80 两');
+    const actor = store.state.npcs.find((npc) => npc.id === 'rom_actor');
+    if (actor) {
+      actor.unlocked = true;
+      actor.bond = Math.min(100, actor.bond + 5);
     }
+    store.applyPcFx({ cunning: 2, mood: 3 });
+    store.sfx('reward');
+    store.showToast('拜访梨园魁首柳惊鸿，习得几分易容妙术。');
+  } else if (kind === 'sponsor_scholars') {
     store.state.pc.silver -= 80;
-    const m = store.state.npcs.find((n) => n.id === 'rom_minister');
-    if (m) { m.unlocked = true; m.bond = Math.min(100, m.bond + 12); }
-    store.applyPcFx({ popularity: 12, prestige: 6 });
+    const minister = store.state.npcs.find((npc) => npc.id === 'rom_minister');
+    if (minister) {
+      minister.unlocked = true;
+      minister.bond = Math.min(100, minister.bond + 5);
+    }
+    store.applyPcFx({ popularity: 5, prestige: 2 });
     store.sfx('reward');
-    store.showToast('匿名资助青云书院寒门举子，民望+12、裴清晏羁绊+12！');
+    store.showToast('匿名资助寒门举子，善名渐渐传开。');
   } else if (kind === 'villa_audit') {
-    store.state.estate.auditRisk = Math.max(0, store.state.estate.auditRisk - 22);
-    store.applyPcFx({ silver: 90, cunning: 4 });
+    store.state.estate.auditRisk = Math.max(0, store.state.estate.auditRisk - 12);
     store.sfx('reward');
-    store.showToast('亲赴城郊别院抹平暗账痕印（查账风险-22% · 提现 90两）');
+    store.showToast(`城郊别院账册已整清，查账风险降至 ${store.state.estate.auditRisk}%。`);
   } else if (kind === 'villa_prince') {
     store.closeSheet();
     store.triggerTheater('prince_villa');
@@ -123,33 +127,33 @@ function outerHubAction(kind: string) {
 }
 
 // --- 醉月画舫 ---
-const brothelRivals = computed(() => store.state.npcs.filter((n) => n.group === 'harem' && n.unlocked));
+const brothelRivals = computed(() => store.state.npcs.filter((npc) => isActiveConsort(store.state, npc)));
 function brothelAction(act: 'dirt' | 'wash' | 'rumor', rivalId?: string) {
   if (!store.hasSafeOuterPass().ok) return store.openSheet('palace_exit', { targetLocId: 'loc_blackmarket' });
   if (act === 'dirt') {
+    const target = brothelRivals.value.find((npc) => npc.id === rivalId && !npc.dirtHeld)
+      ?? (rivalId ? undefined : brothelRivals.value.find((npc) => !npc.dirtHeld));
+    if (!target) return store.showToast('这次没有新的实锤可以买。');
     if (store.state.pc.silver < 90) return store.showToast('套取实锤把柄需银 90 两');
+    if (!store.startTimedAction('brothel-dirt', 3)) return;
     store.state.pc.silver -= 90;
-    const target = store.state.npcs.find((n) => n.id === rivalId) || brothelRivals.value.find((n) => !n.dirtHeld);
-    if (target) {
-      target.dirtHeld = true;
-      store.applyPcFx({ cunning: 5 });
-      store.sfx('reward');
-      store.showToast(`在醉月画舫重金买到「${target.name}」的实锤把柄！`);
-    } else {
-      store.applyPcFx({ cunning: 6 });
-      store.sfx('reward');
-      store.showToast('听得诸多前朝秘辛，心计+6');
-    }
+    target.dirtHeld = true;
+    store.applyPcFx({ cunning: 2 });
+    store.sfx('reward');
+    store.showToast(`在醉月画舫重金买到「${target.name}」的实锤把柄！`);
   } else if (act === 'wash') {
     if (store.state.pc.silver < 110) return store.showToast('花银洗白疑心需 110 两');
+    if (!store.startTimedAction('brothel-wash', 3)) return;
     store.state.pc.silver -= 110;
     store.applyPcFx({ suspicion: -14, maskCrack: -10 });
     store.sfx('reward');
     store.showToast('买通三教九流平息不利传言，忌惮-14、破绽-10！');
   } else {
     if (store.state.pc.silver < 70) return store.showToast('编排政敌风流谣言需银 70 两');
-    store.state.pc.silver -= 70;
     const foe = brothelRivals.value[0];
+    if (!foe) return store.showToast('当前没有可作为流言对象的妃嫔。');
+    if (!store.startTimedAction('brothel-rumor', 3)) return;
+    store.state.pc.silver -= 70;
     store.state.rumors.unshift({
       id: `r_${Date.now()}`,
       target: foe?.name || '政敌',
@@ -157,7 +161,7 @@ function brothelAction(act: 'dirt' | 'wash' | 'rumor', rivalId?: string) {
       spread: 66,
       cred: 70
     });
-    store.applyPcFx({ prestige: 4, cunning: 4 });
+    store.applyPcFx({ cunning: 1, suspicion: 2 });
     store.sfx('reward');
     store.showToast('画舫流言迅速发酵，政敌声誉受损！');
   }
@@ -223,17 +227,19 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
       <span class="font-serif-cn font-bold text-base">养心殿前 · 御前通传门禁</span>
       <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
     </div>
-    <div class="p-4 space-y-3 text-xs">
+    <div class="p-4 space-y-3 text-xs overflow-y-auto thin-scroll">
+      <p v-if="yangxinBlock" role="status" class="sheet-muted">{{ yangxinBlock }}</p>
+      <fieldset :disabled="!!yangxinBlock" class="contents">
       <div class="parchment-subcard rounded-2xl p-3 space-y-1">
         <div class="font-bold">当前位分：{{ store.currentRank.name }} · 圣宠 {{ store.state.pc.favor }} · 忌惮 {{ store.state.pc.suspicion }}</div>
         <div class="sheet-muted">
           直接递牌通传成功率：<b class="sheet-jade">{{ yangxinRate }}%</b> ｜ 携参汤求见：<b class="sheet-gold">{{ soupRate }}%</b>
         </div>
       </div>
-      <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="tryEnterYangxin(false)">
+      <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.tryImperialAudience()">
         递牌求见圣驾（通传率 {{ yangxinRate }}% · -1 AP）
       </button>
-      <button class="w-full py-2.5 rounded-full bg-amber-700 text-white font-bold" @click="tryEnterYangxin(true)">
+      <button class="w-full py-2.5 rounded-full bg-amber-700 text-white font-bold" @click="store.tryImperialAudience(true)">
         亲捧御膳参汤候驾（35两 · 通传率 {{ soupRate }}% · -1 AP）
       </button>
       <button
@@ -241,8 +247,40 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
         :class="store.state.consort.yangxinBribed ? 'opacity-50' : ''"
         @click="bribeYangxin"
       >
-        {{ store.state.consort.yangxinBribed ? '本旬已打点总管 (+30%生效中)' : '暗中打点御前总管 50两（本旬通传 +30%）' }}
+        {{ store.state.consort.yangxinBribed ? '本旬已打点总管' : '暗中打点御前总管（50 两）' }}
       </button>
+      </fieldset>
+    </div>
+  </template>
+
+  <template v-else-if="sheet.name === 'imperial_audience'">
+    <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between shrink-0">
+      <span class="font-serif-cn font-bold text-base">养心殿 · 御前奏对</span>
+      <button class="p-1" aria-label="告退" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+    </div>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <p class="sheet-muted">{{ store.state.emp.name }}放下手里的奏折，等你开口。</p>
+      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('tea')">奉茶问安</button>
+      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('counsel')">借奏对为圣上分忧</button>
+      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.replyToEmperor('family')">替母族求情</button>
+      <button v-if="store.emperorChapterAvailable()" class="w-full py-2 rounded-full parchment-subcard font-bold"
+        @click="store.romanceDate('emperor')">与圣上叙话</button>
+      <div v-if="courtRivals.length" class="parchment-subcard rounded-2xl p-3 space-y-2">
+        <label for="imperial-rival" class="font-bold">给其他妃嫔上眼药</label>
+        <select id="imperial-rival" v-model="accusationTarget" :disabled="accusationCooling"
+          class="block w-full parchment-subcard border border-[var(--sheet-border)] rounded-lg px-2 py-1.5">
+          <option disabled value="">选择妃嫔</option>
+          <option v-for="npc in courtRivals" :key="npc.id" :value="npc.id">
+            {{ npc.name }}{{ npc.dirtHeld && !store.state.consort.reportedDirt.includes(npc.id) ? ' · 手中有把柄' : '' }}
+          </option>
+        </select>
+        <button :disabled="!accusationTarget || accusationCooling"
+          class="w-full py-2 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold disabled:opacity-45"
+          @click="store.reportConsortToEmperor(accusationTarget)">
+          {{ accusationCooling ? '近三旬已在御前递过话' : '向圣上进言' }}
+        </button>
+        <p class="sheet-muted">言之无据容易招来忌惮。有实证时，御前更可能采信。</p>
+      </div>
     </div>
   </template>
 
@@ -290,16 +328,16 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
           夜访醉月画舫（买把柄 / 洗白疑心）
         </button>
         <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" @click="outerHubAction('pawn')">
-          匿名当铺典当急筹 (+160两 · -1AP)
+          {{ pawnItem ? `典当${pawnItem.name}，得银 ${pawnValue} 两` : '匿名当铺 · 暂无可典当物品' }}
         </button>
         <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" @click="outerHubAction('actor')">
           梨园后台访名伶柳惊鸿 (-1AP)
         </button>
         <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" @click="outerHubAction('sponsor_scholars')">
-          青云书院资助寒门 (80两 · 民望+12)
+          青云书院资助寒门（80 两）
         </button>
         <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" @click="outerHubAction('villa_audit')">
-          城郊别院现场平账 (风险-22% · +90两)
+          城郊别院整理暗庄账目
         </button>
         <button class="py-2.5 px-3 rounded-2xl parchment-subcard font-bold" @click="outerHubAction('villa_prince')">
           别院密室会靖安王 & 赫连烬
@@ -320,8 +358,8 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
         <div class="text-[10.5px] sheet-muted mt-0.5">欠款 ≥ 800 两且查账风险爆表将触发「债台高筑 · 抄没入狱」结局！</div>
       </div>
       <div class="grid grid-cols-2 gap-2">
-        <button class="py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.handleCasinoPlay('big', 50)">押大小 50两 (1:1)</button>
-        <button class="py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.handleCasinoPlay('big', 120)">豪赌押大小 120两</button>
+        <button class="py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.handleCasinoPlay('big', 50)">押大 50 两（非围骰 11 点起）</button>
+        <button class="py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.handleCasinoPlay('big', 120)">押大 120 两</button>
         <button class="py-2.5 rounded-full bg-amber-700 text-white font-bold" @click="store.handleCasinoPlay('triple', 80)">押豹子围骰 80两 (1:6)</button>
         <button class="py-2.5 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="store.handleCasinoPlay('cheat', 100)">听骰出老千 100两 (心计检定)</button>
       </div>

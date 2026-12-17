@@ -124,7 +124,9 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <template v-if="isLast">
+      <button v-if="isLast && !vn.choices.length"
+        class="self-end px-3.5 py-1 rounded-full cream-card text-xs font-semibold" @click="closeTheater">离开</button>
+      <template v-else-if="isLast">
         <div class="grid gap-2" :class="store.isPcMode ? 'grid-cols-3' : 'grid-cols-1'">
           <button
             v-for="(c, i) in vn.choices"
