@@ -7,6 +7,7 @@ import ChamberSheets from './sheets/ChamberSheets.vue';
 import EndgameSheets from './sheets/EndgameSheets.vue';
 import MapEventSheets from './sheets/MapEventSheets.vue';
 import PalaceAffairs from './PalaceAffairs.vue';
+import GameplayTutorial from './GameplayTutorial.vue';
 
 const store = useGameStore();
 const sheet = computed(() => store.activeSheet);
@@ -86,10 +87,12 @@ function onBackdropClick(e: MouseEvent) {
   >
     <div
       id="sheet-box"
-      class="w-full max-w-[540px] max-h-[86%] rounded-[26px] flex flex-col overflow-hidden anim-sheet"
+      class="w-full max-h-[86%] rounded-[26px] flex flex-col overflow-hidden anim-sheet"
+      :style="sheet.name === 'gameplay_tutorial' ? { maxWidth: '960px', height: 'min(86dvh, 810px)' } : { maxWidth: '540px' }"
       :class="sheet.modern ? 'modern-sheet shadow-2xl' : 'parchment-sheet'"
     >
-      <PalaceAffairs v-if="sheet.name === 'palace_affairs'" />
+      <GameplayTutorial v-if="sheet.name === 'gameplay_tutorial'" />
+      <PalaceAffairs v-else-if="sheet.name === 'palace_affairs'" />
       <ChamberSheets v-else-if="chamberSet.has(sheet.name)" />
       <ArchiveSheets v-else-if="archiveSet.has(sheet.name)" />
       <MapEventSheets v-else-if="mapEventSet.has(sheet.name)" />

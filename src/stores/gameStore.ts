@@ -135,6 +135,7 @@ import type {
 } from '@/types/game';
 
 export type SheetName =
+  | 'gameplay_tutorial'
   | 'palace_affairs'
   | 'chamber_daily'
   | 'poetry_quiz'
@@ -460,6 +461,7 @@ export const useGameStore = defineStore('game', () => {
     }
     if (name === 'npc_detail' && !state.npcs.some((npc) => npc.id === props.npcId && npc.unlocked)) return;
     if (state.terminal && name !== 'ending_settlement' && name !== 'ng_plus' &&
+      !(name === 'gameplay_tutorial' && (state.tab === 'settings' || state.tab === 'title')) &&
       !(name === 'import_json' && (state.tab === 'load' || state.tab === 'settings'))) return;
     if (name === 'appease') {
       const npc = state.npcs.find((person) => person.id === props.npcId);
@@ -483,7 +485,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function closeSheet() {
-    if (state.terminal && activeSheet.value?.name !== 'import_json') {
+    if (state.terminal && !['import_json','gameplay_tutorial'].includes(activeSheet.value?.name ?? '')) {
       resumeTerminal();
       return;
     }
