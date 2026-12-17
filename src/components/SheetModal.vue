@@ -88,8 +88,8 @@ function onBackdropClick(e: MouseEvent) {
     <div
       id="sheet-box"
       class="w-full max-h-[86%] rounded-[26px] flex flex-col overflow-hidden anim-sheet"
-      :style="sheet.name === 'gameplay_tutorial' ? { maxWidth: '960px', height: 'min(86dvh, 810px)' } : { maxWidth: '540px' }"
-      :class="sheet.modern ? 'modern-sheet shadow-2xl' : 'parchment-sheet'"
+      :style="sheet.name === 'gameplay_tutorial' ? { maxWidth: '960px', height: 'min(86dvh, 810px)' } : sheet.name==='palace_affairs' ? { maxWidth:'540px', height:'min(84dvh, 740px)' } : { maxWidth: '540px' }"
+      :class="[sheet.modern ? 'modern-sheet shadow-2xl' : 'parchment-sheet',{'affairs-sheet':sheet.name==='palace_affairs'}]"
     >
       <GameplayTutorial v-if="sheet.name === 'gameplay_tutorial'" />
       <PalaceAffairs v-else-if="sheet.name === 'palace_affairs'" />
@@ -104,3 +104,7 @@ function onBackdropClick(e: MouseEvent) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.affairs-sheet { container-type:inline-size;container-name:affairs; }
+</style>

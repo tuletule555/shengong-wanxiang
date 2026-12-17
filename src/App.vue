@@ -34,6 +34,13 @@ const bgSrc = computed(() => {
   }
   return getBgUrl(store.bgKey);
 });
+// WebKit may paint the home-indicator strip from the root canvas rather than
+// an absolutely positioned image inside the game shell. Keep both in sync.
+watch(() => [bgSrc.value,store.bgHidden,store.state.theaterOpen,store.state.vn?.bgKey] as const, () => {
+  const source=store.state.theaterOpen&&store.state.vn?.bgKey?getBgUrl(store.state.vn.bgKey):bgSrc.value;
+  document.documentElement.style.setProperty('--immersive-scene',store.bgHidden?'none':
+    `linear-gradient(180deg,rgba(16,24,22,.2),rgba(14,22,20,.5)),url("${source}")`);
+}, {immediate:true});
 
 function onResize() {
   store.windowWidth = window.innerWidth;

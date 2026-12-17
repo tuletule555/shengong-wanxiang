@@ -3,7 +3,7 @@ import { maskWait, maskTrade, changeMask } from '@/engine/appearances';
 import { answerTablet, tabletRival } from '@/engine/imperialAudience';
 import { monthlyAllowance } from '@/engine/economy';
 import { promotionRequirements, seniorRankSupport } from '@/engine/palaceAccess';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { X } from 'lucide-vue-next';
 import { getHeadUrl } from '@/data/assets';
 import { EMP_PERSONALITIES, LOOKS, ORIGINS, PC_PERSONALITIES, TRAITS } from '@/data/creation';
@@ -32,6 +32,9 @@ const verdictBlock = computed(() => courtDraftVerdictBlock(store.state));
 const deposeBlock = computed(() => deposeQueenBlock(store.state));
 const selectionBlock = computed(() => empressSelectionBlock(store.state));
 const wardrobeSub = ref<'looks' | 'outfits'>('looks');
+const pendingMaskId = ref('');
+const pendingMask = computed(() => MASKS.find(m=>m.id===pendingMaskId.value));
+watch(() => sheet.value?.name, () => { pendingMaskId.value=''; });
 
 const invCats = ['全部', '调香养颜', '医理子嗣', '毒药秘药', '解药急救', '礼品教具', '做局嫁祸', '情报出宫', '绝版终局'];
 const ownedItems = computed(() => store.state.items.filter((it) => it.qty > 0));
@@ -131,6 +134,13 @@ function curePregnancyPoison() {
 }
 
 function equipMask(id: string) {
+  if(store.state.crisis.active||maskWait(store.state)||store.state.pc.maskId===id)return;
+  pendingMaskId.value=id;
+  store.sfx('click');
+}
+function confirmMask() {
+  const id=pendingMaskId.value;
+  pendingMaskId.value='';
   if (!changeMask(store.state, id)) return;
   store.sfx('click');
   store.showToast(`已切换社交假面为「${MASKS.find((m) => m.id === id)?.name}」`);
@@ -566,7 +576,17 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
         </button>
       </div>
       <p class="sheet-muted">{{ store.state.crisis.active ? '御前大案未结，暂不可换面。' : maskWait(store.state) ? '还须 ' + maskWait(store.state) + ' 旬方可换面' : '换面后须等一年（36 旬）才可再换。修复不受此限。' }}</p>
-      <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
+      <section v-if="pendingMask" role="alertdialog" aria-labelledby="mask-confirm-title" aria-describedby="mask-confirm-description" class="parchment-subcard rounded-2xl p-4 space-y-3">
+        <h3 id="mask-confirm-title" class="font-serif-cn font-bold text-base">确认换作「{{ pendingMask.name }}」？</h3>
+        <p id="mask-confirm-description">当前为「{{ store.currentMask.name }}」。确认后一年（36旬）内不能再次切换，修复人设仍可使用。</p>
+        <p class="sheet-muted">{{ MASK_EFFECTS[pendingMask.id]?.label || pendingMask.desc }}</p>
+        <p class="sheet-jade">{{ maskTrade(pendingMask.id) }}</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button autofocus class="py-3 rounded-xl parchment-subcard font-bold" @click="pendingMaskId=''">暂不切换</button>
+          <button class="py-3 rounded-xl bg-[#1E423A] text-[#FBF4E4] font-bold" @click="confirmMask">确认切换</button>
+        </div>
+      </section>
+      <div v-else class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
         <button
           v-for="m in MASKS"
           :key="m.id"

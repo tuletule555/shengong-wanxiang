@@ -386,6 +386,7 @@ export interface RumorEntry {
 }
 
 export interface SetupDraft {
+  /** Legacy preset field; the fate is now rolled during creation. */
   dowagerFate?: 'random' | 'alive' | 'deceased';
   dowagerAlive?: boolean;
   pcName: string;

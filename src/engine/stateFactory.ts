@@ -192,7 +192,7 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
       empPersId: 'emp_suspicious',
       dowagerAge: 46,
       dowagerFate: 'random',
-      dowagerAlive: true,
+      dowagerAlive: undefined,
       dowagerPersId: 'dowager_iron'
     },
     pc: {

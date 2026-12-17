@@ -1,4 +1,5 @@
 import { regencyScene } from '@/engine/succession';
+import { rollDowagerDestiny } from '@/engine/names';
 import { dowagerAlive, recreatedLines, syncDowager, worldText } from '@/engine/worldIdentity';
 import { adaptFixedEvent } from '@/engine/worldEvents';
 import { banquetScene, canonicalPerson, chooseBanquet, ensurePalaceLife, startBanquet, tickPalaceLife, breakPact, lifeBadge, petitionAction } from '@/engine/palaceLife';
@@ -794,6 +795,7 @@ export const useGameStore = defineStore('game', () => {
     const p = creationPresets.value.find((x) => x.id === presetId);
     if (!p) return;
     state.setupDraft = deepClone(p.draft);
+    rollDowagerDestiny(state.setupDraft);
     closeSheet();
     sfx('reward');
     showToast(`已载入开局预设「${p.name}」`);
@@ -811,6 +813,7 @@ export const useGameStore = defineStore('game', () => {
     genesisStatus.value='idle';
     sfx('advance');
     const d = state.setupDraft;
+    if(d.dowagerAlive===undefined)rollDowagerDestiny(d);
     const og = ORIGINS.find((o) => o.id === d.originId) || ORIGINS[0];
     const empPers = EMP_PERSONALITIES.find((p) => p.id === d.empPersId) || EMP_PERSONALITIES[0];
     const fresh = createInitialGameState(state.settings);
@@ -853,7 +856,7 @@ export const useGameStore = defineStore('game', () => {
     state.dowager = {
       ...state.dowager,
       age: d.dowagerAge,
-      alive: d.dowagerFate === 'deceased' ? false : d.dowagerFate === 'alive' ? true : d.dowagerAlive !== false,
+      alive: d.dowagerAlive !== false,
       persId: d.dowagerPersId
     };
     syncDowager(state);
