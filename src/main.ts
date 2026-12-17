@@ -4,11 +4,14 @@ import 'virtual:uno.css';
 import './styles/theme.css';
 import App from './App.vue';
 import { initializeDisplayMode } from './services/displayMode';
+import { initPersistence } from './services/persistence';
 
 initializeDisplayMode();
-const app = createApp(App);
-app.use(createPinia());
-app.mount('#app');
+void initPersistence().finally(() => {
+  const app = createApp(App);
+  app.use(createPinia());
+  app.mount('#app');
+});
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   const worker = new URL(import.meta.env.BASE_URL + 'sw.js', document.baseURI);

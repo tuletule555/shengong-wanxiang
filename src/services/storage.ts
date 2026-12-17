@@ -7,6 +7,7 @@ import type {
 } from '@/types/game';
 import { computeRunAchievements } from '@/engine/progression';
 import { RANKS } from '@/data/items';
+import { persistGet, persistSet } from '@/services/persistence';
 
 export const STORE_SETTINGS = 'sgwx_v2_settings';
 export const STORE_SAVES = 'sgwx_v2_saves';
@@ -15,8 +16,7 @@ export const STORE_HISTORY = 'sgwx_dynasty_history_v1';
 
 export function safeGet<T>(key: string, fallback: T): T {
   try {
-    if (typeof localStorage === 'undefined') return fallback;
-    const raw = localStorage.getItem(key);
+    const raw = persistGet(key);
     return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
     return fallback;
@@ -25,10 +25,9 @@ export function safeGet<T>(key: string, fallback: T): T {
 
 export function safeSet(key: string, value: unknown): void {
   try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(key, JSON.stringify(value));
+    persistSet(key, JSON.stringify(value));
   } catch {
-    // ignore quota errors
+    // ignore serialization errors
   }
 }
 
@@ -64,9 +63,7 @@ export function loadSavesMap(): SavesMap {
 
 export function persistSavesMap(map: SavesMap): boolean {
   try {
-    if (typeof localStorage === 'undefined') return false;
-    localStorage.setItem(STORE_SAVES, JSON.stringify(map));
-    return true;
+    return persistSet(STORE_SAVES, JSON.stringify(map));
   } catch {
     return false;
   }

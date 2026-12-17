@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MIN_PASSPHRASE, exportApiBackup, exportFullBackup, importFullBackup, inspectBackup, readApiBackup } from '@/services/backup';
 import { computed, ref } from 'vue';
 import { BookOpen, Compass, ChevronLeft, ChevronRight, Cpu, Crown, Download, LogOut, Maximize, Minimize, Palette, Play, Save, ScrollText, SlidersHorizontal } from 'lucide-vue-next';
 import { GUIDE_CHAPTERS } from '@/data/gameplayGuide';
@@ -141,6 +142,88 @@ function downloadSave() {
   a.click();
   URL.revokeObjectURL(a.href);
   store.showToast('已导出 JSON 存档');
+}
+
+
+// --- 一键导出 / 导入（全部数据与 API 配置） ---
+const importMode = ref<'full' | 'api'>('full');
+const backupInput = ref<HTMLInputElement | null>(null);
+
+function saveTextFile(text: string, name: string) {
+  const blob = new Blob([text], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function stamp() {
+  const d = new Date();
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+}
+function askPass(msg: string): string | null {
+  const v = window.prompt(msg);
+  return v === null ? null : v;
+}
+async function exportAllData() {
+  const pass = askPass(`设置备份密码（至少 ${MIN_PASSPHRASE} 位，含 API Key 一并加密）。\n留空则导出不含 API Key 的明文备份：`);
+  if (pass === null) return;
+  try {
+    const text = await exportFullBackup(pass || undefined);
+    saveTextFile(text, `shengong_backup_${stamp()}${pass ? '_enc' : ''}.json`);
+    store.showToast(pass ? '已导出加密的全部数据' : '已导出全部数据（不含 API Key）');
+  } catch (e) {
+    store.showToast((e as Error).message);
+  }
+}
+async function exportApiData() {
+  if (!store.state.settings.apiProfiles.length) return store.showToast('还没有 API 配置可导出');
+  const pass = askPass(`API 配置含密钥，必须加密。请设置密码（至少 ${MIN_PASSPHRASE} 位）：`);
+  if (!pass) return;
+  try {
+    const text = await exportApiBackup(store.state.settings, pass);
+    saveTextFile(text, `shengong_api_${stamp()}_enc.json`);
+    store.showToast('已导出加密的 API 配置');
+  } catch (e) {
+    store.showToast((e as Error).message);
+  }
+}
+function pickBackup(mode: 'full' | 'api') {
+  importMode.value = mode;
+  backupInput.value?.click();
+}
+async function onBackupFile(ev: Event) {
+  const input = ev.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const info = inspectBackup(text);
+    if (info.kind !== importMode.value) {
+      return store.showToast(info.kind === 'api' ? '这是 API 配置备份，请在「AI 模型与 API 接口」里导入' : '这是完整数据备份，请在「存档管理」里导入');
+    }
+    const pass = info.encrypted ? askPass('请输入备份密码：') || undefined : undefined;
+    if (info.encrypted && !pass) return;
+    if (info.kind === 'full') {
+      if (!window.confirm('导入将覆盖本机现有的存档、设置与图鉴，确定继续？')) return;
+      const n = await importFullBackup(text, pass);
+      store.showToast(`已导入 ${n} 项数据，即将刷新…`);
+      window.setTimeout(() => window.location.reload(), 900);
+    } else {
+      const data = await readApiBackup(text, pass);
+      const cur = [...store.state.settings.apiProfiles];
+      for (const p of data.apiProfiles) {
+        const i = cur.findIndex((x) => x.id === p.id);
+        if (i >= 0) cur[i] = p;
+        else cur.push(p);
+      }
+      store.updateSettings({ apiProfiles: cur, activeApiId: data.activeApiId || cur[0]?.id || '' });
+      store.showToast(`已导入 ${data.apiProfiles.length} 个 API 配置`);
+    }
+  } catch (e) {
+    store.showToast((e as Error).message);
+  }
 }
 
 function startAddProvider(providerId: string) {
@@ -308,6 +391,15 @@ const slotDefs: { key: keyof SavesMap; title: string }[] = [
               </div>
             </div>
 
+            <div class="modern-card rounded-2xl p-4 space-y-2">
+              <div class="font-serif-cn font-bold text-sm">全部数据备份（换设备 / 重装主屏时用）</div>
+              <div class="text-[11px] modern-sub">含全部存档槽、设置、创角预设、王朝历史与图鉴。设密码则整体加密（包含 API Key）；不设密码则不含 API Key。</div>
+              <div class="grid grid-cols-2 gap-2">
+                <button class="py-2 rounded-xl modern-btn-soft font-semibold" @click="exportAllData">一键导出</button>
+                <button class="py-2 rounded-xl modern-btn-primary font-semibold" @click="pickBackup('full')">一键导入</button>
+              </div>
+            </div>
+
             <div class="grid grid-cols-2 gap-2">
               <button class="py-2.5 rounded-xl modern-card font-semibold" @click="store.setTab('title')">返回游戏首页</button>
               <button class="py-2.5 rounded-xl modern-btn-danger font-semibold" @click="store.resetAllSaves()">清空全部存档</button>
@@ -442,6 +534,12 @@ const slotDefs: { key: keyof SavesMap; title: string }[] = [
                 配置 API Key 后，剧场「自由嘴炮」将实时注入当前位分/圣宠/假面/暴戾状态 JSON 调用大模型并启用 [-15, +15] 数值护栏；未配置或网络超时自动无缝降级为本地规则引擎。
               </div>
 
+              <div class="grid grid-cols-2 gap-2">
+                <button class="py-2 rounded-xl modern-btn-soft font-semibold" @click="exportApiData">加密导出 API 配置</button>
+                <button class="py-2 rounded-xl modern-btn-primary font-semibold" @click="pickBackup('api')">导入 API 配置</button>
+              </div>
+              <div class="text-[11px] modern-sub">导出文件使用 AES-256-GCM 加密（PBKDF2 派生密钥），密码丢失无法找回。</div>
+
               <!-- 已配置的档案 -->
               <div class="space-y-2">
                 <div
@@ -551,6 +649,7 @@ const slotDefs: { key: keyof SavesMap; title: string }[] = [
       </div>
     </footer>
   </div>
+  <input ref="backupInput" type="file" accept="application/json,.json" class="hidden" @change="onBackupFile" />
 </template>
 
 <style scoped>
