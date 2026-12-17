@@ -120,7 +120,7 @@ export function addMaskCrack(state: GameState, delta: number, reason = ''): Mask
   state.pc.maskCrack = Math.min(100, prev + inc);
   if (prev < 85 && state.pc.maskCrack >= 85) {
     state.pc.suspicion = Math.min(1000, (state.pc.suspicion ?? 0) + 120);
-    state.pc.prestige = Math.max(0, (state.pc.prestige ?? 0) - 8);
+    state.pc.prestige = afterEffect('prestige', state.pc.prestige ?? 0, -8);
     state.chronicles.unshift({
       date: `${state.era}${state.year}年·${state.month}月`,
       title: '人设崩塌 · 假面彻底碎裂',

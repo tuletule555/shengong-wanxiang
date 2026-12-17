@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { afterEffect } from '@/engine/scores';
 import { breakPact } from '@/engine/palaceLife';
 import { getHeadUrl } from '@/data/assets';
 import { FIXED_ANNUAL_EVENTS } from '@/data/events';
@@ -45,7 +46,7 @@ const schemeRates = computed(() => {
     18,
     Math.min(
       95,
-      36 + Math.round(store.state.pc.cunning * 0.04) + Math.round((actor?.clever || 70) * 0.22) + mm.scSucc
+      36 + Math.round(store.state.pc.cunning * 0.04) + Math.round((actor?.clever ?? 70) * 0.22) + mm.scSucc
     )
   );
   const exp = Math.max(
@@ -76,7 +77,7 @@ function executeScheme() {
   if (hit) {
     target.hostility = Math.min(1000, (target.hostility ?? 300) + 180);
     const profile = store.state.court.actors[target.id]?.profile;
-    if (profile) profile.favor = Math.max(0, profile.favor - 5);
+    if (profile) profile.favor = afterEffect('favor', profile.favor, -5);
     store.applyPcFx({ cunning: 2, ruthless: 3, prestige: 2 });
     store.addChronicle(`暗中动用「${item.name}」对「${target.name}」设局得手，令其失势于御前。`, '深宫做局得手');
     store.sfx('reward');

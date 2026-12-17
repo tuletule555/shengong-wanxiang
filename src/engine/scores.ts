@@ -1,4 +1,6 @@
 // 效果表用基础点。恢复、风险和伤害保持比例，长期能力按当前水平递减。
+// 此集合为 0..1000 的存储值。tyranny、maskCrack、宫人忠诚、官员权重、概率仍为 0..100。
+// 新增效果须明确传入的是基础点还是最终点，不能直接把效果表的点数加到存储值。
 const scores = new Set('beauty|cunning|talent|health|luck|prestige|ruthless|mood|family|popularity|military|favor|suspicion|bond|hostility|support|virtue'.split('|'));
 
 export function afterEffect(key: string, current: number, points: number, creation = false, progress?:Record<string,number>) {

@@ -182,6 +182,8 @@ describe('AI开局人物重拟',()=>{
     vi.stubGlobal('fetch',fetcher);
     const output=await requestCourtPlan(s,1,true);expect(fetcher).toHaveBeenCalledTimes(1);
     const body=JSON.parse(fetcher.mock.calls[0][1].body), digest=JSON.parse(body.messages[1].content);
+    expect(digest.numericUnits.scores).toContain('0..1000');
+    expect(digest.numericUnits.percentages).toContain('0..100: tyranny');
     expect(body.max_tokens).toBe(10000);expect(digest.characters.some((n:{id:string})=>n.id==='off_xie')).toBe(true);
     expect(digest.dowager).toEqual({alive:false});expect(body.messages[0].content).toContain('approach');
     acceptCourtPlan(s,s.court.current!,output,true);expect(s.npcs.find(n=>n.id==='wen')!.name).toBe('顾怀川');

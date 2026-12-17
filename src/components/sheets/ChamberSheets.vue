@@ -474,7 +474,7 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
             当前中宫状态：{{ store.state.queenState.status === 'vacant' ? '【中宫空悬！】' : store.state.queenState.holderName }}
           </div>
           <div class="sheet-muted">
-            帝王暴戾 {{ store.state.emp.tyranny }} · 中宫空悬、任皇贵妃满十二月且威望达到 900 时，可参加立后大议。
+            帝王暴戾 {{ store.state.emp.tyranny }}/100 · 中宫空悬、任皇贵妃满十二月且威望达到 900 时，可参加立后大议。
           </div>
         </div>
         <button
@@ -688,7 +688,7 @@ function judgeCandidate(id: string, status: '留牌子' | '撂牌子') {
             出身：{{ store.state.pc.gender === 'male' ? pcOrigin.maleName : pcOrigin.name }} · 性格：{{ pcPers.name }}
           </div>
           <div class="sheet-muted">
-            当朝天子：{{ store.state.emp.name }}（{{ empPers.name }} · 暴戾 {{ store.state.emp.tyranny }}）
+            当朝天子：{{ store.state.emp.name }}（{{ empPers.name }} · 暴戾 {{ store.state.emp.tyranny }}/100）
           </div>
         </div>
       </div>

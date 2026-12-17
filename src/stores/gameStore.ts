@@ -1,3 +1,4 @@
+import { eventNarrative, settleSpecialChoice } from '@/engine/eventEffects';
 import { regencyScene } from '@/engine/succession';
 import { rollDowagerDestiny } from '@/engine/names';
 import { dowagerAlive, recreatedLines, syncDowager, worldText } from '@/engine/worldIdentity';
@@ -1120,7 +1121,9 @@ export const useGameStore = defineStore('game', () => {
     const ev = activeFixedEvent.value;
     if (!ev) return closeSheet();
     const ch = ev.choices[idx];
-    const msg = ch ? ch.fn(state, (fx) => applyPcFx(fx)) : '尘埃落定';
+    const receipt: string[] = [];
+    const narrative = ch ? ch.fn(state, (fx) => { receipt.push(...applyFx(state, fx)); }) : ev.title;
+    const msg = [eventNarrative(narrative), ...receipt].join(' · ');
     if (!ensureLife()) return;
     state.chronicles.unshift({
       date: `${state.era}${state.year}年·${state.month}月`,
@@ -1157,36 +1160,8 @@ export const useGameStore = defineStore('game', () => {
       sfx('warn');
       return showToast(`银两不足 ${ch.cost} 两`);
     }
-    if (ch.cost) state.pc.silver -= ch.cost;
-    if (ch.fx) applyPcFx(ch.fx);
-    if (ch.unlockNpc) {
-      const u = state.npcs.find((n) => n.id === ch.unlockNpc);
-      if (u) u.unlocked = true;
-    }
-    if (ch.npcBond) {
-      const t = state.npcs.find((n) => n.id === ch.npcBond!.id);
-      if (t) t.bond = Math.min(1000, (t.bond ?? 400) + ch.npcBond.delta * 4);
-    }
-    if (ch.npcHostility) {
-      const t = state.npcs.find((n) => n.id === ch.npcHostility!.id);
-      if (t) t.hostility = Math.max(0, Math.min(1000, (t.hostility ?? 300) + ch.npcHostility.delta * 10));
-    }
-    if (ch.giveItem && ch.giveItem.length) {
-      const pickId = ch.giveItem[Math.floor(Math.random() * ch.giveItem.length)];
-      const it = state.items.find((x) => x.id === pickId);
-      if (it) it.qty++;
-    }
-    if (ch.servantLoyalty && state.servants) {
-      state.servants.forEach((s) => {
-        s.loyalty = Math.min(100, (s.loyalty || 80) + ch.servantLoyalty!);
-      });
-    }
-    if (ch.rumorBoost && state.rumors && state.rumors[0]) {
-      state.rumors[0].spread = Math.min(100, state.rumors[0].spread + ch.rumorBoost);
-    }
-    if (ch.estateUp && state.estate) {
-      state.estate.monthlyIncome = (state.estate.monthlyIncome || 120) + ch.estateUp;
-    }
+    const receipt = settleSpecialChoice(state, ch);
+    if (!ensureLife()) return;
     if (ch.log) {
       state.chronicles.unshift({
         date: `${state.era}${state.year}年·${state.month}月`,
@@ -1197,7 +1172,7 @@ export const useGameStore = defineStore('game', () => {
     activeSpecialEvent.value = null;
     closeSheet();
     sfx('reward');
-    showToast(ch.toast || '奇遇事件已尘埃落定');
+    showToast([eventNarrative(ch.toast || ev.title), ...receipt].join(' · '));
   }
 
   function closeCourtYear() {

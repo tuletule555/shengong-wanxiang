@@ -21,6 +21,7 @@ export async function requestCourtPlan(state: GameState, year: number, genesis: 
   const valid = (items: { id: string; name: string }[]) => items.map(({ id, name }) => [id, name]);
   const userText = JSON.stringify({
     ...generationDigest(state, year, genesis),
+    numericUnits: { scores: '0..1000: health, favor, suspicion, bond, hostility, abilities and character attributes', percentages: '0..100: tyranny, maskCrack, official power, servant loyalty/clever, risk and probability', silver: 'taels; no score cap', age: 'years' },
     imperialPlaces: IMPERIAL_PLACES,
     emperor: { personality: state.emp.persId, age: state.emp.age, health: state.emp.health, tyranny: state.emp.tyranny },
     actions: Object.entries(COURT_ACTIONS).map(([id, action]) => [id, action.label, action.target]),
@@ -38,6 +39,7 @@ export async function requestCourtPlan(state: GameState, year: number, genesis: 
     } : {})
   });
   const sysPrompt = [
+    '严格区分 numericUnits：健康、好感和能力是千分制；暴戾、破绽、官员权重和概率是百分制。不得把暴戾70误当成70/1000，也不得将其生成为700。',
     '你是《深宫万象》的年度战略策划。输出 JSON。用当局事实连接玩家与六宫利益，只用输入的 ID。',
     '格式 {"version":1,"year":目标年,"plots":[{"actor":"妃嫔","target":"妃嫔或pc","ally":"妃嫔","steps":["筹备动作","落地动作","收网动作"],"backup":"动作","causedBy":"事实ID"}],"weights":{"妃嫔":{"动作":1}},"events":[{"template":"事件ID","causedBy":"事实ID"}],"macro":[{"template":"大势ID","causedBy":"事实ID"}]}。',
     '全员每人恰好一条三阶段计划和一个备选。前两个事件对应最突出矛盾，随后六到八个小事件要多数承接当年事实。另交付两至三个大势模板。事件可用 narrative 描述已公开的因由与眼前抉择，限110字。',

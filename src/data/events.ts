@@ -542,7 +542,7 @@ export const FIXED_ANNUAL_EVENTS: FixedAnnualEventRuntime[] = [
         id: 'fy_y2_m9', year: 2, month: 9, tag: '史册大事件 · 第2年九月', title: '木兰秋狝 · 御林夜袭遇刺',
         desc: '秋狝行宫夜半忽起杀声！数名黑衣刺客冲破外围直扑御帐，禁军统领陆沉舟率部浴血格杀，混乱中生死一线。',
         choices: [
-          { label: '挺身替圣上挡下流矢（体质-150 · 圣宠暴涨+22）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ health: -15, favor: 22, prestige: 12, suspicion: -12 }); return '舍身护驾震撼六宫！圣上彻夜守榻恩宠无双（圣宠提升，忌惮-120）'; } },
+          { label: '挺身替圣上挡下流矢（损耗体质 · 大幅增宠）', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ health: -15, favor: 22, prestige: 12, suspicion: -12 }); return '舍身护驾震撼六宫！圣上彻夜守榻恩宠无双（圣宠提升，忌惮-120）'; } },
           { label: '与陆沉舟并肩稳住侧营护卫', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { const lu = state.npcs.find(n => n.id === 'lu'); if (lu) lu.bond = Math.min(1000, lu.bond + 60); applyFx({ military: 12, cunning: 6 }); return '与陆沉舟生死与共，暗得禁军将士敬服（陆沉舟羁绊提升，兵权提升）'; } },
           { label: '趁乱截获刺客腰牌，查出背后主使把柄', fn: (state: GameState, applyFx: (fx: FxRecord) => void): string => { applyFx({ cunning: 12, silver: 150, family: 8 }); return '握住刺客暗记，成为日后拿捏前朝与政敌的王牌（心计提升，势力提升）'; } }
         ]

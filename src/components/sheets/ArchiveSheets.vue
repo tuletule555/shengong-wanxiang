@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { afterEffect } from '@/engine/scores';
 import OfficialBrief from '@/components/OfficialBrief.vue';
 import { officialRequestBlock } from '@/engine/worldIdentity';
 import OfficialCareer from '@/components/OfficialCareer.vue';
@@ -177,12 +178,12 @@ function officialAction(act: 'clan' | 'befriend' | 'perk' | 'impeach' | 'investi
     else if (pk === 'royal_back') store.applyPcFx({ prestige: 8, family: 8, military: 6 });
     else if (pk === 'gate_pass') store.applyPcFx({ military: 8, popularity: 5 });
     else if (pk === 'tutor') {
-      store.state.children.forEach((c) => { c.talent = Math.min(1000, (c.talent ?? 400) + 24); });
+      store.state.children.filter(c => isLiving(store.state, c.id)).forEach((c) => { c.talent = Math.min(1000, (c.talent ?? 400) + 24); });
       store.applyPcFx({ talent: 5, prestige: 4 });
     } else if (pk === 'clan_boost') store.applyPcFx({ family: 12, prestige: 6 });
     else if (pk === 'law_shield') store.applyPcFx({ suspicion: -16, cunning: 4 });
     else if (pk === 'frontier_army') {
-      store.state.children.forEach((c) => { c.support = Math.min(1000, (c.support ?? 350) + 24); });
+      store.state.children.filter(c => isLiving(store.state, c.id)).forEach((c) => { c.support = Math.min(1000, (c.support ?? 350) + 24); });
       store.applyPcFx({ military: 14, prestige: 6 });
     } else if (pk === 'audit_truth') store.applyPcFx({ suspicion: -14, cunning: 6 });
     else if (pk === 'salt_wealth') store.applyPcFx({ silver: 240, popularity: 5 });
@@ -196,11 +197,11 @@ function officialAction(act: 'clan' | 'befriend' | 'perk' | 'impeach' | 'investi
   } else if (act === 'impeach' && rival) {
     const actor = store.state.court.actors[rival.id];
     if (actor) {
-      actor.profile.prestige = Math.max(0, actor.profile.prestige - 5);
-      actor.profile.favor = Math.max(0, actor.profile.favor - 3);
+      actor.profile.prestige = afterEffect('prestige', actor.profile.prestige, -5);
+      actor.profile.favor = afterEffect('favor', actor.profile.favor, -3);
     }
     rival.hostility = Math.min(1000, rival.hostility + 120);
-    rival.bond = Math.max(0, rival.bond - 5);
+    rival.bond = afterEffect('bond', rival.bond, -5);
     store.applyPcFx({ prestige: 2, suspicion: 3 });
     store.addChronicle(`借「${o.name}」在朝堂参劾「${rival.name}」母族。`, '借刀参劾');
     store.sfx('reward');
@@ -576,7 +577,7 @@ function adoptOtherHeir() {
       <div class="parchment-subcard rounded-2xl p-3 flex items-center gap-3">
         <img :src="getHeadUrl(official.sprite)" class="w-13 h-13 rounded-2xl object-cover border border-[#DFC793]" />
         <div class="space-y-0.5">
-          <div class="font-bold">{{ official.faction }} · 朝堂权重 {{ official.power }} · 交情 {{ official.bond }}</div>
+          <div class="font-bold">{{ official.faction }} · 朝堂权重 {{ official.power }}/100 · 交情 {{ official.bond }}</div>
           <div v-if="official.personality" class="sheet-muted">{{ official.age }}岁 · {{ official.personality }}</div>
           <div class="text-[10.5px] sheet-muted">{{ official.bio }}</div>
         </div>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { educateHeir } from '@/engine/heirCare';
+import { isLiving } from '@/engine/vitals';
 import CourtPatronage from '@/components/CourtPatronage.vue';
 import { currentBrief, pupilStatus } from '@/engine/courtCareers';
 import { prospects } from '@/data/courtCareers';
@@ -80,27 +82,15 @@ function relBadge(rel: string) {
 
 function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
   const ch = selectedChild.value;
-  if (!ch || ch.deceased) return;
+  if (!ch || !isLiving(store.state, ch.id)) return;
   if (act === 'title' && (ch.age < 15 || ch.titled)) {
     return store.showToast(ch.titled ? '此皇嗣已经受封。' : '皇嗣须满 15 岁方可请封。');
   }
   if (act === 'support' && ch.support >= 1000) return store.showToast('该皇嗣的储望已无须再造势。');
   if (!store.startTimedAction(`heir-care:${ch.id}:${act}`, act === 'support' ? 3 : 1)) return;
-  if (act === 'study') {
-    ch.talent = Math.min(1000, (ch.talent ?? 400) + 21);
-    ch.recklessness = Math.max(0, (ch.recklessness || 10) - 4);
+  if (act === 'study' || act === 'virtue' || act === 'nurse') {
+    store.showToast(educateHeir(store.state, ch, act));
     store.sfx('reward');
-    store.showToast(`${ch.name}入上书房勤学，才学提升、骄纵-4`);
-  } else if (act === 'virtue') {
-    ch.virtue = Math.min(1000, (ch.virtue ?? 500) + 24);
-    ch.recklessness = Math.max(0, (ch.recklessness || 10) - 8);
-    store.sfx('reward');
-    store.showToast(`亲自教导${ch.name}规矩礼仪，德行提升、骄纵-8（防猪队友！）`);
-  } else if (act === 'nurse') {
-    ch.health = Math.min(1000, (ch.health ?? 750) + 80);
-    ch.nurseSafe = Math.min(100, (ch.nurseSafe || 80) + 10);
-    store.sfx('reward');
-    store.showToast(`严查乳母膳食与贴身起居，${ch.name}健康+8、防毒稳固`);
   } else if (act === 'support') {
     ch.support = Math.min(1000, (ch.support ?? 300) + 30);
     store.applyPcFx({ prestige: 3 });
@@ -301,7 +291,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
               <span class="text-[#7CE3CC]">交情 {{ o.bond }} · {{ appearance(store.state, o) }}</span>
               <span class="opacity-75">{{ officialStatus(o) }}</span>
               <span v-if="canBackCourt(o) && o.bond >= 650" class="text-[#F5DC9F]">{{ o.bond >= 720 ? '可作保' : '助晋封' }}</span>
-              <span class="opacity-75">权重 {{ o.power }}</span>
+              <span class="opacity-75">权重 {{ o.power }}/100</span>
               <span v-if="o.dirtFound" class="text-amber-300 font-bold">已握把柄</span>
             </div>
           </div>
@@ -399,9 +389,9 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
                 <div class="p-1.5 rounded-xl bg-black/25"><b>{{ appearance(store.state, selectedChild) }}</b></div>
                 <div class="p-1.5 rounded-xl bg-black/25">才学<br /><b>{{ selectedChild.talent }}</b></div>
                 <div class="p-1.5 rounded-xl bg-black/25">德行<br /><b>{{ selectedChild.virtue }}</b></div>
-                <div class="p-1.5 rounded-xl bg-black/25">骄纵<br /><b class="text-rose-300">{{ selectedChild.recklessness }}</b></div>
+                <div class="p-1.5 rounded-xl bg-black/25">骄纵<br /><b class="text-rose-300">{{ selectedChild.recklessness }}/100</b></div>
                 <div class="p-1.5 rounded-xl bg-black/25">储望<br /><b class="text-[#F5DC9F]">{{ selectedChild.support }}</b></div>
-                <div class="p-1.5 rounded-xl bg-black/25">乳母安<br /><b>{{ selectedChild.nurseSafe }}</b></div>
+                <div class="p-1.5 rounded-xl bg-black/25">乳母安<br /><b>{{ selectedChild.nurseSafe }}/100</b></div>
               </div>
               <div class="flex flex-wrap gap-1.5">
                 <button class="px-3 py-1.5 rounded-full cream-card font-bold" @click="educateChild('study')">上书房习文 (-1 AP)</button>
