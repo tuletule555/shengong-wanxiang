@@ -2,7 +2,7 @@
 import { educateHeir } from '@/engine/heirCare';
 import { isLiving } from '@/engine/vitals';
 import CourtPatronage from '@/components/CourtPatronage.vue';
-import { currentBrief, pupilStatus } from '@/engine/courtCareers';
+import { pupilStatus } from '@/engine/courtCareers';
 import { prospects } from '@/data/courtCareers';
 import { trustedOfficials } from '@/engine/endings';
 import { officialStatus, canBackCourt } from '@/engine/officialStatus';
@@ -19,7 +19,6 @@ store.ensureWorldRosters();
 
 const pc = computed(() => store.isPcMode);
 const patrons = ref(false);
-const pending = computed(() => currentBrief(store.state));
 const letters = computed(() => prospects.filter(p => pupilStatus(store.state, p).ready).length);
 const officialFactionFilter = ref('全部');
 const servantGroupFilter = ref('全部');
@@ -255,10 +254,7 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
       </div>
       <CourtPatronage v-if="patrons" />
       <template v-else>
-      <button v-if="pending" class="rounded-xl ink-card-strong text-[#F5DC9F] text-xs py-2" @click="store.openSheet('official_detail', { officialId: pending.owner.id })">
-        {{ pending.owner.name }} · {{ pending.started === store.currentTurn() ? '下旬起可回话' : pending.remaining ? '还剩 ' + pending.remaining + ' 旬回话' : '本旬回话截止' }} →
-      </button>
-      <p v-else class="text-[11px] leading-relaxed opacity-90">初入宫可先找母族世交投书、接差事。交情达 650 可助晋封，720 可作保，宿仇须先和解。</p>
+      <p class="text-[11px] leading-relaxed opacity-90">交情达 650 可助晋封，720 可作保，宿仇须先和解。</p>
       <div class="flex flex-wrap gap-1.5 shrink-0">
         <button
           v-for="f in factions"
@@ -402,6 +398,39 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
                 <button v-if="store.lifeEpisode(selectedChild.id)" class="px-3 py-1.5 rounded-full ink-card" @click="store.openLifeEpisode(selectedChild.id)">{{ store.lifeEpisode(selectedChild.id) }}（1 AP）</button>
                 <button :disabled="selectedChild.age < 15 || selectedChild.titled" class="px-3 py-1.5 rounded-full ink-card disabled:opacity-55"
                   @click="educateChild('title')">{{ selectedChild.titled ? '已受封' : '请旨封爵（1 AP）' }}</button>
+              </div>
+              <div class="pt-2 border-t border-white/10 space-y-1.5">
+                <div class="text-[10.5px] font-bold text-[#F5DC9F]">皇嗣金贵培养（重金砸出储君底蕴 · 1 AP）</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    class="px-2.5 py-1 rounded-full bg-amber-600/30 border border-[#DFC793]/40 text-[#FAF7F0] text-[11px] disabled:opacity-45"
+                    :disabled="store.state.pc.silver < 240"
+                    @click="store.handleGoldNurtureHeir(selectedChild.id, 'scholar')"
+                  >
+                    延请大儒私塾 · 240两
+                  </button>
+                  <button
+                    class="px-2.5 py-1 rounded-full bg-amber-600/30 border border-[#DFC793]/40 text-[#FAF7F0] text-[11px] disabled:opacity-45"
+                    :disabled="store.state.pc.silver < 320"
+                    @click="store.handleGoldNurtureHeir(selectedChild.id, 'martial')"
+                  >
+                    武学名师/良马 · 320两
+                  </button>
+                  <button
+                    class="px-2.5 py-1 rounded-full bg-amber-600/30 border border-[#DFC793]/40 text-[#FAF7F0] text-[11px] disabled:opacity-45"
+                    :disabled="store.state.pc.silver < 450"
+                    @click="store.handleGoldNurtureHeir(selectedChild.id, 'academy')"
+                  >
+                    打点太学同窗 · 450两
+                  </button>
+                  <button
+                    class="px-2.5 py-1 rounded-full bg-rose-700/40 border border-rose-300/40 text-[#FAF7F0] text-[11px] disabled:opacity-45"
+                    :disabled="selectedChild.age < 14 || store.state.pc.silver < 1200"
+                    @click="store.handleGoldNurtureHeir(selectedChild.id, 'dowry')"
+                  >
+                    豪奢大婚嫁妆 · 1200两{{ selectedChild.age < 14 ? '(14岁)' : '' }}
+                  </button>
+                </div>
               </div>
             </div>
           </div>

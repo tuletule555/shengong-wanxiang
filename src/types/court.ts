@@ -116,12 +116,24 @@ export interface CourtBirth {
   secret: string;
 }
 
+export interface MarketShortContract {
+  id: string;
+  assetId: string;
+  entryPrice: number;
+  qty: number;
+  margin: number;
+  dueTurn: number;
+}
+
 export interface CourtMarket {
   prices: Record<string, number>;
   history: Record<string, number[]>;
   playerHoldings: Record<string, number>;
   playerMargin: number;
   playerMarginDue: number;
+  playerAvgCost?: Record<string, number>;
+  rumorBias?: Record<string, { delta: number; untilTurn: number; label: string }>;
+  playerShorts?: MarketShortContract[];
 }
 
 export interface CourtWorld {

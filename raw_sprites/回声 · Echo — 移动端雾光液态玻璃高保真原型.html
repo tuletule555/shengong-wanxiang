@@ -1,0 +1,2555 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="mist">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>回声 · Echo</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS — 6 ATMOSPHERIC THEMES (3 LIGHT + 3 DARK)
+       ========================================================================== */
+    :root,
+    [data-theme="mist"] {
+      --is-dark: 0;
+      --studio-bg: #E7ECEB;
+      --app-bg: #F4F7F6;
+      --hero-grad: linear-gradient(180deg, #6E9188 0%, #A9C2BB 38%, #E1EBE8 74%, #F4F7F6 100%);
+      --theater-bg:
+        radial-gradient(circle at 18% 16%, rgba(169, 194, 187, 0.72) 0%, transparent 48%),
+        radial-gradient(circle at 82% 28%, rgba(225, 235, 232, 0.88) 0%, transparent 52%),
+        radial-gradient(circle at 50% 82%, rgba(110, 145, 136, 0.24) 0%, transparent 55%),
+        linear-gradient(180deg, #7A9B93 0%, #B7CEC8 36%, #E6EFEA 72%, #F4F7F6 100%);
+      --orb-a: rgba(255, 255, 255, 0.56);
+      --orb-b: rgba(169, 194, 187, 0.44);
+      --ink: #18211F;
+      --ink-muted: #5C6B67;
+      --ink-faint: #8C9A96;
+      --hero-title: #FFFFFF;
+      --hero-sub: rgba(255, 255, 255, 0.86);
+      --accent: #3F6D62;
+      --accent-soft: rgba(63, 109, 98, 0.12);
+      --card-bg: rgba(255, 255, 255, 0.68);
+      --card-strong: rgba(255, 255, 255, 0.88);
+      --card-border: rgba(255, 255, 255, 0.88);
+      --border-subtle: rgba(24, 33, 31, 0.09);
+      --divider: rgba(24, 33, 31, 0.065);
+      --inner-hi: rgba(255, 255, 255, 0.92);
+      --shadow-soft: 0 10px 28px -12px rgba(24, 42, 38, 0.08), 0 2px 6px -2px rgba(24, 42, 38, 0.04);
+      --primary-bg: #171D1C;
+      --primary-ink: #FFFFFF;
+      /* High-contrast Back Pill (Light Theme: Dark ink + misty white glass) */
+      --back-bg: rgba(255, 255, 255, 0.82);
+      --back-ink: #18211F;
+      --back-border: rgba(24, 33, 31, 0.12);
+      --subbar-bg: rgba(244, 247, 246, 0.90);
+      --sheet-bg: rgba(248, 250, 249, 0.96);
+      --field-bg: rgba(255, 255, 255, 0.82);
+      --seg-bg: rgba(24, 33, 31, 0.06);
+      --seg-active-bg: rgba(255, 255, 255, 0.94);
+      --seg-ink: #5C6B67;
+      --seg-active-ink: #18211F;
+      --dock-bg: rgba(23, 29, 28, 0.88);
+      --dock-border: rgba(255, 255, 255, 0.15);
+      --focus-shell-bg: rgba(255, 255, 255, 0.36);
+      --focus-inner-bg: rgba(255, 255, 255, 0.86);
+      --th-box-bg: rgba(255, 255, 255, 0.84);
+      --th-box-border: rgba(255, 255, 255, 0.96);
+      --prose-size: 16.5px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+      --font-serif: "Songti SC", "Noto Serif SC", "STSong", "SimSun", Georgia, serif;
+    }
+
+    [data-theme="twilight"] {
+      --is-dark: 0;
+      --studio-bg: #E7ECF3;
+      --app-bg: #F4F7FB;
+      --hero-grad: linear-gradient(180deg, #6B83A3 0%, #A5B8D2 38%, #E1E9F4 74%, #F4F7FB 100%);
+      --theater-bg:
+        radial-gradient(circle at 18% 16%, rgba(165, 184, 210, 0.72) 0%, transparent 48%),
+        radial-gradient(circle at 82% 28%, rgba(225, 233, 244, 0.88) 0%, transparent 52%),
+        radial-gradient(circle at 50% 82%, rgba(107, 131, 163, 0.24) 0%, transparent 55%),
+        linear-gradient(180deg, #778FAF 0%, #B3C5DC 36%, #E6EEF8 72%, #F4F7FB 100%);
+      --orb-a: rgba(255, 255, 255, 0.58);
+      --orb-b: rgba(165, 184, 210, 0.45);
+      --ink: #18202B;
+      --ink-muted: #5C6878;
+      --ink-faint: #8D98A7;
+      --accent: #476690;
+      --accent-soft: rgba(71, 102, 144, 0.12);
+      --primary-bg: #171D26;
+      --back-ink: #18202B;
+      --subbar-bg: rgba(244, 247, 251, 0.90);
+      --sheet-bg: rgba(247, 249, 252, 0.96);
+    }
+
+    [data-theme="dew"] {
+      --is-dark: 0;
+      --studio-bg: #ECECE8;
+      --app-bg: #F8F7F3;
+      --hero-grad: linear-gradient(180deg, #869E99 0%, #C0CEC9 38%, #ECEEE9 74%, #F8F7F3 100%);
+      --theater-bg:
+        radial-gradient(circle at 18% 16%, rgba(192, 206, 201, 0.74) 0%, transparent 48%),
+        radial-gradient(circle at 82% 28%, rgba(236, 238, 233, 0.88) 0%, transparent 52%),
+        radial-gradient(circle at 50% 82%, rgba(134, 158, 153, 0.24) 0%, transparent 55%),
+        linear-gradient(180deg, #91A8A3 0%, #CBD6D2 36%, #EFEFE9 72%, #F8F7F3 100%);
+      --orb-a: rgba(255, 255, 255, 0.62);
+      --orb-b: rgba(192, 206, 201, 0.46);
+      --ink: #222522;
+      --ink-muted: #686E68;
+      --ink-faint: #969B95;
+      --accent: #587872;
+      --accent-soft: rgba(88, 120, 114, 0.12);
+      --primary-bg: #1E211F;
+      --back-ink: #222522;
+      --subbar-bg: rgba(248, 247, 243, 0.90);
+      --sheet-bg: rgba(250, 249, 246, 0.96);
+    }
+
+    /* DARK THEME 1: 深空 · Deep Void */
+    [data-theme="void"] {
+      --is-dark: 1;
+      --studio-bg: #050810;
+      --app-bg: #090D16;
+      --hero-grad: linear-gradient(180deg, #0B1324 0%, #111B33 42%, #0D1424 76%, #090D16 100%);
+      --theater-bg:
+        radial-gradient(circle at 20% 18%, rgba(45, 76, 138, 0.42) 0%, transparent 50%),
+        radial-gradient(circle at 82% 30%, rgba(28, 49, 92, 0.48) 0%, transparent 52%),
+        radial-gradient(circle at 50% 82%, rgba(88, 130, 210, 0.16) 0%, transparent 55%),
+        linear-gradient(180deg, #0B1324 0%, #111B33 46%, #090D16 100%);
+      --orb-a: rgba(110, 152, 232, 0.22);
+      --orb-b: rgba(48, 78, 140, 0.26);
+      --ink: #EDF2FA;
+      --ink-muted: #98A6BE;
+      --ink-faint: #63728B;
+      --hero-title: #F5F8FD;
+      --hero-sub: rgba(218, 230, 248, 0.78);
+      --accent: #7EA6E8;
+      --accent-soft: rgba(126, 166, 232, 0.16);
+      --card-bg: rgba(22, 32, 54, 0.58);
+      --card-strong: rgba(26, 38, 64, 0.80);
+      --card-border: rgba(176, 202, 245, 0.16);
+      --border-subtle: rgba(185, 208, 245, 0.13);
+      --divider: rgba(185, 208, 245, 0.09);
+      --inner-hi: rgba(210, 228, 255, 0.12);
+      --shadow-soft: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+      --primary-bg: #E8F0FC;
+      --primary-ink: #0B1324;
+      --back-bg: rgba(18, 28, 48, 0.76);
+      --back-ink: #F2F6FC;
+      --back-border: rgba(190, 214, 250, 0.22);
+      --subbar-bg: rgba(9, 13, 22, 0.90);
+      --sheet-bg: rgba(14, 21, 36, 0.96);
+      --field-bg: rgba(22, 32, 54, 0.85);
+      --seg-bg: rgba(255, 255, 255, 0.07);
+      --seg-active-bg: rgba(126, 166, 232, 0.22);
+      --seg-ink: #98A6BE;
+      --seg-active-ink: #F2F6FC;
+      --dock-bg: rgba(16, 24, 42, 0.86);
+      --dock-border: rgba(176, 202, 245, 0.20);
+      --focus-shell-bg: rgba(20, 32, 56, 0.54);
+      --focus-inner-bg: rgba(17, 26, 46, 0.82);
+      --th-box-bg: rgba(15, 23, 40, 0.82);
+      --th-box-border: rgba(176, 202, 245, 0.20);
+    }
+
+    /* DARK THEME 2: 松烟 · Ink Pine */
+    [data-theme="inkpine"] {
+      --is-dark: 1;
+      --studio-bg: #050B0A;
+      --app-bg: #090F0E;
+      --hero-grad: linear-gradient(180deg, #0B1715 0%, #122421 42%, #0D1816 76%, #090F0E 100%);
+      --theater-bg:
+        radial-gradient(circle at 20% 18%, rgba(44, 108, 96, 0.36) 0%, transparent 50%),
+        radial-gradient(circle at 82% 30%, rgba(24, 62, 56, 0.48) 0%, transparent 52%),
+        radial-gradient(circle at 50% 82%, rgba(92, 168, 152, 0.14) 0%, transparent 55%),
+        linear-gradient(180deg, #0B1715 0%, #122421 46%, #090F0E 100%);
+      --orb-a: rgba(114, 188, 172, 0.20);
+      --orb-b: rgba(40, 96, 86, 0.24);
+      --ink: #ECF4F2;
+      --ink-muted: #93ABA5;
+      --ink-faint: #5E7570;
+      --hero-title: #F3FAF8;
+      --hero-sub: rgba(212, 236, 230, 0.78);
+      --accent: #7CC2B2;
+      --accent-soft: rgba(124, 194, 178, 0.16);
+      --card-bg: rgba(18, 34, 31, 0.58);
+      --card-strong: rgba(22, 42, 38, 0.80);
+      --card-border: rgba(168, 224, 212, 0.15);
+      --border-subtle: rgba(168, 224, 212, 0.13);
+      --divider: rgba(168, 224, 212, 0.09);
+      --inner-hi: rgba(202, 240, 232, 0.11);
+      --shadow-soft: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+      --primary-bg: #E6F4F0;
+      --primary-ink: #0B1715;
+      --back-bg: rgba(16, 32, 29, 0.78);
+      --back-ink: #F0F8F6;
+      --back-border: rgba(168, 224, 212, 0.22);
+      --subbar-bg: rgba(9, 15, 14, 0.90);
+      --sheet-bg: rgba(13, 24, 22, 0.96);
+      --field-bg: rgba(18, 34, 31, 0.86);
+      --seg-bg: rgba(255, 255, 255, 0.07);
+      --seg-active-bg: rgba(124, 194, 178, 0.22);
+      --seg-ink: #93ABA5;
+      --seg-active-ink: #F0F8F6;
+      --dock-bg: rgba(14, 28, 25, 0.86);
+      --dock-border: rgba(168, 224, 212, 0.18);
+      --focus-shell-bg: rgba(18, 36, 32, 0.54);
+      --focus-inner-bg: rgba(14, 28, 25, 0.82);
+      --th-box-bg: rgba(13, 25, 23, 0.82);
+      --th-box-border: rgba(168, 224, 212, 0.19);
+    }
+
+    /* DARK THEME 3: 黑曜 · Obsidian */
+    [data-theme="obsidian"] {
+      --is-dark: 1;
+      --studio-bg: #050506;
+      --app-bg: #0A0A0C;
+      --hero-grad: linear-gradient(180deg, #121215 0%, #1A1A1F 42%, #111114 76%, #0A0A0C 100%);
+      --theater-bg:
+        radial-gradient(circle at 20% 18%, rgba(86, 86, 98, 0.30) 0%, transparent 50%),
+        radial-gradient(circle at 82% 30%, rgba(56, 56, 66, 0.38) 0%, transparent 52%),
+        radial-gradient(circle at 50% 82%, rgba(160, 156, 148, 0.12) 0%, transparent 55%),
+        linear-gradient(180deg, #121215 0%, #1A1A1F 46%, #0A0A0C 100%);
+      --orb-a: rgba(210, 206, 198, 0.14);
+      --orb-b: rgba(96, 96, 108, 0.22);
+      --ink: #F2F1EE;
+      --ink-muted: #9E9DA4;
+      --ink-faint: #686870;
+      --hero-title: #F8F7F4;
+      --hero-sub: rgba(230, 228, 224, 0.76);
+      --accent: #C9C3B8;
+      --accent-soft: rgba(201, 195, 184, 0.15);
+      --card-bg: rgba(28, 28, 33, 0.62);
+      --card-strong: rgba(34, 34, 40, 0.84);
+      --card-border: rgba(230, 228, 224, 0.13);
+      --border-subtle: rgba(230, 228, 224, 0.11);
+      --divider: rgba(230, 228, 224, 0.08);
+      --inner-hi: rgba(255, 255, 255, 0.09);
+      --shadow-soft: 0 12px 32px -12px rgba(0, 0, 0, 0.60);
+      --primary-bg: #F2F1EE;
+      --primary-ink: #121215;
+      --back-bg: rgba(28, 28, 34, 0.80);
+      --back-ink: #F5F4F1;
+      --back-border: rgba(235, 232, 226, 0.20);
+      --subbar-bg: rgba(10, 10, 12, 0.90);
+      --sheet-bg: rgba(18, 18, 22, 0.97);
+      --field-bg: rgba(28, 28, 34, 0.88);
+      --seg-bg: rgba(255, 255, 255, 0.07);
+      --seg-active-bg: rgba(255, 255, 255, 0.16);
+      --seg-ink: #9E9DA4;
+      --seg-active-ink: #F5F4F1;
+      --dock-bg: rgba(22, 22, 26, 0.88);
+      --dock-border: rgba(235, 232, 226, 0.16);
+      --focus-shell-bg: rgba(28, 28, 34, 0.56);
+      --focus-inner-bg: rgba(20, 20, 24, 0.84);
+      --th-box-bg: rgba(18, 18, 22, 0.84);
+      --th-box-border: rgba(235, 232, 226, 0.16);
+    }
+
+    /* Independent Reading Page Themes */
+    .rd-follow   { --rd-bg: var(--app-bg); --rd-bar: var(--subbar-bg); --rd-ink: var(--ink); --rd-muted: var(--ink-muted); --rd-div: var(--divider); }
+    .rd-paper    { --rd-bg: #FAF7F0; --rd-bar: rgba(250, 247, 240, 0.92); --rd-ink: #29241E; --rd-muted: #766D62; --rd-div: rgba(41, 36, 30, 0.08); }
+    .rd-mistgray { --rd-bg: #EFF2F1; --rd-bar: rgba(239, 242, 241, 0.92); --rd-ink: #1F2825; --rd-muted: #5F6D68; --rd-div: rgba(31, 40, 37, 0.08); }
+    .rd-inknight { --rd-bg: #121413; --rd-bar: rgba(18, 20, 19, 0.92); --rd-ink: #E2E5E3; --rd-muted: #8C9590; --rd-div: rgba(255, 255, 255, 0.08); }
+    .rd-deepblue { --rd-bg: #0D1524; --rd-bar: rgba(13, 21, 36, 0.92); --rd-ink: #E1E9F6; --rd-muted: #8A9BB8; --rd-div: rgba(180, 205, 245, 0.10); }
+
+    /* ==========================================================================
+       2. BASE RESET & STUDIO / MOBILE SHELL
+       ========================================================================== */
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      background: var(--studio-bg);
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.4s var(--ease), color 0.3s ease;
+    }
+    button, input, textarea, select {
+      font-family: inherit; color: inherit; border: none; background: none; outline: none;
+    }
+    button { cursor: pointer; padding: 0; }
+    .serif { font-family: var(--font-serif); }
+    .hidden { display: none !important; }
+    .no-scroll::-webkit-scrollbar { display: none; }
+    .no-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+    .clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .tactile { transition: transform 0.16s var(--ease), opacity 0.18s ease, background 0.2s ease, border-color 0.2s ease; }
+    .tactile:active { transform: scale(0.965); }
+
+    .studio-wrap {
+      min-height: 100%; width: 100%;
+      display: flex; align-items: center; justify-content: center;
+      padding: 18px 16px; position: relative;
+    }
+    .device-frame {
+      position: relative;
+      width: 393px; height: 852px;
+      max-height: calc(100vh - 36px);
+      border-radius: 48px;
+      background: var(--app-bg);
+      box-shadow:
+        0 0 0 9px #141716,
+        0 0 0 10.5px rgba(255, 255, 255, 0.22),
+        0 34px 74px -18px rgba(0, 0, 0, 0.34);
+      overflow: hidden;
+      display: flex; flex-direction: column;
+      transition: background 0.35s var(--ease);
+    }
+    .dynamic-island {
+      position: absolute; top: 11px; left: 50%; transform: translateX(-50%);
+      width: 112px; height: 30px; border-radius: 999px;
+      background: #0E1010; z-index: 90; pointer-events: none;
+    }
+    .status-bar {
+      position: absolute; top: 0; left: 0; right: 0; height: 46px;
+      padding: 14px 26px 0;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em;
+      z-index: 80; pointer-events: none;
+      color: var(--ink);
+      transition: color 0.28s ease;
+    }
+    .status-bar.light-ink { color: rgba(255, 255, 255, 0.94); }
+
+    /* Desktop Bottom-Right Floating Theme Switcher Pill */
+    .studio-pill {
+      position: fixed; right: 20px; bottom: 20px; z-index: 100;
+      display: flex; align-items: center; gap: 3px; flex-wrap: wrap; max-width: 320px;
+      padding: 5px; border-radius: 18px;
+      background: var(--card-strong);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 0.75px solid var(--card-border);
+      box-shadow: var(--shadow-soft);
+    }
+    .studio-pill button {
+      padding: 5px 10px; border-radius: 12px; font-size: 11.5px; font-weight: 500;
+      color: var(--ink-muted); transition: all 0.2s var(--ease);
+    }
+    .studio-pill button.active { background: var(--primary-bg); color: var(--primary-ink); }
+
+    @media (max-width: 460px) {
+      .studio-wrap { padding: 0; height: 100%; }
+      .device-frame { width: 100%; height: 100%; max-height: none; border-radius: 0; box-shadow: none; }
+      .dynamic-island, .studio-pill { display: none !important; }
+    }
+
+    /* ==========================================================================
+       3. HAIRLINE LIQUID GLASS & HIGH-CONTRAST CONTROLS
+       ========================================================================== */
+    .glass-card {
+      background: var(--card-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 0.75px solid var(--card-border);
+      box-shadow: inset 0 0.5px 0 var(--inner-hi), var(--shadow-soft);
+      border-radius: 20px;
+    }
+    .btn-primary {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      background: var(--primary-bg); color: var(--primary-ink);
+      border-radius: 999px; font-weight: 500;
+      box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.28);
+    }
+    .btn-glass {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      background: var(--card-strong);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 0.5px solid var(--border-subtle);
+      box-shadow: inset 0 0.5px 0 var(--inner-hi);
+      border-radius: 999px; color: var(--ink); font-weight: 500;
+    }
+    /* High-Contrast Back Pill (Never white-on-light!) */
+    .back-pill {
+      height: 32px; padding: 0 12px; border-radius: 999px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      background: var(--back-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 0.75px solid var(--back-border);
+      box-shadow: inset 0 0.5px 0 var(--inner-hi), 0 4px 12px -4px rgba(0, 0, 0, 0.12);
+      font-size: 12px; font-weight: 600; color: var(--back-ink);
+    }
+    .top-icon-btn {
+      width: 34px; height: 34px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--back-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 0.75px solid var(--back-border);
+      box-shadow: inset 0 0.5px 0 var(--inner-hi);
+      color: var(--back-ink);
+    }
+
+    /* Segmented Liquid Glass Control */
+    .seg-track {
+      display: flex; align-items: center; gap: 3px;
+      padding: 3px; border-radius: 14px;
+      background: var(--seg-bg);
+      backdrop-filter: blur(14px);
+      border: 0.5px solid var(--border-subtle);
+    }
+    .seg-btn {
+      flex: 1; height: 30px; border-radius: 11px;
+      font-size: 12px; font-weight: 500; color: var(--seg-ink);
+      transition: all 0.2s var(--ease);
+    }
+    .seg-btn.active {
+      background: var(--seg-active-bg);
+      color: var(--seg-active-ink);
+      box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.12);
+    }
+
+    /* Liquid Glass Switch */
+    .switch {
+      width: 44px; height: 25px; border-radius: 999px;
+      background: rgba(128, 140, 138, 0.28);
+      border: 0.5px solid var(--border-subtle);
+      position: relative; cursor: pointer; flex-shrink: 0;
+      transition: background 0.24s var(--ease);
+    }
+    .switch::after {
+      content: ""; position: absolute; top: 2px; left: 2px;
+      width: 20px; height: 20px; border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+      transition: transform 0.24s var(--ease);
+    }
+    .switch.active { background: var(--accent); border-color: transparent; }
+    .switch.active::after { transform: translateX(19px); }
+
+    /* Range Slider */
+    input[type="range"].glass-range {
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 4px; border-radius: 999px;
+      background: rgba(128, 140, 138, 0.24); outline: none;
+    }
+    input[type="range"].glass-range::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #FFFFFF; border: 0.75px solid rgba(0, 0, 0, 0.18);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22); cursor: pointer;
+    }
+
+    /* Form Fields */
+    .field {
+      width: 100%; padding: 11px 13px; border-radius: 13px;
+      background: var(--field-bg);
+      border: 0.75px solid var(--border-subtle);
+      font-size: 13px; color: var(--ink);
+      transition: border-color 0.2s ease;
+    }
+    .field:focus { border-color: var(--accent); }
+    textarea.field { resize: none; line-height: 1.6; }
+
+    /* ==========================================================================
+       4. FLOATING BOTTOM DOCK (3 SYMMETRICAL SLOTS + FLAT LIQUID GLASS "+")
+       ========================================================================== */
+    .dock-wrap {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      z-index: 45;
+      transition: transform 0.34s var(--ease), opacity 0.26s ease;
+    }
+    .dock-wrap.dock-hidden { transform: translate(-50%, 96px); opacity: 0; pointer-events: none; }
+    .dock-pill {
+      width: 226px; height: 62px; border-radius: 31px;
+      background: var(--dock-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 0.75px solid var(--dock-border);
+      box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.20), 0 18px 36px -10px rgba(0, 0, 0, 0.42);
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+      padding: 0 14px;
+    }
+    .dock-tab {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      height: 46px; border-radius: 23px;
+      color: rgba(255, 255, 255, 0.54);
+      font-size: 10px; font-weight: 500;
+      transition: color 0.2s ease, background 0.2s ease;
+    }
+    .dock-tab.active { color: #FFFFFF; background: rgba(255, 255, 255, 0.12); }
+    /* Flat pure liquid glass "+" center button */
+    .dock-plus {
+      width: 44px; height: 44px; border-radius: 50%; margin: 0 12px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 0.75px solid rgba(255, 255, 255, 0.40);
+      box-shadow: inset 0 0.75px 0 rgba(255, 255, 255, 0.48);
+      color: #FFFFFF;
+    }
+
+    /* ==========================================================================
+       5. UNIFIED SINGLE-CONTAINER NESTED FOCUS CARD (HOME)
+       ========================================================================== */
+    .focus-shell {
+      border-radius: 26px;
+      background: var(--focus-shell-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 0.75px solid var(--card-border);
+      box-shadow: inset 0 0.5px 0 var(--inner-hi), var(--shadow-soft);
+      overflow: hidden;
+    }
+    .focus-progress-band { padding: 13px 16px 11px; }
+    .focus-bar-track {
+      height: 3.5px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.30); overflow: hidden; margin-top: 7px;
+    }
+    .focus-bar-fill { height: 100%; border-radius: 999px; background: rgba(255, 255, 255, 0.94); transition: width 0.35s var(--ease); }
+    .focus-inner-card {
+      margin: 0 6px; padding: 16px 16px 15px; border-radius: 20px;
+      background: var(--focus-inner-bg);
+      border: 0.5px solid var(--card-border);
+    }
+    .focus-footer {
+      padding: 11px 16px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 12px; color: var(--ink-muted);
+    }
+
+    /* ==========================================================================
+       6. MULTI-TIER FULL-SCREEN SETTINGS (L1 / L2 / L3)
+       ========================================================================== */
+    .tier-screen { flex: 1; position: relative; overflow: hidden; background: var(--app-bg); }
+    .tier-l1 {
+      position: absolute; inset: 0; overflow-y: auto;
+      transition: transform 0.32s var(--ease), opacity 0.26s ease;
+    }
+    .tier-l1.pushed { transform: translateX(-22%); opacity: 0.4; pointer-events: none; }
+    .tier-l2, .tier-l3 {
+      position: absolute; inset: 0; background: var(--app-bg);
+      display: flex; flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.32s var(--ease);
+      z-index: 15;
+    }
+    .tier-l3 { z-index: 22; }
+    .tier-l2.open, .tier-l3.open { transform: translateX(0); }
+
+    .sub-header {
+      padding: 50px 16px 12px;
+      border-bottom: 0.5px solid var(--divider);
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--subbar-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      flex-shrink: 0;
+    }
+    .set-group-title {
+      font-size: 11.5px; font-weight: 500; color: var(--ink-muted);
+      padding: 0 6px 7px; letter-spacing: 0.03em;
+    }
+    .set-row {
+      width: 100%; padding: 13px 15px;
+      display: flex; align-items: center; gap: 12px; text-align: left;
+      border-bottom: 0.5px solid var(--divider);
+      transition: background 0.16s ease;
+    }
+    .set-row:last-child { border-bottom: none; }
+    .set-row:active { background: var(--accent-soft); }
+    .set-icon {
+      width: 18px; height: 18px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--ink-muted);
+    }
+
+    /* 2-Column Writing Style Card Grid */
+    .style-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .style-card {
+      padding: 13px 13px 12px; border-radius: 16px; text-align: left;
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      border: 0.75px solid var(--card-border);
+      box-shadow: inset 0 0.5px 0 var(--inner-hi), var(--shadow-soft);
+      display: flex; flex-direction: column; gap: 6px;
+      transition: all 0.2s var(--ease);
+    }
+    .style-card.active {
+      background: var(--card-strong);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 0.5px var(--accent), var(--shadow-soft);
+    }
+
+    /* ==========================================================================
+       7. THEATER MODE (STRICTLY SYNCED TO ALL 6 THEMES)
+       ========================================================================== */
+    .th-stage {
+      position: absolute; inset: 0; z-index: 60;
+      display: flex; flex-direction: column; overflow: hidden; user-select: none;
+      background: var(--theater-bg);
+      transition: background 0.5s ease;
+    }
+    .th-orb {
+      position: absolute; border-radius: 50%; filter: blur(48px); pointer-events: none;
+      animation: driftOrb 11s ease-in-out infinite alternate;
+    }
+    @keyframes driftOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(16px, -18px) scale(1.08); }
+    }
+    .th-portrait-halo {
+      width: 148px; height: 174px; border-radius: 74px 74px 28px 28px; padding: 6px;
+      background: var(--card-bg); backdrop-filter: blur(18px);
+      border: 0.75px solid var(--card-border);
+      box-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.22);
+      animation: breatheHalo 4.2s ease-in-out infinite;
+    }
+    @keyframes breatheHalo {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    .th-dialogue-box {
+      position: relative; border-radius: 24px; padding: 24px 20px 16px;
+      background: var(--th-box-bg);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 0.5px solid var(--th-box-border);
+      box-shadow: inset 0 0.5px 0 var(--inner-hi), 0 18px 40px -14px rgba(0, 0, 0, 0.20);
+    }
+    .th-nameplate {
+      position: absolute; top: -15px; left: 18px; height: 30px; padding: 0 14px;
+      border-radius: 999px; background: var(--primary-bg); color: var(--primary-ink);
+      font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
+      display: inline-flex; align-items: center;
+      box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.28);
+    }
+
+    /* ==========================================================================
+       8. READER PARAGRAPHS, CAPSULE & SHEETS
+       ========================================================================== */
+    .prose-para {
+      position: relative; padding: 6px 8px; margin: 0 -8px; border-radius: 12px;
+      cursor: pointer; transition: background 0.16s ease;
+    }
+    .prose-para.selected { background: var(--accent-soft); }
+    .branch-pill {
+      display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px;
+      margin-right: 6px; font-family: var(--font-sans); font-size: 10.5px; font-weight: 600;
+      background: var(--accent-soft); color: var(--accent);
+      border: 0.5px solid var(--border-subtle); vertical-align: 1px;
+    }
+    .para-capsule {
+      position: absolute; left: 50%; bottom: 86px; transform: translateX(-50%); z-index: 40;
+      display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-radius: 999px;
+      background: rgba(20, 24, 24, 0.92); color: #FFF; backdrop-filter: blur(18px);
+      border: 0.5px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 14px 32px -8px rgba(0, 0, 0, 0.45); white-space: nowrap;
+    }
+    .para-capsule button { padding: 6px 11px; border-radius: 999px; font-size: 11.5px; color: #FFF; }
+    .para-capsule button:active { background: rgba(255, 255, 255, 0.16); }
+
+    .sheet-backdrop {
+      position: absolute; inset: 0; z-index: 70;
+      background: rgba(8, 12, 16, 0.36); backdrop-filter: blur(4px);
+      opacity: 0; pointer-events: none; transition: opacity 0.24s ease;
+    }
+    .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+    .sheet {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 75; max-height: 82%;
+      background: var(--sheet-bg); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+      border-top: 0.75px solid var(--card-border); border-radius: 28px 28px 0 0;
+      box-shadow: 0 -14px 40px -10px rgba(0, 0, 0, 0.28);
+      transform: translateY(102%); transition: transform 0.32s var(--ease);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .sheet.open { transform: translateY(0); }
+    .sheet-handle { width: 36px; height: 4px; border-radius: 999px; background: var(--ink-faint); opacity: 0.45; margin: 10px auto 8px; flex-shrink: 0; }
+
+    /* Center Confirm Dialog (Replaces browser confirm()) */
+    .dialog-backdrop {
+      position: absolute; inset: 0; z-index: 85;
+      background: rgba(8, 12, 16, 0.45); backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center; padding: 24px;
+    }
+    .dialog-card {
+      width: 100%; max-width: 310px; border-radius: 22px; padding: 20px;
+      background: var(--sheet-bg); border: 0.75px solid var(--card-border);
+      box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.36);
+    }
+
+    .toast {
+      position: absolute; top: 54px; left: 50%; transform: translate(-50%, -14px); z-index: 95;
+      padding: 8px 16px; border-radius: 999px; background: var(--primary-bg); color: var(--primary-ink);
+      font-size: 12px; font-weight: 500; white-space: nowrap; opacity: 0; pointer-events: none;
+      transition: all 0.24s var(--ease); box-shadow: 0 10px 26px -8px rgba(0, 0, 0, 0.36);
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    .badge-default {
+      padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 600;
+      background: var(--accent-soft); color: var(--accent);
+      border: 0.5px solid var(--border-subtle);
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-wrap">
+    <!-- 393x852 MOBILE DEVICE FRAME -->
+    <div id="app-root" class="device-frame">
+      <div class="dynamic-island"></div>
+
+      <!-- Status Bar -->
+      <div id="status-bar" class="status-bar light-ink">
+        <span>9:41</span>
+        <span style="display:flex;align-items:center;gap:5px;">
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="currentColor"><rect x="0" y="6" width="2.5" height="5" rx="0.8"/><rect x="4" y="4" width="2.5" height="7" rx="0.8"/><rect x="8" y="2" width="2.5" height="9" rx="0.8"/><rect x="12" y="0" width="2.5" height="11" rx="0.8"/></svg>
+          <svg width="20" height="11" viewBox="0 0 22 11" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="0.8" y="1" width="17.5" height="9" rx="2.2"/><rect x="2.6" y="2.8" width="12.5" height="5.4" rx="1" fill="currentColor" stroke="none"/><path d="M20 4v3" stroke-linecap="round"/></svg>
+        </span>
+      </div>
+
+      <!-- ====================================================================
+           SCREEN 1: HOME (书架)
+           ==================================================================== -->
+      <section id="scr-home" class="no-scroll" style="flex:1;overflow-y:auto;padding-bottom:106px;">
+        <div style="padding:54px 18px 14px;background:var(--hero-grad);">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+            <div>
+              <div style="font-size:11px;color:var(--hero-sub);letter-spacing:0.05em;">回声 · ECHO · 12月16日</div>
+              <h1 style="margin:2px 0 0;font-size:21px;font-weight:600;color:var(--hero-title);">晚安，拾光</h1>
+            </div>
+            <button data-action="open-settings" class="top-icon-btn tactile" title="全局设置">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+          </div>
+          <div id="home-focus-card" class="focus-shell"></div>
+        </div>
+
+        <div style="padding:10px 18px 0;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:11px;padding:0 2px;">
+            <span style="font-size:13.5px;font-weight:600;color:var(--ink);">我的书架</span>
+            <span id="home-book-count" style="font-size:11.5px;color:var(--ink-muted);">3 本</span>
+          </div>
+          <div id="home-shelf-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:11px;"></div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           SCREEN 2: ASSET VAULT (资产库)
+           ==================================================================== -->
+      <section id="scr-assets" class="hidden no-scroll" style="flex:1;overflow-y:auto;padding-bottom:106px;">
+        <div style="padding:54px 18px 18px;background:var(--hero-grad);">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:15px;">
+            <div>
+              <div style="font-size:11px;color:var(--hero-sub);">角色卡 · 世界书 · 预设 · 规则</div>
+              <h1 style="margin:2px 0 0;font-size:21px;font-weight:600;color:var(--hero-title);">资产库</h1>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button data-action="open-import" class="back-pill tactile" style="height:34px;padding:0 13px;">+ 导入</button>
+              <button data-action="open-settings" class="top-icon-btn tactile" title="全局设置">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="asset-seg" class="seg-track"></div>
+        </div>
+        <div style="padding:8px 18px 0;">
+          <div id="asset-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:11px;"></div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           SCREEN 3: READER (小说主舞台 — NO Model Pill)
+           ==================================================================== -->
+      <section id="scr-reader" class="hidden rd-follow" style="flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative;background:var(--rd-bg);color:var(--rd-ink);transition:background 0.3s ease,color 0.3s ease;">
+        <header style="padding:48px 14px 10px;border-bottom:0.5px solid var(--rd-div);display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--rd-bar);backdrop-filter:blur(16px);z-index:20;">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <button data-action="nav" data-screen="home" class="back-pill tactile" style="height:30px;padding:0 10px;flex-shrink:0;">← 返回</button>
+            <div style="min-width:0;">
+              <div id="rd-title" style="font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+              <div id="rd-chap" style="font-size:10.5px;color:var(--rd-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:7px;flex-shrink:0;">
+            <button data-action="enter-theater" class="btn-primary tactile" style="height:30px;padding:0 12px;font-size:11.5px;">剧场</button>
+            <button data-action="open-book-settings" class="top-icon-btn tactile" style="width:30px;height:30px;" title="本书设置">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div id="rd-scroll" class="no-scroll" style="flex:1;overflow-y:auto;padding:22px 22px 116px;">
+          <div id="rd-chapter-head" style="margin-bottom:20px;padding-bottom:14px;border-bottom:0.5px solid var(--rd-div);"></div>
+          <div id="rd-body" class="serif" style="font-size:var(--prose-size);line-height:1.95;display:flex;flex-direction:column;gap:14px;"></div>
+          <div style="margin-top:24px;padding-top:16px;border-top:0.5px solid var(--rd-div);display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:11.5px;color:var(--rd-muted);">轻点段落可换写、分叉或生图插画</span>
+            <button data-action="para-act" data-act="continue" class="btn-glass tactile" style="height:32px;padding:0 13px;font-size:12px;">续写下文 →</button>
+          </div>
+        </div>
+
+        <div id="para-capsule" class="para-capsule hidden">
+          <button data-action="para-act" data-act="rewrite">换种写法</button>
+          <button data-action="para-act" data-act="branch">新增分支</button>
+          <button data-action="para-act" data-act="illustrate">生图插画</button>
+        </div>
+
+        <div style="position:absolute;left:16px;right:16px;bottom:18px;z-index:25;display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:999px;background:var(--card-strong);backdrop-filter:blur(18px);border:0.5px solid var(--border-subtle);box-shadow:var(--shadow-soft);">
+          <div id="rd-tavern-chars" style="display:flex;align-items:center;gap:8px;overflow:hidden;"></div>
+          <button data-action="open-tavern" class="btn-primary tactile" style="height:30px;padding:0 13px;font-size:11.5px;flex-shrink:0;">酒馆对戏</button>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           SCREEN 4: FULL-SCREEN 2-TIER BOOK SETTINGS (本书设置)
+           ==================================================================== -->
+      <section id="scr-book-settings" class="hidden tier-screen">
+        <div id="bs-l1" class="tier-l1 no-scroll" style="padding-bottom:44px;">
+          <div style="padding:52px 18px 18px;background:var(--hero-grad);">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <button data-action="close-book-settings" class="back-pill tactile">← 返回正文</button>
+              <span style="font-size:15px;font-weight:600;color:var(--hero-title);">本书设置</span>
+              <span style="width:78px;"></span>
+            </div>
+            <div id="bs-subtitle" style="margin-top:11px;font-size:12px;color:var(--hero-sub);padding-left:2px;"></div>
+          </div>
+          <div id="bs-l1-body" style="padding:10px 18px 0;display:flex;flex-direction:column;gap:16px;"></div>
+        </div>
+
+        <div id="bs-l2" class="tier-l2">
+          <div class="sub-header">
+            <button data-action="close-bs-sub" class="back-pill tactile" style="height:30px;padding:0 10px;">‹ 本书设置</button>
+            <span id="bs-sub-title" style="font-size:14.5px;font-weight:600;"></span>
+            <div id="bs-sub-act" style="min-width:68px;text-align:right;"></div>
+          </div>
+          <div id="bs-sub-body" class="no-scroll" style="flex:1;overflow-y:auto;padding:16px 18px 44px;display:flex;flex-direction:column;gap:12px;"></div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           SCREEN 5: FULL-SCREEN 2/3-TIER GLOBAL SETTINGS (全局设置)
+           ==================================================================== -->
+      <section id="scr-settings" class="hidden tier-screen">
+        <div id="gs-l1" class="tier-l1 no-scroll" style="padding-bottom:44px;">
+          <div style="padding:52px 18px 18px;background:var(--hero-grad);">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <button data-action="close-settings" class="back-pill tactile">← 返回</button>
+              <span style="font-size:15px;font-weight:600;color:var(--hero-title);">全局设置</span>
+              <span style="width:62px;"></span>
+            </div>
+          </div>
+          <div id="gs-l1-body" style="padding:10px 18px 0;display:flex;flex-direction:column;gap:16px;"></div>
+        </div>
+
+        <div id="gs-l2" class="tier-l2">
+          <div class="sub-header">
+            <button data-action="close-gs-sub" class="back-pill tactile" style="height:30px;padding:0 10px;">‹ 全局设置</button>
+            <span id="gs-sub-title" style="font-size:14.5px;font-weight:600;"></span>
+            <div id="gs-sub-act" style="min-width:62px;text-align:right;"></div>
+          </div>
+          <div id="gs-sub-body" class="no-scroll" style="flex:1;overflow-y:auto;padding:16px 18px 44px;display:flex;flex-direction:column;gap:12px;"></div>
+        </div>
+
+        <!-- Level 3: Tavo-style Add / Edit API -->
+        <div id="gs-l3" class="tier-l3">
+          <div class="sub-header">
+            <button data-action="close-gs-l3" class="back-pill tactile" style="height:30px;padding:0 10px;">‹ 返回</button>
+            <span id="gs-l3-title" style="font-size:14.5px;font-weight:600;">新建聊天 API</span>
+            <span style="width:62px;"></span>
+          </div>
+          <div id="gs-l3-body" class="no-scroll" style="flex:1;overflow-y:auto;padding:16px 18px 44px;display:flex;flex-direction:column;gap:13px;"></div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           SCREEN 6: 30-SECOND NEW STORY WIZARD ("+")
+           ==================================================================== -->
+      <section id="scr-wizard" class="hidden" style="flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--app-bg);">
+        <div style="padding:52px 18px 16px;background:var(--hero-grad);">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <button data-action="wiz-back" class="back-pill tactile">← 返回</button>
+            <span id="wiz-step-label" style="font-size:13px;font-weight:600;color:var(--hero-title);">新建故事 · 1/3</span>
+            <span style="width:62px;"></span>
+          </div>
+          <div style="height:3px;border-radius:999px;background:rgba(255,255,255,0.32);overflow:hidden;">
+            <div id="wiz-progress" style="height:100%;width:33.3%;background:#FFF;border-radius:999px;transition:width 0.3s var(--ease);"></div>
+          </div>
+        </div>
+        <div id="wiz-body" class="no-scroll" style="flex:1;overflow-y:auto;padding:16px 18px 96px;display:flex;flex-direction:column;gap:14px;"></div>
+        <div style="position:absolute;left:18px;right:18px;bottom:22px;z-index:20;">
+          <button id="wiz-next-btn" data-action="wiz-next" class="btn-primary tactile" style="width:100%;height:46px;font-size:14px;">下一步 →</button>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           SCREEN 7: THEATER MODE (6-THEME SYNCED)
+           ==================================================================== -->
+      <section id="scr-theater" class="hidden th-stage">
+        <div class="th-orb" style="width:240px;height:240px;top:-40px;right:-40px;background:var(--orb-a);"></div>
+        <div class="th-orb" style="width:260px;height:260px;bottom:140px;left:-60px;background:var(--orb-b);animation-delay:-4s;"></div>
+
+        <header style="position:relative;z-index:20;padding:48px 14px 0;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <button data-action="exit-theater" class="back-pill tactile">← 返回小说</button>
+          <div id="th-chap" class="back-pill" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;"></div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="th-auto-btn" data-action="th-auto" class="back-pill tactile" style="padding:0 10px;">自动</button>
+            <button data-action="th-log" class="back-pill tactile" style="padding:0 10px;">回顾</button>
+          </div>
+        </header>
+
+        <div data-action="th-next" style="position:relative;z-index:15;flex:1;display:flex;align-items:center;justify-content:center;padding:12px 24px;cursor:pointer;">
+          <div id="th-portrait-wrap" class="hidden" style="display:flex;flex-direction:column;align-items:center;">
+            <div id="th-portrait-box" class="th-portrait-halo"></div>
+          </div>
+        </div>
+
+        <div style="position:relative;z-index:20;padding:0 16px 26px;">
+          <div data-action="th-next" class="th-dialogue-box tactile" style="cursor:pointer;">
+            <div id="th-nameplate" class="th-nameplate hidden"></div>
+            <div id="th-text" class="serif" style="font-size:16.5px;line-height:1.9;color:var(--ink);min-height:92px;"></div>
+            <div style="margin-top:14px;padding-top:10px;border-top:0.5px solid var(--divider);display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--ink-muted);">
+              <button data-action="th-prev" class="tactile" style="color:var(--ink-muted);padding:2px 4px;">← 上一句</button>
+              <span id="th-counter">1/5</span>
+              <span style="color:var(--accent);font-weight:500;">轻点继续 ▾</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           FLOATING BOTTOM DOCK (3 Symmetrical Slots + Flat Liquid Glass "+")
+           ==================================================================== -->
+      <div id="dock" class="dock-wrap">
+        <div class="dock-pill">
+          <button data-action="nav" data-screen="home" data-dock="home" class="dock-tab active tactile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <span>书架</span>
+          </button>
+
+          <button data-action="open-wizard" class="dock-plus tactile" title="新建故事">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+
+          <button data-action="nav" data-screen="assets" data-dock="assets" class="dock-tab tactile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            <span>资产</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Reusable Bottom Sheet -->
+      <div id="sheet-backdrop" data-action="close-sheets" class="sheet-backdrop"></div>
+      <div id="sh-main" class="sheet">
+        <div class="sheet-handle"></div>
+        <div style="padding:4px 20px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:0.5px solid var(--divider);flex-shrink:0;">
+          <span id="sh-title" style="font-size:15px;font-weight:600;"></span>
+          <button data-action="close-sheets" style="font-size:12.5px;color:var(--ink-muted);">关闭</button>
+        </div>
+        <div id="sh-body" class="no-scroll" style="flex:1;overflow-y:auto;padding:16px 20px 30px;display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+
+      <!-- In-App Confirmation Dialog (e.g. 18+ Adult Mode) -->
+      <div id="dialog-wrap" class="dialog-backdrop hidden">
+        <div class="dialog-card">
+          <div id="dlg-title" style="font-size:15px;font-weight:600;margin-bottom:8px;"></div>
+          <div id="dlg-msg" style="font-size:12.5px;color:var(--ink-muted);line-height:1.6;margin-bottom:18px;"></div>
+          <div style="display:flex;gap:8px;">
+            <button data-action="dlg-cancel" class="btn-glass tactile" style="flex:1;height:38px;font-size:12.5px;">取消</button>
+            <button data-action="dlg-ok" class="btn-primary tactile" style="flex:1;height:38px;font-size:12.5px;">确认已满 18 周岁</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="toast" class="toast"></div>
+    </div>
+
+    <!-- Desktop Bottom-Right Quick Theme Switcher (3 Light + 3 Dark) -->
+    <div id="studio-pill" class="studio-pill">
+      <button data-action="set-theme" data-val="mist" class="active">雾松</button>
+      <button data-action="set-theme" data-val="twilight">暮蓝</button>
+      <button data-action="set-theme" data-val="dew">晨露</button>
+      <button data-action="set-theme" data-val="void">深空</button>
+      <button data-action="set-theme" data-val="inkpine">松烟</button>
+      <button data-action="set-theme" data-val="obsidian">黑曜</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================================================================
+         1. MONOCHROME FINE-LINE SVG ICONS (18px, stroke-width="1.4")
+         ====================================================================== */
+      const ICONS = {
+        api: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>`,
+        image: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>`,
+        persona: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`,
+        basic: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2"/></svg>`,
+        style: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/></svg>`,
+        theme: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`,
+        book: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
+        world: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13 13 0 0 1 0 18"/><path d="M12 3a13 13 0 0 0 0 18"/></svg>`,
+        rule: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+        memory: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a7 7 0 0 0-7 7c0 2.6 1.4 4.8 3.5 6v2.5A1.5 1.5 0 0 0 10 20h4a1.5 1.5 0 0 0 1.5-1.5V16c2.1-1.2 3.5-3.4 3.5-6a7 7 0 0 0-7-7z"/><line x1="9" y1="22" x2="15" y2="22"/></svg>`,
+        export: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+        data: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg>`,
+        chevron: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="color:var(--ink-faint);flex-shrink:0;"><path d="M9 18l6-6-6-6"/></svg>`,
+        cycle: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`
+      };
+
+      /* ======================================================================
+         2. INLINE SVG CHARACTER PORTRAITS & SCENE ILLUSTRATION
+         ====================================================================== */
+      function portraitSVG(charId) {
+        const map = {
+          'c-shenyan': `<svg viewBox="0 0 120 140" style="width:100%;height:100%;display:block;border-radius:inherit;"><defs><linearGradient id="g-sy" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#DCE8E4"/><stop offset="100%" stop-color="#9EB8B0"/></linearGradient></defs><rect width="120" height="140" fill="url(#g-sy)"/><circle cx="60" cy="48" r="21" fill="#F5EAE0"/><path d="M38 46 C38 25, 82 25, 82 46 C77 36, 43 36, 38 46 Z" fill="#232C2A"/><path d="M24 140 C28 96, 42 84, 60 84 C78 84, 92 96, 96 140 Z" fill="#2A3B37"/><path d="M51 84 L60 104 L69 84" fill="#E8EFED"/><circle cx="53" cy="49" r="1.7" fill="#232C2A"/><circle cx="67" cy="49" r="1.7" fill="#232C2A"/><path d="M56 58 Q60 60 64 58" stroke="#8C6D62" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>`,
+          'c-lu': `<svg viewBox="0 0 120 140" style="width:100%;height:100%;display:block;border-radius:inherit;"><defs><linearGradient id="g-lu" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F1E8DF"/><stop offset="100%" stop-color="#D4BEA8"/></linearGradient></defs><rect width="120" height="140" fill="url(#g-lu)"/><circle cx="60" cy="49" r="20" fill="#F8EDE4"/><path d="M36 52 C36 24, 84 24, 84 52 C80 39, 40 39, 36 52 Z" fill="#3B312B"/><path d="M25 140 C30 98, 43 86, 60 86 C77 86, 90 98, 95 140 Z" fill="#6F5B4E"/><path d="M52 86 L60 102 L68 86" fill="#F6F1EA"/><circle cx="53" cy="50" r="1.7" fill="#3B312B"/><circle cx="67" cy="50" r="1.7" fill="#3B312B"/><path d="M55 58 Q60 62 65 58" stroke="#9B7565" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>`,
+          'c-lin': `<svg viewBox="0 0 120 140" style="width:100%;height:100%;display:block;border-radius:inherit;"><defs><linearGradient id="g-lin" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#DDE6F2"/><stop offset="100%" stop-color="#A1B6D0"/></linearGradient></defs><rect width="120" height="140" fill="url(#g-lin)"/><circle cx="60" cy="48" r="20" fill="#F6ECE6"/><path d="M37 49 C37 24, 83 24, 83 49 C78 38, 42 38, 37 49 Z" fill="#222B38"/><path d="M24 140 C29 96, 43 85, 60 85 C77 85, 91 96, 96 140 Z" fill="#394B63"/><circle cx="53" cy="49" r="1.7" fill="#222B38"/><circle cx="67" cy="49" r="1.7" fill="#222B38"/><path d="M56 58 Q60 60 64 58" stroke="#8C6D62" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>`,
+          'c-chen': `<svg viewBox="0 0 120 140" style="width:100%;height:100%;display:block;border-radius:inherit;"><defs><linearGradient id="g-ch" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#E8ECEA"/><stop offset="100%" stop-color="#B8C4C0"/></linearGradient></defs><rect width="120" height="140" fill="url(#g-ch)"/><circle cx="60" cy="49" r="20" fill="#F4EAE1"/><path d="M39 46 C40 26, 80 26, 81 46 C75 37, 45 37, 39 46 Z" fill="#2C3331"/><path d="M24 140 C28 96, 42 85, 60 85 C78 85, 92 96, 96 140 Z" fill="#46524F"/><circle cx="53" cy="50" r="1.7" fill="#2C3331"/><circle cx="67" cy="50" r="1.7" fill="#2C3331"/><path d="M56 58 L64 58" stroke="#8C6D62" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>`
+        };
+        return map[charId] || map['c-shenyan'];
+      }
+
+      function avatarCircle(charId, size, overlap) {
+        return `<div style="width:${size}px;height:${size}px;border-radius:50%;overflow:hidden;border:1.5px solid rgba(255,255,255,0.88);box-shadow:0 2px 6px rgba(0,0,0,0.14);flex-shrink:0;${overlap ? 'margin-left:-8px;' : ''}">${portraitSVG(charId)}</div>`;
+      }
+
+      function sceneIllustrationSVG(title, modelName) {
+        return `
+          <div style="margin-top:10px;border-radius:16px;overflow:hidden;border:0.5px solid var(--border-subtle);background:var(--card-bg);">
+            <svg viewBox="0 0 320 140" style="width:100%;height:auto;display:block;">
+              <defs>
+                <linearGradient id="ill-bg" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#354C47"/><stop offset="55%" stop-color="#58746E"/><stop offset="100%" stop-color="#1E2C29"/>
+                </linearGradient>
+              </defs>
+              <rect width="320" height="140" fill="url(#ill-bg)"/>
+              <circle cx="242" cy="42" r="24" fill="#F2E2C4" opacity="0.26"/>
+              <circle cx="242" cy="42" r="11" fill="#F9EED7" opacity="0.82"/>
+              <path d="M0 112 Q80 86 165 104 T320 96 L320 140 L0 140 Z" fill="#172220" opacity="0.72"/>
+              <path d="M36 92 L92 72 L148 92 Z" fill="#111A18" opacity="0.88"/>
+              <rect x="78" y="92" width="28" height="34" fill="#111A18" opacity="0.88"/>
+              <rect x="88" y="100" width="8" height="12" fill="#E9C78A" opacity="0.78"/>
+            </svg>
+            <div style="padding:8px 12px;display:flex;align-items:center;justify-content:space-between;font-family:var(--font-sans);font-size:10.5px;color:var(--ink-muted);">
+              <span>氛围插画 · ${esc(title)}</span>
+              <span>${esc(modelName)}</span>
+            </div>
+          </div>`;
+      }
+
+      /* ======================================================================
+         3. PROVIDERS (TAVO-STYLE) & THEME METADATA
+         ====================================================================== */
+      const THEMES = [
+        { id: 'mist',     group: 'light', name: '雾松 · Mist Pine',     desc: '雾青绿顶部渐变 + 极淡雾白', swatch: 'linear-gradient(135deg,#6E9188,#E1EBE8)' },
+        { id: 'twilight', group: 'light', name: '暮蓝 · Twilight Blue', desc: '静谧雾灰蓝渐变 + 浅蓝白',   swatch: 'linear-gradient(135deg,#6B83A3,#E1E9F4)' },
+        { id: 'dew',      group: 'light', name: '晨露 · Morning Dew',   desc: '淡暖青灰渐变 + 晨雾米白',   swatch: 'linear-gradient(135deg,#869E99,#ECEEE9)' },
+        { id: 'void',     group: 'dark',  name: '深空 · Deep Void',     desc: '午夜蓝黑渐变 + 冷银蓝暗玻璃', swatch: 'linear-gradient(135deg,#0B1324,#1B2C52)' },
+        { id: 'inkpine',  group: 'dark',  name: '松烟 · Ink Pine',      desc: '雾松墨绿黑渐变 + 青瓷暗玻璃', swatch: 'linear-gradient(135deg,#0B1715,#1D3B35)' },
+        { id: 'obsidian', group: 'dark',  name: '黑曜 · Obsidian',      desc: '极简曜石炭黑 + 暖灰银细边',   swatch: 'linear-gradient(135deg,#121215,#2A2A32)' }
+      ];
+
+      const READING_THEMES = [
+        { id: 'follow',   name: '跟随应用主题', desc: '自动同步当前应用浅/深氛围', bg: '#E8EEEC', ink: '#18211F' },
+        { id: 'paper',    name: '宣纸暖白',     desc: '温和米白纸感，长读不刺眼', bg: '#FAF7F0', ink: '#29241E' },
+        { id: 'mistgray', name: '雾灰纸感',     desc: '清润浅雾灰底，柔和舒缓',   bg: '#EFF2F1', ink: '#1F2825' },
+        { id: 'inknight', name: '墨夜护眼',     desc: '低眩光深墨底，夜间沉浸',   bg: '#121413', ink: '#E2E5E3' },
+        { id: 'deepblue', name: '深海蓝夜',     desc: '深邃静谧蓝夜，柔和护眼',   bg: '#0D1524', ink: '#E1E9F6' }
+      ];
+
+      const TEXT_PROVIDERS = [
+        { id: 'openai',     name: 'OpenAI',                  color: '#2EA87E', needUrl: false, defaultUrl: 'https://api.openai.com/v1', models: ['gpt-4o', 'gpt-4.1', 'o3-mini'] },
+        { id: 'anthropic',  name: 'Anthropic',               color: '#D47B5A', needUrl: false, defaultUrl: 'https://api.anthropic.com/v1', models: ['claude-3-7-sonnet', 'claude-3-5-sonnet'] },
+        { id: 'gemini',     name: 'Gemini (Google AI Studio)', color: '#5A8DEE', needUrl: false, defaultUrl: 'https://generativelanguage.googleapis.com/v1beta', models: ['gemini-2.5-pro', 'gemini-2.5-flash'] },
+        { id: 'vertex',     name: 'Vertex AI (Google Cloud)', color: '#4B90E2', needUrl: false, defaultUrl: 'https://us-central1-aiplatform.googleapis.com', models: ['gemini-2.5-pro', 'claude-3-7-sonnet'] },
+        { id: 'deepseek',   name: 'DeepSeek',                color: '#4F6EF2', needUrl: false, defaultUrl: 'https://api.deepseek.com/v1', models: ['deepseek-chat', 'deepseek-reasoner'] },
+        { id: 'openrouter', name: 'OpenRouter',              color: '#7B68EE', needUrl: false, defaultUrl: 'https://openrouter.ai/api/v1', models: ['anthropic/claude-3.7-sonnet', 'google/gemini-2.5-pro'] },
+        { id: 'grok',       name: 'Grok (xAI)',              color: '#88929B', needUrl: false, defaultUrl: 'https://api.x.ai/v1', models: ['grok-3', 'grok-3-mini'] },
+        { id: 'zhipu',      name: '智谱 AI',                  color: '#4C7AE8', needUrl: false, defaultUrl: 'https://open.bigmodel.cn/api/paas/v4', models: ['glm-4-plus', 'glm-4-air'] },
+        { id: 'minimax',    name: 'MiniMax',                 color: '#D85E7A', needUrl: false, defaultUrl: 'https://api.minimax.chat/v1', models: ['MiniMax-Text-01', 'abab6.5s-chat'] },
+        { id: 'azure',      name: 'Azure OpenAI',            color: '#3B82F6', needUrl: true,  defaultUrl: 'https://your-resource.openai.azure.com', models: ['gpt-4o', 'gpt-4o-mini'] },
+        { id: 'hf',         name: 'Hugging Face',            color: '#EAB308', needUrl: false, defaultUrl: 'https://api-inference.huggingface.co/v1', models: ['Qwen/Qwen2.5-72B-Instruct'] },
+        { id: 'nvidia',     name: 'NVIDIA NIM',              color: '#6BBF59', needUrl: false, defaultUrl: 'https://integrate.api.nvidia.com/v1', models: ['meta/llama-3.3-70b-instruct'] },
+        { id: 'ollama',     name: 'Ollama',                  color: '#94A3B8', needUrl: true,  defaultUrl: 'http://localhost:11434/v1', models: ['qwen2.5:32b', 'deepseek-r1:14b'] },
+        { id: 'custom',     name: '自定义',                   color: '#8B7AE8', needUrl: true,  defaultUrl: '', models: ['custom-model'] }
+      ];
+
+      const IMAGE_PROVIDERS = [
+        { id: 'seedream',    name: '即梦 Seedream',            color: '#5B9BD5', needUrl: false, defaultUrl: 'https://ark.cn-beijing.volces.com/api/v3', models: ['doubao-seedream-3-0', 'doubao-seedream-2-0'] },
+        { id: 'flux',        name: 'Black Forest Labs (Flux)', color: '#94A3B8', needUrl: false, defaultUrl: 'https://api.bfl.ml/v1', models: ['flux-pro-1.1', 'flux-dev'] },
+        { id: 'openai-img',  name: 'OpenAI Image',             color: '#2EA87E', needUrl: false, defaultUrl: 'https://api.openai.com/v1', models: ['gpt-image-1', 'dall-e-3'] },
+        { id: 'imagen',      name: 'Google Imagen',            color: '#5A8DEE', needUrl: false, defaultUrl: 'https://generativelanguage.googleapis.com/v1beta', models: ['imagen-3.0-generate-002'] },
+        { id: 'siliconflow', name: 'SiliconFlow',              color: '#7B68EE', needUrl: false, defaultUrl: 'https://api.siliconflow.cn/v1', models: ['black-forest-labs/FLUX.1-schnell'] },
+        { id: 'comfyui',     name: 'ComfyUI / SD WebUI',       color: '#D47B5A', needUrl: true,  defaultUrl: 'http://localhost:8188', models: ['animagine-xl-4.0', 'pony-diffusion-v6'] },
+        { id: 'custom',      name: '自定义',                    color: '#8B7AE8', needUrl: true,  defaultUrl: '', models: ['custom-image-model'] }
+      ];
+
+      /* ======================================================================
+         4. STATE
+         ====================================================================== */
+      const DEFAULT_STATE = () => ({
+        theme: 'mist',
+        defaultReadingTheme: 'follow',
+        fontSize: 16.5,
+        screen: 'home',
+        prevScreen: 'home',
+        focusBookId: 'b-inn',
+        activeBookId: 'b-inn',
+        assetFilter: 'all',
+        gsSub: null,
+        gsL3: null,
+        bsSub: null,
+        apiTab: 'text',
+        defaultTextApiId: 'api-claude',
+        defaultImageApiId: 'img-seedream',
+        apiForm: null,
+        isAdult: false,
+        defaultStyleId: 'st-cinematic',
+        params: { contextK: 32, maxTokens: 2048, temp: 0.78, topP: 0.92 },
+        engine: { loreDepth: 4, autoSummary: true, foldCoT: true, antiSlop: true, macroCompat: true },
+        selectedParaIdx: null,
+        theaterIdx: 0,
+        theaterAuto: false,
+        tavernCharId: 'c-shenyan',
+        tavernLogs: {
+          'b-inn:c-shenyan': [{ role: 'ai', text: '雨势越来越密了。你刚才盯着柜台后的蓝皮账册看了许久，可是察觉了什么？' }],
+          'b-inn:c-lu': [{ role: 'ai', text: '客官还没歇下？夜深露重，我刚温了一壶陈年老白茶，不妨过来烤烤火。' }]
+        },
+        wizard: { step: 1, genre: '古风悬疑', chars: ['c-shenyan', 'c-lu'], title: '', apiId: 'api-claude', styleId: 'st-cinematic', opening: '' },
+        exportScope: 'branches',
+
+        textApis: [
+          { id: 'api-claude',   provider: 'anthropic', protocol: 'Anthropic', name: 'Claude 3.7 Sonnet', url: 'https://api.anthropic.com/v1', key: 'sk-ant-••••8f2a', model: 'claude-3-7-sonnet', latency: '380ms', ok: true },
+          { id: 'api-gemini',   provider: 'gemini',    protocol: 'Gemini',    name: 'Gemini 2.5 Pro',    url: 'https://generativelanguage.googleapis.com/v1beta', key: 'AIza-••••91c4', model: 'gemini-2.5-pro', latency: '240ms', ok: true },
+          { id: 'api-deepseek', provider: 'deepseek',  protocol: 'OpenAI 兼容', name: 'DeepSeek V3',      url: 'https://api.deepseek.com/v1', key: 'sk-ds-••••4b10', model: 'deepseek-chat', latency: '192ms', ok: true },
+          { id: 'api-ollama',   provider: 'ollama',    protocol: 'OpenAI 兼容', name: 'Local Ollama',     url: 'http://localhost:11434/v1', key: 'ollama', model: 'qwen2.5:32b', latency: '未测速', ok: false }
+        ],
+        imageApis: [
+          { id: 'img-seedream', provider: 'seedream', protocol: '自动检测', name: '即梦 Seedream 3.0', url: 'https://ark.cn-beijing.volces.com/api/v3', key: 'volc-••••3a1c', model: 'doubao-seedream-3-0', latency: '1.3s', ok: true },
+          { id: 'img-flux',     provider: 'flux',     protocol: '自动检测', name: 'Flux.1 Pro',       url: 'https://api.bfl.ml/v1', key: 'bfl-••••61e9', model: 'flux-pro-1.1', latency: '1.6s', ok: true },
+          { id: 'img-comfy',    provider: 'comfyui',  protocol: 'ComfyUI', name: 'Local ComfyUI',     url: 'http://localhost:8188', key: 'local', model: 'animagine-xl-4.0', latency: '未测速', ok: false }
+        ],
+        personas: [
+          { id: 'p-1', name: '旅人 · 拾光', bio: '安静的旁观与记录者，习惯在细节处追问真相。', active: true },
+          { id: 'p-2', name: '执笔人', bio: '隐于幕后的叙事者，偶尔走入故事与角色对谈。', active: false }
+        ],
+        styles: [
+          { id: 'st-cinematic', name: '克制白描', desc: '镜头感强、留白克制，用动作与环境细节推进情绪。', sample: '秋雨在亥时骤然变急，檐角坠下的水线几乎连成一道灰白的帘子。', prompt: '采用电影白描笔法，重视感官细节与留白，避免过度心理说教。' },
+          { id: 'st-ink',       name: '清冷古韵', desc: '古典雅致、疏朗清冷，贴合志怪、悬疑与江湖故事。', sample: '羊角灯影微摇，松烟墨香混着潮冷的夜雨，漫过半卷未干的账册。', prompt: '使用清冷克制的古风白话，句式错落，注重器物与气候意象。' },
+          { id: 'st-realist',   name: '细腻写实', desc: '贴近生活质感，对话自然鲜活，烟火气与心理层次兼备。', sample: '便利店的冷气吹得人后颈发凉，他把找零的硬币一枚枚压在发票上。', prompt: '贴近现代写实小说，注重自然对话节奏与生活化细节。' },
+          { id: 'st-uncanny',   name: '冷峻怪谈', desc: '理性克制中藏着微恐异样感，适合都市规则与悬疑。', sample: '电子屏上的倒计时停在 00:01，可玻璃反光里多出了一个人的影子。', prompt: '以冷静客观的叙述语气描绘空间与时间的微妙异常，制造悬疑张力。' },
+          { id: 'st-poetic',    name: '诗意留白', desc: '意象轻盈、意识流舒缓，适合文艺情感与梦境叙事。', sample: '雾气漫过防波堤时，旧钟楼的铜摆像一段被遗忘的呼吸停在半空。', prompt: '强化光影与时间意象，语言柔和空灵，保留情绪余韵。' },
+          { id: 'st-bright',    name: '轻快明朗', desc: '节奏明快、对话机敏风趣，适合日常治愈与轻喜剧。', sample: '星期天的阳光刚斜过窗台，猫就已经把她的草稿本踩出了三个梅花印。', prompt: '保持轻快明朗的叙事节奏，对话生动有趣，整体氛围温暖治愈。' }
+        ],
+        assets: [
+          { id: 'c-shenyan', type: 'character', name: '沈砚', tag: '角色卡 · v3', bio: '寡言克制的旧案查访人，常携一把竹骨微裂的油纸伞，目光如审物证。' },
+          { id: 'c-lu',      type: 'character', name: '陆青盏', tag: '角色卡 · v3', bio: '无名驿年轻掌柜，眉眼温润、袖沾松烟墨，账本里藏着不该存在的名字。' },
+          { id: 'c-lin',     type: 'character', name: '林见微', tag: '角色卡 · v3', bio: '都市测绘员，随身携带激光测距仪，对异常空间尺度极为敏锐。' },
+          { id: 'c-chen',    type: 'character', name: '陈默', tag: '角色卡 · v3', bio: '旧书店守夜人，习惯在泛黄书页夹层里记录潮汐时刻与失踪访客。' },
+          { id: 'wb-inn',    type: 'worldbook', name: '无名驿旧案录', tag: '世界书 · 6 词条', entries: 6, bio: '收录江南旧官道、亥时三刻落锁规矩与徽州茶商失踪案线索。' },
+          { id: 'wb-subway', type: 'worldbook', name: '环线三号站台档案', tag: '世界书 · 4 词条', entries: 4, bio: '记录 23:47 末班车规则、屏蔽门倒影异常与旧水厂废弃站台。' },
+          { id: 'pre-clean', type: 'preset',    name: '出版物去 AI 腔', tag: '写作预设', bio: '禁用高频套话与冗余副词，保持克制、流畅的文学出版物语感。' },
+          { id: 'pre-film',  type: 'preset',    name: '胶片慢镜叙事', tag: '写作预设', bio: '放缓叙事呼吸，放大环境光影、声音与动作停顿。' },
+          { id: 'reg-cot',   type: 'rule',      name: '隐藏思维链标签', tag: '正则规则', bio: '自动清理 <think> 标签并规范中文直角引号排版。' },
+          { id: 'reg-quote', type: 'rule',      name: '直角引号自动规范', tag: '正则规则', bio: '将英文直引号统一转换为出版物中文直角引号「」。' }
+        ],
+        books: [
+          {
+            id: 'b-inn', title: '无名驿·雨夜', chapter: '第一章 · 雨夜无名驿', genre: '古风悬疑',
+            progress: 68, words: '1.2万字', branchesCount: 2,
+            apiId: 'api-claude', imageApiId: 'img-seedream', styleId: 'st-cinematic', readingTheme: 'follow',
+            chars: ['c-shenyan', 'c-lu'],
+            mounted: ['c-shenyan', 'c-lu', 'wb-inn', 'pre-clean', 'reg-cot'],
+            memories: [
+              { id: 'm1', active: true, text: '沈砚在柜台察觉茶水已凉，怀疑客栈早有预谋。' },
+              { id: 'm2', active: true, text: '蓝皮账簿边缘压着未干的朱砂印泥，疑似缺页。' },
+              { id: 'm3', active: true, text: '徽州茶商三日前失踪，留下亥时三刻勿添茶字条。' }
+            ],
+            authorsNote: { text: '保持冷雨夜的克制悬疑氛围，每段留有细节伏笔，不要过早揭示陆青盏的真实身份。', depth: 4 },
+            tavernCompat: { recursiveLore: true, charNote: true, macros: true, syncChatMemory: true },
+            paragraphs: [
+              { speaker: null, active: 0, variants: ['秋雨在亥时骤然变急，檐角坠下的水线几乎连成一道灰白的帘子。沈砚收起那把竹骨微裂的油纸伞，在门槛外抖落最后几滴冷水，才迈步进了无名驿的大堂。'] },
+              { speaker: '陆青盏', charId: 'c-lu', active: 0, variants: ['「这么大的雨，客官竟是独行？二楼东侧还剩一间清净房，只是夜里风大，窗栓不大牢靠。」'] },
+              { speaker: null, active: 0, variants: [
+                '沈砚没有立刻接房牌，只不动声色地接过粗陶茶盏。指腹掠过杯沿时，茶水已凉了大半——这茶不是刚沏的，倒像是早已备好、却一直没等来该喝它的人。',
+                '沈砚忽然伸出两指，不轻不重地按住了柜台边缘摊开的蓝皮账册。纸页下方压着一角未干的朱砂印泥，陆青盏的笑意在灯影里微微一滞。'
+              ] },
+              { speaker: '沈砚', charId: 'c-shenyan', active: 0, variants: ['「二楼西厢灯还亮着。掌柜方才说今晚只我一人投宿，是我听岔了，还是楼上那位不算客人？」'] },
+              { speaker: '陆青盏', charId: 'c-lu', active: 0, variants: ['「那张字条是三日前失踪的徽州茶商留下的。沈大人若真要上楼……离亥时三刻，还剩一炷香。」'] }
+            ]
+          },
+          {
+            id: 'b-subway', title: '末班车停在三号站台', chapter: '第一章 · 23:47 的白炽灯', genre: '都市怪谈',
+            progress: 34, words: '6,800字', branchesCount: 1,
+            apiId: 'api-gemini', imageApiId: 'img-flux', styleId: 'st-uncanny', readingTheme: 'deepblue',
+            chars: ['c-lin'],
+            mounted: ['c-lin', 'wb-subway', 'pre-clean', 'reg-cot'],
+            memories: [
+              { id: 'ms1', active: true, text: '电子屏发车倒计时卡在 00:01，第一节车厢座椅为空却有十余人影。' }
+            ],
+            authorsNote: { text: '保持理性克制的都市规则怪谈基调，强调空间尺度错位感。', depth: 3 },
+            tavernCompat: { recursiveLore: true, charNote: true, macros: true, syncChatMemory: false },
+            paragraphs: [
+              { speaker: null, active: 0, variants: ['23:47，暴雨让地下通道渗出一股潮湿的铁锈味。电子屏上的发车倒计时卡在「00:01」，列车却早已无声地停在屏蔽门外。'] },
+              { speaker: '林见微', charId: 'c-lin', active: 0, variants: ['「别上第一节车厢。刚才玻璃反光里，那节车厢的座椅是空的，可站台地面上却印着十几个人的影子。」'] }
+            ]
+          },
+          {
+            id: 'b-tide', title: '旧书店里的潮汐', chapter: '第一章 · 夹在书页里的海雾', genre: '文艺悬疑',
+            progress: 22, words: '4,900字', branchesCount: 1,
+            apiId: 'api-deepseek', imageApiId: 'img-seedream', styleId: 'st-poetic', readingTheme: 'paper',
+            chars: ['c-chen'],
+            mounted: ['c-chen', 'pre-film'],
+            memories: [
+              { id: 'mt1', active: true, text: '每逢满月涨潮，旧书店二楼木地板会渗出微咸的海雾气息。' }
+            ],
+            authorsNote: { text: '诗意舒缓，突出旧纸张、海风与时间停滞的意象。', depth: 4 },
+            tavernCompat: { recursiveLore: false, charNote: true, macros: true, syncChatMemory: true },
+            paragraphs: [
+              { speaker: null, active: 0, variants: ['雾气从海面漫上防波堤时，旧书店二楼的铜摆刚好停在三点零五分。陈默合上那本泛黄的航海志，指尖沾了一点微咸的潮意。'] },
+              { speaker: '陈默', charId: 'c-chen', active: 0, variants: ['「大雾封港的时候，书页里的潮声总会比海面晚响半拍。你听——就是现在。」'] }
+            ]
+          }
+        ]
+      });
+
+      let state = DEFAULT_STATE();
+      let theaterTimer = null;
+      let toastTimer = null;
+      let pendingConfirmAction = null;
+
+      /* ======================================================================
+         5. HELPERS
+         ====================================================================== */
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      const getBook = (id) => state.books.find(b => b.id === (id || state.activeBookId)) || state.books[0];
+      const getTextApi = (id) => state.textApis.find(a => a.id === id) || state.textApis[0];
+      const getImageApi = (id) => state.imageApis.find(a => a.id === id) || state.imageApis[0];
+      const getStyle = (id) => state.styles.find(s => s.id === id) || state.styles[0];
+      const getReadingTheme = (id) => READING_THEMES.find(t => t.id === id) || READING_THEMES[0];
+      const getThemeObj = (id) => THEMES.find(t => t.id === id) || THEMES[0];
+      const getPersona = () => state.personas.find(p => p.active) || state.personas[0];
+      const isDarkTheme = () => getThemeObj(state.theme).group === 'dark';
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+      }
+
+      function applyTheme(t) {
+        state.theme = t;
+        document.documentElement.setAttribute('data-theme', t);
+        document.querySelectorAll('#studio-pill button').forEach(b => {
+          b.classList.toggle('active', b.dataset.val === t);
+        });
+        updateStatusBar();
+      }
+
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function exportBookAs(bookId, fmt, scope) {
+        const b = getBook(bookId);
+        const sc = scope || 'branches';
+        if (fmt === 'json') {
+          const payload = {
+            format: 'echo-tavern-v1',
+            exportedAt: new Date().toISOString(),
+            book: {
+              title: b.title, chapter: b.chapter, genre: b.genre,
+              paragraphs: sc === 'main' ? b.paragraphs.map(p => ({ speaker: p.speaker, text: p.variants[p.active] })) : b.paragraphs,
+              memories: sc === 'full' ? b.memories : undefined,
+              authorsNote: sc === 'full' ? b.authorsNote : undefined,
+              mountedAssets: sc === 'full' ? state.assets.filter(a => b.mounted.includes(a.id)) : undefined
+            }
+          };
+          downloadFile(`${b.title}.json`, JSON.stringify(payload, null, 2), 'application/json');
+        } else if (fmt === 'md') {
+          let md = `# ${b.title}\n\n## ${b.chapter}\n\n`;
+          b.paragraphs.forEach((p, idx) => {
+            md += (p.speaker ? `**${p.speaker}**：` : '') + p.variants[p.active] + '\n\n';
+            if (sc !== 'main' && p.variants.length > 1) {
+              p.variants.forEach((v, vi) => {
+                if (vi !== p.active) md += `> [平行分支 ${vi + 1}] ${v}\n\n`;
+              });
+            }
+          });
+          if (sc === 'full') {
+            md += `---\n### 故事记忆\n` + b.memories.map(m => `- ${m.text}`).join('\n') + '\n';
+          }
+          downloadFile(`${b.title}.md`, md, 'text/markdown;charset=utf-8');
+        } else {
+          let txt = `《${b.title}》\n${b.chapter}\n\n`;
+          b.paragraphs.forEach(p => {
+            txt += (p.speaker ? `${p.speaker}：` : '') + p.variants[p.active] + '\n\n';
+          });
+          downloadFile(`${b.title}.txt`, txt, 'text/plain;charset=utf-8');
+        }
+        showToast(`已导出《${b.title}》.${fmt}`);
+      }
+
+      /* ======================================================================
+         6. NAVIGATION
+         ====================================================================== */
+      function switchScreen(name) {
+        if (name === 'home' || name === 'assets') state.prevScreen = name;
+        state.screen = name;
+        if (name !== 'settings') { state.gsSub = null; state.gsL3 = null; }
+        if (name !== 'book-settings') { state.bsSub = null; }
+        state.selectedParaIdx = null;
+        document.getElementById('para-capsule').classList.add('hidden');
+
+        ['home', 'assets', 'reader', 'book-settings', 'settings', 'wizard'].forEach(s => {
+          document.getElementById('scr-' + s).classList.toggle('hidden', s !== name);
+        });
+
+        const dockVisible = (name === 'home' || name === 'assets');
+        document.getElementById('dock').classList.toggle('dock-hidden', !dockVisible);
+        document.querySelectorAll('.dock-tab').forEach(b => {
+          b.classList.toggle('active', b.dataset.dock === name);
+        });
+
+        updateStatusBar();
+        if (name === 'home') renderHome();
+        if (name === 'assets') renderAssets();
+        if (name === 'reader') renderReader();
+        if (name === 'book-settings') renderBookSettings();
+        if (name === 'settings') renderGlobalSettings();
+        if (name === 'wizard') renderWizard();
+      }
+
+      function updateStatusBar() {
+        const sb = document.getElementById('status-bar');
+        const dark = isDarkTheme();
+        const onHero =
+          state.screen === 'home' ||
+          state.screen === 'assets' ||
+          state.screen === 'wizard' ||
+          (state.screen === 'settings' && !state.gsSub) ||
+          (state.screen === 'book-settings' && !state.bsSub);
+        let lightInk = dark || onHero;
+        if (state.screen === 'reader') {
+          const rd = getBook().readingTheme || state.defaultReadingTheme;
+          if (rd === 'inknight' || rd === 'deepblue') lightInk = true;
+          else if (rd === 'paper' || rd === 'mistgray') lightInk = false;
+          else lightInk = dark;
+        }
+        sb.classList.toggle('light-ink', lightInk);
+      }
+
+      /* ======================================================================
+         7. RENDER: HOME & ASSETS
+         ====================================================================== */
+      function renderHome() {
+        const focus = state.books.find(b => b.id === state.focusBookId) || state.books[0];
+        const idx = state.books.indexOf(focus);
+        const nextBook = state.books[(idx + 1) % state.books.length];
+        const firstPara = focus.paragraphs[0] ? focus.paragraphs[0].variants[focus.paragraphs[0].active] : '';
+        const stName = getStyle(focus.styleId).name;
+
+        document.getElementById('home-focus-card').innerHTML = `
+          <div class="focus-progress-band">
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--hero-title);font-weight:500;">
+              <span>当前进度 · ${esc(focus.chapter.split('·')[0].trim())}</span>
+              <span>${focus.progress}%</span>
+            </div>
+            <div class="focus-bar-track"><div class="focus-bar-fill" style="width:${focus.progress}%;"></div></div>
+          </div>
+
+          <div class="focus-inner-card">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px;">
+              <div>
+                <h2 class="serif" style="margin:0 0 4px;font-size:19px;font-weight:600;color:var(--ink);line-height:1.3;">《${esc(focus.title)}》</h2>
+                <span class="badge-default">${esc(stName)}</span>
+              </div>
+              <div style="display:flex;align-items:center;flex-shrink:0;">
+                ${focus.chars.slice(0, 2).map((cid, i) => avatarCircle(cid, 28, i > 0)).join('')}
+              </div>
+            </div>
+            <p class="serif clamp-2" style="margin:0 0 10px;font-size:13px;line-height:1.68;color:var(--ink-muted);">「${esc(firstPara)}」</p>
+            <div style="font-size:11px;color:var(--ink-faint);margin-bottom:13px;">
+              ${esc(focus.genre)} · ${focus.branchesCount} 条分支 · ${esc(focus.words)}
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button data-action="open-book" data-id="${focus.id}" class="btn-primary tactile" style="height:35px;padding:0 16px;font-size:12.5px;">继续阅读 →</button>
+              <button data-action="open-book-theater" data-id="${focus.id}" class="btn-glass tactile" style="height:35px;padding:0 13px;font-size:12px;">进剧场</button>
+              <button data-action="open-import" class="btn-glass tactile" style="height:35px;padding:0 13px;font-size:12px;">导入</button>
+            </div>
+          </div>
+
+          <div class="focus-footer">
+            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">下一篇 · 《${esc(nextBook.title)}》</span>
+            <button data-action="cycle-focus" class="tactile" style="display:inline-flex;align-items:center;gap:4px;color:var(--accent);font-weight:500;flex-shrink:0;" title="下一篇">
+              ${ICONS.cycle}
+            </button>
+          </div>
+        `;
+
+        document.getElementById('home-book-count').textContent = state.books.length + ' 本';
+        document.getElementById('home-shelf-grid').innerHTML = state.books.map(b => `
+          <button data-action="open-book" data-id="${b.id}" class="glass-card tactile" style="padding:14px 13px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;min-height:122px;">
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <span style="font-size:10.5px;color:var(--accent);font-weight:500;">${esc(b.genre)}</span>
+                <div style="display:flex;align-items:center;">
+                  ${b.chars.slice(0, 2).map((cid, i) => avatarCircle(cid, 20, i > 0)).join('')}
+                </div>
+              </div>
+              <div class="serif" style="font-size:14.5px;font-weight:600;color:var(--ink);line-height:1.35;">${esc(b.title)}</div>
+            </div>
+            <div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:var(--ink-faint);">
+              <span>${esc(b.words)}</span>
+              <span>${b.progress}%</span>
+            </div>
+          </button>
+        `).join('');
+      }
+
+      function renderAssets() {
+        const tabs = [['all', '全部'], ['character', '角色卡'], ['worldbook', '世界书'], ['preset', '预设'], ['rule', '规则']];
+        document.getElementById('asset-seg').innerHTML = tabs.map(([k, label]) => `
+          <button data-action="asset-filter" data-val="${k}" class="seg-btn ${state.assetFilter === k ? 'active' : ''}">${label}</button>
+        `).join('');
+
+        const list = state.assets.filter(a => state.assetFilter === 'all' || a.type === state.assetFilter);
+        document.getElementById('asset-grid').innerHTML = list.map(a => {
+          const icon = a.type === 'worldbook' ? ICONS.world : a.type === 'preset' ? ICONS.style : ICONS.rule;
+          return `
+            <button data-action="open-asset" data-id="${a.id}" class="glass-card tactile" style="padding:13px;text-align:left;display:flex;flex-direction:column;gap:8px;min-height:126px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                ${a.type === 'character'
+                  ? avatarCircle(a.id, 34, false)
+                  : `<span style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:var(--ink-muted);">${icon}</span>`
+                }
+                <span style="font-size:10px;color:var(--ink-faint);">${esc(a.tag)}</span>
+              </div>
+              <div>
+                <div style="font-size:13.5px;font-weight:600;color:var(--ink);margin-bottom:4px;">${esc(a.name)}</div>
+                <div class="clamp-2" style="font-size:11.5px;line-height:1.5;color:var(--ink-muted);">${esc(a.bio)}</div>
+              </div>
+            </button>`;
+        }).join('');
+      }
+
+      /* ======================================================================
+         8. RENDER: READER
+         ====================================================================== */
+      function renderReader() {
+        const b = getBook();
+        const rdThemeId = b.readingTheme || state.defaultReadingTheme;
+        const scr = document.getElementById('scr-reader');
+        scr.className = 'rd-' + rdThemeId;
+        if (state.screen !== 'reader') scr.classList.add('hidden');
+        updateStatusBar();
+
+        document.documentElement.style.setProperty('--prose-size', state.fontSize + 'px');
+        document.getElementById('rd-title').textContent = b.title;
+        document.getElementById('rd-chap').textContent = b.chapter;
+
+        document.getElementById('rd-chapter-head').innerHTML = `
+          <div style="font-size:11px;color:var(--rd-muted);margin-bottom:5px;">${esc(b.genre)} · ${esc(getStyle(b.styleId).name)}</div>
+          <h2 class="serif" style="margin:0;font-size:20px;font-weight:600;color:var(--rd-ink);">${esc(b.chapter)}</h2>
+        `;
+
+        document.getElementById('rd-body').innerHTML = b.paragraphs.map((p, idx) => {
+          const text = p.variants[p.active] || p.variants[0];
+          const hasBranch = p.variants.length > 1;
+          const sel = state.selectedParaIdx === idx;
+          return `
+            <div data-action="select-para" data-idx="${idx}" class="prose-para ${sel ? 'selected' : ''}">
+              ${hasBranch ? `<button data-action="cycle-branch" data-idx="${idx}" class="branch-pill">${p.active + 1}/${p.variants.length}</button>` : ''}
+              <span>${esc(text)}</span>
+              ${p.illustration ? sceneIllustrationSVG(b.title, p.illustration) : ''}
+            </div>`;
+        }).join('');
+
+        const chars = b.chars.map(cid => state.assets.find(a => a.id === cid)).filter(Boolean);
+        document.getElementById('rd-tavern-chars').innerHTML = chars.length
+          ? chars.map(c => `
+              <button data-action="open-tavern" data-id="${c.id}" class="tactile" style="display:flex;align-items:center;gap:6px;">
+                ${avatarCircle(c.id, 28, false)}
+                <span style="font-size:12px;font-weight:500;color:var(--ink);">${esc(c.name)}</span>
+              </button>`).join('')
+          : `<span style="font-size:12px;color:var(--ink-muted);">暂无在场角色</span>`;
+      }
+
+      /* ======================================================================
+         9. SHARED ROW & STYLE GRID HELPERS
+         ====================================================================== */
+      function renderRow(icon, title, value, action, val) {
+        return `
+          <button data-action="${action}" ${val ? `data-val="${val}"` : ''} class="set-row">
+            <span class="set-icon">${icon}</span>
+            <span style="flex:1;font-size:13.5px;font-weight:500;color:var(--ink);">${esc(title)}</span>
+            <span style="font-size:12px;color:var(--ink-muted);max-width:146px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(value)}</span>
+            ${ICONS.chevron}
+          </button>`;
+      }
+
+      function renderStyleGridHTML(activeId, actionName) {
+        return `
+          <div class="style-grid">
+            ${state.styles.map(st => {
+              const on = st.id === activeId;
+              return `
+                <button data-action="${actionName}" data-id="${st.id}" class="style-card tactile ${on ? 'active' : ''}">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                    <span style="font-size:13.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(st.name)}</span>
+                    ${on ? `<span style="font-size:11.5px;color:var(--accent);font-weight:600;">✓</span>` : ''}
+                  </div>
+                  <div class="clamp-2" style="font-size:11.5px;line-height:1.48;color:var(--ink-muted);">${esc(st.desc)}</div>
+                </button>`;
+            }).join('')}
+          </div>`;
+      }
+
+      /* ======================================================================
+         10. FULL-SCREEN 2-TIER BOOK SETTINGS (本书设置)
+         ====================================================================== */
+      function countMountedByType(b, type) {
+        return state.assets.filter(a => a.type === type && b.mounted.includes(a.id)).length;
+      }
+
+      function renderBookSettings() {
+        const b = getBook();
+        const l1 = document.getElementById('bs-l1');
+        const l2 = document.getElementById('bs-l2');
+
+        document.getElementById('bs-subtitle').textContent = `《${b.title}》 · 仅对当前书目生效`;
+        const rdName = getReadingTheme(b.readingTheme || 'follow').name;
+        const activeMemCount = b.memories.filter(m => m.active).length;
+
+        document.getElementById('bs-l1-body').innerHTML = `
+          <div>
+            <div class="set-group-title">引擎与外观</div>
+            <div class="glass-card" style="overflow:hidden;">
+              ${renderRow(ICONS.api, '驱动模型', getTextApi(b.apiId).name, 'open-bs-sub', 'model')}
+              ${renderRow(ICONS.image, '生图模型', getImageApi(b.imageApiId).name, 'open-bs-sub', 'image-model')}
+              ${renderRow(ICONS.style, '小说文风', getStyle(b.styleId).name, 'open-bs-sub', 'style')}
+              ${renderRow(ICONS.book, '阅读页面主题', rdName, 'open-bs-sub', 'reading-theme')}
+            </div>
+          </div>
+
+          <div>
+            <div class="set-group-title">本书挂载资产</div>
+            <div class="glass-card" style="overflow:hidden;">
+              ${renderRow(ICONS.persona, '角色卡', `${countMountedByType(b, 'character')} 个已挂载`, 'open-bs-sub', 'mount-character')}
+              ${renderRow(ICONS.world,   '世界书', `${countMountedByType(b, 'worldbook')} 本已挂载`, 'open-bs-sub', 'mount-worldbook')}
+              ${renderRow(ICONS.style,   '写作预设', `${countMountedByType(b, 'preset')} 套已挂载`, 'open-bs-sub', 'mount-preset')}
+              ${renderRow(ICONS.rule,    '叙事规则 / 正则', `${countMountedByType(b, 'rule')} 条已挂载`, 'open-bs-sub', 'mount-rule')}
+            </div>
+          </div>
+
+          <div>
+            <div class="set-group-title">记忆与导出</div>
+            <div class="glass-card" style="overflow:hidden;">
+              ${renderRow(ICONS.memory, '故事记忆与酒馆', `${activeMemCount} 条记忆 · 兼容已开`, 'open-bs-sub', 'memory')}
+              ${renderRow(ICONS.export, '导出本书', 'TXT / MD / JSON', 'open-bs-sub', 'export')}
+            </div>
+          </div>
+        `;
+
+        l1.classList.toggle('pushed', Boolean(state.bsSub));
+        l2.classList.toggle('open', Boolean(state.bsSub));
+        if (state.bsSub) renderBookSettingsSub(state.bsSub);
+        updateStatusBar();
+      }
+
+      function renderBookSettingsSub(sub) {
+        const b = getBook();
+        const title = document.getElementById('bs-sub-title');
+        const act = document.getElementById('bs-sub-act');
+        const body = document.getElementById('bs-sub-body');
+        act.innerHTML = '';
+
+        if (sub === 'model') {
+          title.textContent = '驱动模型';
+          body.innerHTML = `
+            <div class="glass-card" style="overflow:hidden;">
+              ${state.textApis.map(api => {
+                const on = b.apiId === api.id;
+                return `
+                  <button data-action="pick-book-api" data-id="${api.id}" class="set-row">
+                    <div style="flex:1;min-width:0;">
+                      <div style="display:flex;align-items:center;gap:6px;">
+                        <span style="font-size:13.5px;font-weight:500;color:var(--ink);">${esc(api.name)}</span>
+                        ${api.id === state.defaultTextApiId ? '<span class="badge-default">全局默认</span>' : ''}
+                      </div>
+                      <div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">${esc(api.model)} · ${esc(api.latency)}</div>
+                    </div>
+                    ${on ? `<span style="font-size:13px;color:var(--accent);font-weight:600;">✓</span>` : ''}
+                  </button>`;
+              }).join('')}
+            </div>`;
+        } else if (sub === 'image-model') {
+          title.textContent = '生图模型';
+          body.innerHTML = `
+            <div class="glass-card" style="overflow:hidden;">
+              ${state.imageApis.map(api => {
+                const on = b.imageApiId === api.id;
+                return `
+                  <button data-action="pick-book-img-api" data-id="${api.id}" class="set-row">
+                    <div style="flex:1;min-width:0;">
+                      <div style="display:flex;align-items:center;gap:6px;">
+                        <span style="font-size:13.5px;font-weight:500;color:var(--ink);">${esc(api.name)}</span>
+                        ${api.id === state.defaultImageApiId ? '<span class="badge-default">全局默认</span>' : ''}
+                      </div>
+                      <div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">${esc(api.model)} · ${esc(api.latency)}</div>
+                    </div>
+                    ${on ? `<span style="font-size:13px;color:var(--accent);font-weight:600;">✓</span>` : ''}
+                  </button>`;
+              }).join('')}
+            </div>`;
+        } else if (sub === 'style') {
+          title.textContent = '小说文风';
+          body.innerHTML = renderStyleGridHTML(b.styleId, 'pick-book-style');
+        } else if (sub === 'reading-theme') {
+          title.textContent = '阅读页面主题';
+          body.innerHTML = `
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              ${READING_THEMES.map(rt => {
+                const on = (b.readingTheme || 'follow') === rt.id;
+                return `
+                  <button data-action="pick-book-rd" data-val="${rt.id}" class="tactile" style="padding:13px;border-radius:16px;text-align:left;background:${rt.bg};color:${rt.ink};border:${on ? '1.5px solid var(--accent)' : '0.75px solid var(--border-subtle)'};">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+                      <span class="serif" style="font-size:14px;font-weight:600;">${esc(rt.name)}</span>
+                      ${on ? `<span style="font-size:12px;color:var(--accent);font-weight:600;">✓</span>` : ''}
+                    </div>
+                    <div style="font-size:11px;opacity:0.75;line-height:1.45;">${esc(rt.desc)}</div>
+                  </button>`;
+              }).join('')}
+            </div>`;
+        } else if (sub.startsWith('mount-')) {
+          const type = sub.replace('mount-', '');
+          const labels = { character: '角色卡', worldbook: '世界书', preset: '写作预设', rule: '叙事规则 / 正则' };
+          title.textContent = labels[type] || '挂载资产';
+          act.innerHTML = `<button data-action="open-import" style="font-size:12px;font-weight:600;color:var(--accent);">+ 导入</button>`;
+          const list = state.assets.filter(a => a.type === type);
+          body.innerHTML = `
+            <div class="glass-card" style="overflow:hidden;">
+              ${list.map(a => {
+                const on = b.mounted.includes(a.id);
+                return `
+                  <div class="set-row" style="cursor:default;">
+                    ${a.type === 'character' ? avatarCircle(a.id, 32, false) : ''}
+                    <div style="flex:1;min-width:0;">
+                      <div style="font-size:13.5px;font-weight:600;color:var(--ink);">${esc(a.name)}</div>
+                      <div class="clamp-2" style="font-size:11px;color:var(--ink-muted);margin-top:2px;line-height:1.45;">${esc(a.tag)} · ${esc(a.bio)}</div>
+                    </div>
+                    <div data-action="toggle-mount" data-id="${a.id}" class="switch ${on ? 'active' : ''}"></div>
+                  </div>`;
+              }).join('')}
+            </div>`;
+        } else if (sub === 'memory') {
+          title.textContent = '故事记忆与酒馆';
+          act.innerHTML = `<button data-action="add-memory" style="font-size:12px;font-weight:600;color:var(--accent);">+ 记忆</button>`;
+          body.innerHTML = `
+            <div class="set-group-title" style="padding-bottom:0;">剧情长期记忆 (Auto-Summary)</div>
+            <div class="glass-card" style="overflow:hidden;">
+              ${b.memories.map(m => `
+                <div class="set-row" style="cursor:default;align-items:flex-start;">
+                  <div style="flex:1;font-size:12.5px;line-height:1.55;color:${m.active ? 'var(--ink)' : 'var(--ink-faint)'};">${esc(m.text)}</div>
+                  <div data-action="toggle-memory" data-id="${m.id}" class="switch ${m.active ? 'active' : ''}"></div>
+                </div>`).join('')}
+            </div>
+
+            <div class="set-group-title" style="padding-top:4px;padding-bottom:0;">作者注释 (Author's Note)</div>
+            <div class="glass-card" style="padding:14px 15px;display:flex;flex-direction:column;gap:10px;">
+              <textarea id="bs-an-input" class="field" rows="3">${esc(b.authorsNote.text)}</textarea>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+                  <span style="color:var(--ink-muted);">插入深度 (Depth)</span>
+                  <span id="val-an-depth" style="font-weight:600;">Depth ${b.authorsNote.depth}</span>
+                </div>
+                <input type="range" class="glass-range" data-range="anDepth" min="0" max="10" step="1" value="${b.authorsNote.depth}" />
+              </div>
+              <button data-action="save-an" class="btn-glass tactile" style="height:34px;font-size:12px;">保存作者注释</button>
+            </div>
+
+            <div class="set-group-title" style="padding-top:4px;padding-bottom:0;">酒馆扩展兼容 (SillyTavern)</div>
+            <div class="glass-card" style="padding:14px 15px;display:flex;flex-direction:column;gap:12px;">
+              ${[
+                ['recursiveLore', '世界书递归扫描', '允许词条内容互相触发关联世界书'],
+                ['charNote', '酒馆角色笔记注入', '自动注入角色卡内嵌的 Character Note'],
+                ['macros', '宏变量 {{user}} / {{char}}', '自动替换酒馆风格占位宏变量'],
+                ['syncChatMemory', '酒馆对话记忆同步', '将酒馆闲聊中的关键线索同步至本书记忆']
+              ].map(([k, t, d]) => `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                  <div><div style="font-size:13px;font-weight:500;">${t}</div><div style="font-size:11px;color:var(--ink-muted);">${d}</div></div>
+                  <div data-action="toggle-tavern-compat" data-val="${k}" class="switch ${b.tavernCompat[k] ? 'active' : ''}"></div>
+                </div>`).join('')}
+            </div>`;
+        } else if (sub === 'export') {
+          title.textContent = '导出本书';
+          body.innerHTML = `
+            <div class="glass-card" style="padding:14px 15px;">
+              <div style="font-size:13.5px;font-weight:600;margin-bottom:4px;">《${esc(b.title)}》</div>
+              <div style="font-size:11.5px;color:var(--ink-muted);">${esc(b.chapter)} · ${esc(b.words)} · ${b.branchesCount} 条分支</div>
+            </div>
+            <div class="set-group-title" style="padding-bottom:0;">导出范围</div>
+            <div class="seg-track">
+              <button data-action="set-export-scope" data-val="main" class="seg-btn ${state.exportScope === 'main' ? 'active' : ''}">仅正文主线</button>
+              <button data-action="set-export-scope" data-val="branches" class="seg-btn ${state.exportScope === 'branches' ? 'active' : ''}">含平行分支</button>
+              <button data-action="set-export-scope" data-val="full" class="seg-btn ${state.exportScope === 'full' ? 'active' : ''}">含记忆资产</button>
+            </div>
+            <button data-action="export-book" data-id="${b.id}" data-val="txt" class="btn-glass tactile" style="height:44px;font-size:13px;">下载纯文本 (.txt)</button>
+            <button data-action="export-book" data-id="${b.id}" data-val="md" class="btn-glass tactile" style="height:44px;font-size:13px;">下载 Markdown (.md)</button>
+            <button data-action="export-book" data-id="${b.id}" data-val="json" class="btn-primary tactile" style="height:44px;font-size:13px;">下载回声与酒馆数据包 (.json)</button>
+          `;
+        }
+      }
+
+      /* ======================================================================
+         11. FULL-SCREEN 2/3-TIER GLOBAL SETTINGS (全局设置)
+         ====================================================================== */
+      function renderGlobalSettings() {
+        const l1 = document.getElementById('gs-l1');
+        const l2 = document.getElementById('gs-l2');
+        const l3 = document.getElementById('gs-l3');
+
+        const p = getPersona();
+        const defStyle = getStyle(state.defaultStyleId);
+        const curTheme = getThemeObj(state.theme);
+
+        document.getElementById('gs-l1-body').innerHTML = `
+          <div>
+            <div class="set-group-title">连接与创作</div>
+            <div class="glass-card" style="overflow:hidden;">
+              ${renderRow(ICONS.api,   'API 连接池', `文本 ${state.textApis.length} · 生图 ${state.imageApis.length}`, 'open-gs-sub', 'api')}
+              ${renderRow(ICONS.basic, '基础设置', `${defStyle.name} · ${state.isAdult ? '18+' : '未成年保护'}`, 'open-gs-sub', 'basic')}
+              ${renderRow(ICONS.persona, '用户人设 (Personas)', p.name, 'open-gs-sub', 'persona')}
+            </div>
+          </div>
+
+          <div>
+            <div class="set-group-title">外观与存储</div>
+            <div class="glass-card" style="overflow:hidden;">
+              ${renderRow(ICONS.theme, '外观与阅读主题', curTheme.name.split('·')[0].trim(), 'open-gs-sub', 'theme')}
+              ${renderRow(ICONS.data,  '数据与备份', '按小说导出 · 本地备份', 'open-gs-sub', 'data')}
+            </div>
+          </div>
+        `;
+
+        l1.classList.toggle('pushed', Boolean(state.gsSub));
+        l2.classList.toggle('open', Boolean(state.gsSub));
+        l3.classList.toggle('open', Boolean(state.gsL3));
+
+        if (state.gsSub) renderGlobalSettingsSub(state.gsSub);
+        if (state.gsL3 === 'api-form') renderApiFormL3();
+        updateStatusBar();
+      }
+
+      function renderGlobalSettingsSub(sub) {
+        const title = document.getElementById('gs-sub-title');
+        const act = document.getElementById('gs-sub-act');
+        const body = document.getElementById('gs-sub-body');
+        act.innerHTML = '';
+
+        if (sub === 'api') {
+          title.textContent = 'API 连接池';
+          act.innerHTML = `<button data-action="open-api-form" style="font-size:12.5px;font-weight:600;color:var(--accent);">+ 添加</button>`;
+          const isText = state.apiTab === 'text';
+          const list = isText ? state.textApis : state.imageApis;
+          const defId = isText ? state.defaultTextApiId : state.defaultImageApiId;
+
+          body.innerHTML = `
+            <div class="seg-track">
+              <button data-action="api-tab" data-val="text" class="seg-btn ${isText ? 'active' : ''}">文本模型 (${state.textApis.length})</button>
+              <button data-action="api-tab" data-val="image" class="seg-btn ${!isText ? 'active' : ''}">生图模型 (${state.imageApis.length})</button>
+            </div>
+            ${list.map(a => {
+              const isDef = a.id === defId;
+              return `
+                <div class="glass-card" style="padding:14px 15px;display:flex;flex-direction:column;gap:8px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                    <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+                      <span style="width:6px;height:6px;border-radius:50%;background:${a.ok ? '#389E77' : '#8C9A96'};flex-shrink:0;"></span>
+                      <span style="font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(a.name)}</span>
+                      ${isDef ? '<span class="badge-default">默认</span>' : ''}
+                    </div>
+                    <span style="font-size:11.5px;color:var(--accent);font-weight:500;flex-shrink:0;">${esc(a.latency)}</span>
+                  </div>
+                  <div style="font-size:11.5px;color:var(--ink-muted);">${esc(a.model)} · ${esc(a.key)}</div>
+                  <div style="display:flex;align-items:center;gap:7px;padding-top:2px;flex-wrap:wrap;">
+                    ${isDef
+                      ? `<button disabled class="btn-glass" style="height:28px;padding:0 10px;font-size:11px;opacity:0.5;cursor:default;">已设为默认</button>`
+                      : `<button data-action="set-default-api" data-id="${a.id}" class="btn-primary tactile" style="height:28px;padding:0 10px;font-size:11px;">设为默认</button>`
+                    }
+                    <button data-action="ping-api" data-id="${a.id}" class="btn-glass tactile" style="height:28px;padding:0 10px;font-size:11px;">测速</button>
+                    <button data-action="open-api-form" data-id="${a.id}" class="btn-glass tactile" style="height:28px;padding:0 10px;font-size:11px;">编辑</button>
+                    ${list.length > 1 ? `<button data-action="del-api" data-id="${a.id}" style="margin-left:auto;font-size:11px;color:#C26252;">删除</button>` : ''}
+                  </div>
+                </div>`;
+            }).join('')}
+          `;
+        } else if (sub === 'basic') {
+          title.textContent = '基础设置';
+          const cur = getStyle(state.defaultStyleId);
+          body.innerHTML = `
+            <div class="set-group-title" style="padding-bottom:0;">默认小说文风</div>
+            ${renderStyleGridHTML(state.defaultStyleId, 'pick-default-style')}
+            <div class="glass-card" style="padding:14px 15px;display:flex;flex-direction:column;gap:9px;">
+              <div style="font-size:11.5px;color:var(--ink-muted);">例句预览 · ${esc(cur.name)}</div>
+              <div class="serif" style="font-size:13px;line-height:1.75;padding:9px 11px;border-radius:12px;background:var(--field-bg);">「${esc(cur.sample)}」</div>
+              <textarea id="style-prompt-input" class="field" rows="2">${esc(cur.prompt)}</textarea>
+              <div style="display:flex;gap:8px;">
+                <button data-action="save-style-prompt" class="btn-primary tactile" style="flex:1;height:36px;font-size:12px;">保存提示词</button>
+                <button data-action="clone-style-preset" class="btn-glass tactile" style="flex:1;height:36px;font-size:12px;">另存为新预设</button>
+              </div>
+            </div>
+
+            <div class="set-group-title" style="padding-top:4px;padding-bottom:0;">成年内容模式 (18+)</div>
+            <div class="glass-card" style="padding:14px 15px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <div style="flex:1;">
+                <div style="font-size:13.5px;font-weight:600;">我已满 18 周岁，允许解锁成人向/开车剧情</div>
+                <div style="font-size:11px;color:var(--ink-muted);line-height:1.5;margin-top:4px;">
+                  ${state.isAdult ? '成年模式已开启：允许亲密描写与无限制剧情展开' : '未成年保护已开启，将自动过滤亲密与限制级内容'}
+                </div>
+              </div>
+              <div data-action="toggle-adult" class="switch ${state.isAdult ? 'active' : ''}"></div>
+            </div>
+
+            <div class="set-group-title" style="padding-top:4px;padding-bottom:0;">默认生成参数</div>
+            <div class="glass-card" style="padding:14px 15px;display:flex;flex-direction:column;gap:12px;">
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;"><span style="color:var(--ink-muted);">Temperature</span><span id="val-temp" style="font-weight:600;">${state.params.temp}</span></div>
+                <input type="range" class="glass-range" data-range="temp" min="0.2" max="1.5" step="0.02" value="${state.params.temp}" />
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;"><span style="color:var(--ink-muted);">Top-P</span><span id="val-topp" style="font-weight:600;">${state.params.topP}</span></div>
+                <input type="range" class="glass-range" data-range="topP" min="0.5" max="1.0" step="0.02" value="${state.params.topP}" />
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;"><span style="color:var(--ink-muted);">Context 上下文窗口</span><span id="val-ctx" style="font-weight:600;">${state.params.contextK}K</span></div>
+                <input type="range" class="glass-range" data-range="contextK" min="8" max="128" step="8" value="${state.params.contextK}" />
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;"><span style="color:var(--ink-muted);">Max Tokens</span><span id="val-max" style="font-weight:600;">${state.params.maxTokens}</span></div>
+                <input type="range" class="glass-range" data-range="maxTokens" min="512" max="8192" step="256" value="${state.params.maxTokens}" />
+              </div>
+              ${[
+                ['foldCoT', 'CoT 思考链折叠', '自动隐藏模型内部推理标签'],
+                ['antiSlop', 'Anti-Slop 去 AI 味', '抑制高频套话与冗余副词']
+              ].map(([k, t, d]) => `
+                <div style="display:flex;align-items:center;justify-content:space-between;padding-top:6px;border-top:0.5px solid var(--divider);">
+                  <div><div style="font-size:12.5px;font-weight:500;">${t}</div><div style="font-size:11px;color:var(--ink-muted);">${d}</div></div>
+                  <div data-action="toggle-engine" data-val="${k}" class="switch ${state.engine[k] ? 'active' : ''}"></div>
+                </div>`).join('')}
+            </div>
+
+            <div class="set-group-title" style="padding-top:4px;padding-bottom:0;">叙事与记忆引擎</div>
+            <div class="glass-card" style="padding:14px 15px;display:flex;flex-direction:column;gap:12px;">
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;"><span style="color:var(--ink-muted);">世界书扫描深度</span><span id="val-lore" style="font-weight:600;">${state.engine.loreDepth} 层</span></div>
+                <input type="range" class="glass-range" data-range="loreDepth" min="1" max="8" step="1" value="${state.engine.loreDepth}" />
+              </div>
+              ${[
+                ['autoSummary', '自动章节摘要', '每章结束自动沉淀长期记忆'],
+                ['macroCompat', '酒馆正则宏 {{user}}/{{char}}', '全局兼容 SillyTavern 占位宏变量']
+              ].map(([k, t, d]) => `
+                <div style="display:flex;align-items:center;justify-content:space-between;padding-top:6px;border-top:0.5px solid var(--divider);">
+                  <div><div style="font-size:12.5px;font-weight:500;">${t}</div><div style="font-size:11px;color:var(--ink-muted);">${d}</div></div>
+                  <div data-action="toggle-engine" data-val="${k}" class="switch ${state.engine[k] ? 'active' : ''}"></div>
+                </div>`).join('')}
+            </div>
+          `;
+        } else if (sub === 'persona') {
+          title.textContent = '用户人设';
+          act.innerHTML = `<button data-action="add-persona" style="font-size:12.5px;font-weight:600;color:var(--accent);">+ 新增</button>`;
+          body.innerHTML = state.personas.map(p => `
+            <button data-action="pick-persona" data-id="${p.id}" class="glass-card tactile" style="padding:14px 15px;text-align:left;${p.active ? 'border-color:var(--accent);background:var(--card-strong);' : ''}">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+                <span style="font-size:14px;font-weight:600;">${esc(p.name)}</span>
+                ${p.active ? `<span style="font-size:12px;color:var(--accent);font-weight:600;">✓ 当前</span>` : ''}
+              </div>
+              <div style="font-size:12px;color:var(--ink-muted);line-height:1.55;">${esc(p.bio)}</div>
+            </button>`).join('');
+        } else if (sub === 'theme') {
+          title.textContent = '外观与阅读主题';
+          const renderThemeGroup = (label, grp) => `
+            <div class="set-group-title" style="padding-bottom:0;">${label}</div>
+            <div style="display:grid;grid-template-columns:1fr;gap:9px;">
+              ${THEMES.filter(t => t.group === grp).map(t => {
+                const on = state.theme === t.id;
+                return `
+                  <button data-action="set-theme" data-val="${t.id}" class="glass-card tactile" style="padding:12px 14px;display:flex;align-items:center;gap:12px;text-align:left;${on ? 'border-color:var(--accent);background:var(--card-strong);' : ''}">
+                    <div style="width:34px;height:34px;border-radius:11px;background:${t.swatch};border:0.5px solid rgba(255,255,255,0.45);flex-shrink:0;"></div>
+                    <div style="flex:1;"><div style="font-size:13.5px;font-weight:600;">${t.name}</div><div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">${t.desc}</div></div>
+                    ${on ? `<span style="font-size:13px;color:var(--accent);font-weight:600;">✓</span>` : ''}
+                  </button>`;
+              }).join('')}
+            </div>`;
+          body.innerHTML = `
+            ${renderThemeGroup('浅色雾光', 'light')}
+            ${renderThemeGroup('深色暗场', 'dark')}
+            <div class="set-group-title" style="padding-top:6px;padding-bottom:0;">默认阅读页主题</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              ${READING_THEMES.map(rt => {
+                const on = state.defaultReadingTheme === rt.id;
+                return `
+                  <button data-action="set-default-rd" data-val="${rt.id}" class="tactile" style="padding:12px;border-radius:16px;text-align:left;background:${rt.bg};color:${rt.ink};border:${on ? '1.5px solid var(--accent)' : '0.75px solid var(--border-subtle)'};">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+                      <span class="serif" style="font-size:13.5px;font-weight:600;">${rt.name}</span>
+                      ${on ? `<span style="font-size:11.5px;color:var(--accent);font-weight:600;">✓</span>` : ''}
+                    </div>
+                    <div style="font-size:10.5px;opacity:0.75;line-height:1.45;">${rt.desc}</div>
+                  </button>`;
+              }).join('')}
+            </div>`;
+        } else if (sub === 'data') {
+          title.textContent = '数据与备份';
+          body.innerHTML = `
+            <div class="set-group-title" style="padding-bottom:0;">按小说单独导出</div>
+            <div class="glass-card" style="overflow:hidden;">
+              ${state.books.map(b => `
+                <button data-action="open-book-export-sheet" data-id="${b.id}" class="set-row">
+                  <span class="set-icon">${ICONS.book}</span>
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-size:13.5px;font-weight:500;color:var(--ink);">《${esc(b.title)}》</div>
+                    <div style="font-size:11px;color:var(--ink-muted);">${esc(b.words)} · ${b.branchesCount} 条分支</div>
+                  </div>
+                  <span style="font-size:11.5px;color:var(--accent);font-weight:500;">导出</span>
+                  ${ICONS.chevron}
+                </button>`).join('')}
+            </div>
+            <div class="set-group-title" style="padding-top:6px;padding-bottom:0;">全量本地备份</div>
+            <button data-action="export-all-json" class="btn-primary tactile" style="height:44px;font-size:13px;">导出完整本地备份 (.json)</button>
+            <label for="restore-json-input" class="btn-glass tactile" style="height:42px;font-size:12.5px;cursor:pointer;">
+              <input id="restore-json-input" type="file" accept=".json" class="hidden" />
+              从本地 JSON 备份恢复
+            </label>
+          `;
+        }
+      }
+
+      /* ======================================================================
+         12. LEVEL 3: TAVO-STYLE ADD / EDIT API FORM
+         ====================================================================== */
+      function renderApiFormL3() {
+        const f = state.apiForm;
+        if (!f) return;
+        const isImg = f.kind === 'image';
+        const providers = isImg ? IMAGE_PROVIDERS : TEXT_PROVIDERS;
+        const prov = providers.find(p => p.id === f.provider) || providers[0];
+        document.getElementById('gs-l3-title').textContent = (f.id ? '编辑' : '新建') + (isImg ? '生图 API' : '聊天 API');
+
+        const protocols = isImg ? ['自动检测', 'OpenAI 兼容', 'ComfyUI'] : ['自动检测', 'OpenAI 兼容', 'Anthropic', 'Gemini'];
+
+        document.getElementById('gs-l3-body').innerHTML = `
+          <div>
+            <div class="set-group-title">名称</div>
+            <input id="af-name" class="field" placeholder="例如：API 4" value="${esc(f.name)}" />
+          </div>
+
+          <div>
+            <div class="set-group-title">服务提供方</div>
+            <button data-action="open-provider-sheet" class="field tactile" style="display:flex;align-items:center;justify-content:space-between;text-align:left;">
+              <span style="display:flex;align-items:center;gap:9px;">
+                <span style="width:8px;height:8px;border-radius:50%;background:${prov.color};"></span>
+                <span style="font-weight:500;">${esc(prov.name)}</span>
+              </span>
+              ${ICONS.chevron}
+            </button>
+          </div>
+
+          ${prov.needUrl ? `
+            <div>
+              <div class="set-group-title">协议</div>
+              <select id="af-protocol" class="field">
+                ${protocols.map(pr => `<option value="${pr}" ${f.protocol === pr ? 'selected' : ''}>${pr}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <div class="set-group-title">接口地址 (Base URL)</div>
+              <input id="af-url" class="field" placeholder="https://api.example.com/v1" value="${esc(f.url)}" />
+            </div>
+          ` : ''}
+
+          <div>
+            <div class="set-group-title">API 密钥</div>
+            <input id="af-key" class="field" type="password" placeholder="sk-..." value="${esc(f.key)}" />
+          </div>
+
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:0 6px 7px;">
+              <span style="font-size:11.5px;font-weight:500;color:var(--ink-muted);">模型</span>
+              <button data-action="fetch-models" style="font-size:11.5px;color:var(--accent);font-weight:500;">拉取模型列表</button>
+            </div>
+            <input id="af-model" class="field" placeholder="输入或拉取模型 ID" value="${esc(f.model)}" />
+          </div>
+
+          <button data-action="save-api-l3" class="btn-primary tactile" style="height:46px;font-size:14px;margin-top:8px;">保存</button>
+        `;
+      }
+
+      /* ======================================================================
+         13. WIZARD & THEATER
+         ====================================================================== */
+      function renderWizard() {
+        const w = state.wizard;
+        document.getElementById('wiz-step-label').textContent = `新建故事 · ${w.step}/3`;
+        document.getElementById('wiz-progress').style.width = (w.step / 3 * 100) + '%';
+        document.getElementById('wiz-next-btn').textContent = w.step === 3 ? '开启第一章 →' : '下一步 →';
+        const body = document.getElementById('wiz-body');
+
+        if (w.step === 1) {
+          const genres = [['古风悬疑', '细雨孤驿、旧案微光'], ['都市怪谈', '深夜地铁、规则异象'], ['文艺悬疑', '海雾钟楼、慢热诗意'], ['日常治愈', '晴朗午后、轻盈对话']];
+          body.innerHTML = `
+            <div style="font-size:17px;font-weight:600;">选择世界观与题材</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              ${genres.map(([g, d]) => `
+                <button data-action="wiz-genre" data-val="${g}" class="style-card tactile ${w.genre === g ? 'active' : ''}">
+                  <div style="display:flex;justify-content:space-between;"><span style="font-size:14px;font-weight:600;">${g}</span>${w.genre === g ? '<span style="color:var(--accent);font-weight:600;">✓</span>' : ''}</div>
+                  <div style="font-size:11.5px;color:var(--ink-muted);line-height:1.45;">${d}</div>
+                </button>`).join('')}
+            </div>`;
+        } else if (w.step === 2) {
+          const chars = state.assets.filter(a => a.type === 'character');
+          body.innerHTML = `
+            <div style="font-size:17px;font-weight:600;">选择主角与同行角色</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              ${chars.map(c => {
+                const on = w.chars.includes(c.id);
+                return `
+                  <button data-action="wiz-char" data-id="${c.id}" class="style-card tactile ${on ? 'active' : ''}">
+                    <div style="display:flex;align-items:center;justify-content:space-between;">
+                      ${avatarCircle(c.id, 34, false)}
+                      ${on ? '<span style="color:var(--accent);font-weight:600;">✓</span>' : ''}
+                    </div>
+                    <div style="font-size:13.5px;font-weight:600;">${esc(c.name)}</div>
+                    <div class="clamp-2" style="font-size:11px;color:var(--ink-muted);line-height:1.45;">${esc(c.bio)}</div>
+                  </button>`;
+              }).join('')}
+            </div>`;
+        } else {
+          body.innerHTML = `
+            <div style="font-size:17px;font-weight:600;">模型、文风与开篇</div>
+            <input id="wiz-title-input" class="field" placeholder="输入书名（留空将自动命名）" value="${esc(w.title)}" />
+            <div class="set-group-title" style="padding-bottom:0;">小说文风</div>
+            ${renderStyleGridHTML(w.styleId, 'wiz-pick-style')}
+            <textarea id="wiz-opening-input" class="field" rows="3" placeholder="可选：写下第一章第一句开篇…">${esc(w.opening)}</textarea>
+          `;
+        }
+      }
+
+      function enterTheater() {
+        state.theaterIdx = 0;
+        stopTheaterAuto();
+        document.getElementById('scr-theater').classList.remove('hidden');
+        document.getElementById('status-bar').classList.toggle('light-ink', isDarkTheme());
+        renderTheater();
+      }
+      function exitTheater() {
+        stopTheaterAuto();
+        document.getElementById('scr-theater').classList.add('hidden');
+        updateStatusBar();
+      }
+      function stopTheaterAuto() {
+        state.theaterAuto = false;
+        clearInterval(theaterTimer); theaterTimer = null;
+        const btn = document.getElementById('th-auto-btn');
+        if (btn) { btn.style.background = ''; btn.style.color = ''; }
+      }
+      function renderTheater() {
+        const b = getBook(), total = b.paragraphs.length;
+        state.theaterIdx = Math.max(0, Math.min(total - 1, state.theaterIdx));
+        const p = b.paragraphs[state.theaterIdx];
+        document.getElementById('th-chap').textContent = b.chapter;
+        document.getElementById('th-text').textContent = p.variants[p.active] || p.variants[0];
+        document.getElementById('th-counter').textContent = `${state.theaterIdx + 1}/${total}`;
+        const np = document.getElementById('th-nameplate');
+        const pw = document.getElementById('th-portrait-wrap');
+        if (p.speaker) { np.textContent = p.speaker; np.classList.remove('hidden'); } else { np.classList.add('hidden'); }
+        if (p.charId) { document.getElementById('th-portrait-box').innerHTML = portraitSVG(p.charId); pw.classList.remove('hidden'); } else { pw.classList.add('hidden'); }
+      }
+
+      /* ======================================================================
+         14. BOTTOM SHEETS & PNG DECODER
+         ====================================================================== */
+      function openSheet(title, html) {
+        document.getElementById('sh-title').textContent = title;
+        document.getElementById('sh-body').innerHTML = html;
+        document.getElementById('sheet-backdrop').classList.add('open');
+        document.getElementById('sh-main').classList.add('open');
+      }
+      function closeSheets() {
+        document.getElementById('sheet-backdrop').classList.remove('open');
+        document.getElementById('sh-main').classList.remove('open');
+      }
+
+      function decodePngChara(buf) {
+        try {
+          const v = new DataView(buf);
+          if (v.byteLength < 8 || v.getUint32(0) !== 0x89504E47) return null;
+          let off = 8; const dec = new TextDecoder('utf-8');
+          while (off + 8 < v.byteLength) {
+            const len = v.getUint32(off);
+            const type = String.fromCharCode(v.getUint8(off + 4), v.getUint8(off + 5), v.getUint8(off + 6), v.getUint8(off + 7));
+            if (type === 'tEXt' && off + 8 + len <= v.byteLength) {
+              const bytes = new Uint8Array(buf, off + 8, len);
+              const nul = bytes.indexOf(0);
+              if (nul > 0) {
+                const kw = dec.decode(bytes.slice(0, nul)).toLowerCase();
+                if (kw === 'chara' || kw === 'ccv3') {
+                  const bin = atob(dec.decode(bytes.slice(nul + 1)));
+                  return JSON.parse(dec.decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+                }
+              }
+            }
+            off += 12 + len;
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      function openTavernSheet(charId) {
+        const b = getBook();
+        if (charId) state.tavernCharId = charId;
+        else if (!b.chars.includes(state.tavernCharId)) state.tavernCharId = b.chars[0] || 'c-shenyan';
+        const c = state.assets.find(a => a.id === state.tavernCharId) || state.assets[0];
+        const key = `${b.id}:${c.id}`;
+        if (!state.tavernLogs[key]) state.tavernLogs[key] = [{ role: 'ai', text: `灯影微晃，${c.name}抬眼看向你：「你来了，有什么想问的？」` }];
+        const logs = state.tavernLogs[key];
+        openSheet(`酒馆 · ${c.name}`, `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;">${avatarCircle(c.id, 30, false)}<span style="font-size:12px;color:var(--ink-muted);">${esc(b.chapter)}</span></div>
+            <button data-action="tavern-compile" class="btn-primary tactile" style="height:30px;padding:0 12px;font-size:11.5px;">一键成章</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;max-height:260px;overflow-y:auto;" class="no-scroll">
+            ${logs.map(m => m.role === 'user'
+              ? `<div style="align-self:flex-end;max-width:82%;padding:10px 13px;border-radius:16px 16px 4px 16px;background:var(--primary-bg);color:var(--primary-ink);font-size:13px;line-height:1.6;">${esc(m.text)}</div>`
+              : `<div class="glass-card serif" style="align-self:flex-start;max-width:88%;padding:11px 14px;border-radius:16px 16px 16px 4px;font-size:13.5px;line-height:1.7;">${esc(m.text)}</div>`
+            ).join('')}
+          </div>
+          <div style="display:flex;gap:8px;">
+            <input id="tavern-input" class="field" placeholder="输入对白或动作…" />
+            <button data-action="tavern-send" class="btn-primary tactile" style="height:40px;padding:0 16px;font-size:12.5px;flex-shrink:0;">发送</button>
+          </div>
+        `);
+      }
+
+      /* ======================================================================
+         15. CENTRALIZED EVENT DELEGATION (ZERO INLINE ONCLICK)
+         ====================================================================== */
+      document.addEventListener('click', function (e) {
+        const target = e.target.closest('[data-action]');
+        if (!target) return;
+        const act = target.dataset.action;
+
+        if (act === 'nav') switchScreen(target.dataset.screen);
+        else if (act === 'set-theme') {
+          applyTheme(target.dataset.val);
+          if (state.screen === 'settings' && state.gsSub === 'theme') renderGlobalSettingsSub('theme');
+          showToast('主题：' + getThemeObj(target.dataset.val).name.split('·')[0].trim());
+        } else if (act === 'cycle-focus') {
+          const i = state.books.findIndex(b => b.id === state.focusBookId);
+          state.focusBookId = state.books[(i + 1) % state.books.length].id;
+          renderHome();
+        } else if (act === 'open-book') {
+          state.activeBookId = target.dataset.id; state.focusBookId = target.dataset.id;
+          switchScreen('reader');
+        } else if (act === 'open-book-theater') {
+          state.activeBookId = target.dataset.id; state.focusBookId = target.dataset.id;
+          switchScreen('reader'); enterTheater();
+        } else if (act === 'open-settings') switchScreen('settings');
+        else if (act === 'close-settings') switchScreen(state.prevScreen || 'home');
+        else if (act === 'open-gs-sub') { state.gsSub = target.dataset.val; renderGlobalSettings(); }
+        else if (act === 'close-gs-sub') { state.gsSub = null; state.gsL3 = null; renderGlobalSettings(); }
+        else if (act === 'close-gs-l3') { state.gsL3 = null; renderGlobalSettings(); }
+        else if (act === 'open-book-settings') { state.bsSub = null; switchScreen('book-settings'); }
+        else if (act === 'close-book-settings') { state.bsSub = null; switchScreen('reader'); }
+        else if (act === 'open-bs-sub') { state.bsSub = target.dataset.val; renderBookSettings(); }
+        else if (act === 'close-bs-sub') { state.bsSub = null; renderBookSettings(); }
+        else if (act === 'pick-book-api') { getBook().apiId = target.dataset.id; state.bsSub = null; renderBookSettings(); showToast('驱动模型：' + getTextApi(target.dataset.id).name); }
+        else if (act === 'pick-book-img-api') { getBook().imageApiId = target.dataset.id; state.bsSub = null; renderBookSettings(); showToast('生图模型：' + getImageApi(target.dataset.id).name); }
+        else if (act === 'pick-book-style') { getBook().styleId = target.dataset.id; state.bsSub = null; renderBookSettings(); showToast('本书文风：' + getStyle(target.dataset.id).name); }
+        else if (act === 'pick-book-rd') { getBook().readingTheme = target.dataset.val; state.bsSub = null; renderBookSettings(); showToast('阅读主题：' + getReadingTheme(target.dataset.val).name); }
+        else if (act === 'toggle-mount') {
+          const b = getBook(), aid = target.dataset.id, i = b.mounted.indexOf(aid);
+          if (i >= 0) b.mounted.splice(i, 1); else b.mounted.push(aid);
+          renderBookSettingsSub(state.bsSub);
+        } else if (act === 'toggle-memory') {
+          const m = getBook().memories.find(x => x.id === target.dataset.id);
+          if (m) { m.active = !m.active; renderBookSettingsSub('memory'); }
+        } else if (act === 'add-memory') {
+          openSheet('新增长期记忆', `
+            <textarea id="new-mem-input" class="field" rows="3" placeholder="输入剧情关键线索或记忆摘要…"></textarea>
+            <button data-action="save-new-memory" class="btn-primary tactile" style="height:40px;font-size:13px;">添加到本书记忆</button>
+          `);
+        } else if (act === 'save-new-memory') {
+          const v = (document.getElementById('new-mem-input').value || '').trim();
+          if (v) { getBook().memories.unshift({ id: 'm-' + Date.now(), active: true, text: v }); renderBookSettingsSub('memory'); showToast('已添加记忆条目'); }
+          closeSheets();
+        } else if (act === 'save-an') {
+          getBook().authorsNote.text = (document.getElementById('bs-an-input').value || '').trim();
+          showToast('已保存作者注释');
+        } else if (act === 'toggle-tavern-compat') {
+          const k = target.dataset.val;
+          getBook().tavernCompat[k] = !getBook().tavernCompat[k];
+          renderBookSettingsSub('memory');
+        } else if (act === 'set-export-scope') {
+          state.exportScope = target.dataset.val;
+          renderBookSettingsSub('export');
+        } else if (act === 'export-book') {
+          exportBookAs(target.dataset.id, target.dataset.val, state.exportScope);
+        } else if (act === 'open-book-export-sheet') {
+          const b = getBook(target.dataset.id);
+          openSheet(`导出《${b.title}》`, `
+            <button data-action="export-book" data-id="${b.id}" data-val="txt" class="btn-glass tactile" style="height:42px;font-size:13px;">导出纯文本 (.txt)</button>
+            <button data-action="export-book" data-id="${b.id}" data-val="md" class="btn-glass tactile" style="height:42px;font-size:13px;">导出 Markdown (.md)</button>
+            <button data-action="export-book" data-id="${b.id}" data-val="json" class="btn-primary tactile" style="height:42px;font-size:13px;">导出回声与酒馆数据包 (.json)</button>
+          `);
+        } else if (act === 'export-all-json') {
+          downloadFile('echo-full-backup.json', JSON.stringify(state, null, 2), 'application/json');
+          showToast('已导出完整本地备份');
+        } else if (act === 'api-tab') {
+          state.apiTab = target.dataset.val; renderGlobalSettingsSub('api');
+        } else if (act === 'set-default-api') {
+          if (state.apiTab === 'text') state.defaultTextApiId = target.dataset.id;
+          else state.defaultImageApiId = target.dataset.id;
+          renderGlobalSettingsSub('api');
+          showToast('已设为全局默认接口');
+        } else if (act === 'ping-api') {
+          const list = state.apiTab === 'text' ? state.textApis : state.imageApis;
+          const a = list.find(x => x.id === target.dataset.id);
+          if (a) {
+            a.latency = state.apiTab === 'image' ? (1.1 + Math.random() * 0.7).toFixed(1) + 's' : Math.floor(140 + Math.random() * 260) + 'ms';
+            a.ok = true; renderGlobalSettingsSub('api'); showToast('连通正常 · ' + a.latency);
+          }
+        } else if (act === 'del-api') {
+          if (state.apiTab === 'text') {
+            state.textApis = state.textApis.filter(x => x.id !== target.dataset.id);
+            if (state.defaultTextApiId === target.dataset.id) state.defaultTextApiId = state.textApis[0].id;
+          } else {
+            state.imageApis = state.imageApis.filter(x => x.id !== target.dataset.id);
+            if (state.defaultImageApiId === target.dataset.id) state.defaultImageApiId = state.imageApis[0].id;
+          }
+          renderGlobalSettingsSub('api'); showToast('已删除连接');
+        } else if (act === 'open-api-form') {
+          const isImg = state.apiTab === 'image';
+          const list = isImg ? state.imageApis : state.textApis;
+          const existing = target.dataset.id ? list.find(x => x.id === target.dataset.id) : null;
+          state.apiForm = existing
+            ? { ...existing, kind: state.apiTab }
+            : { id: null, kind: state.apiTab, name: `API ${list.length + 1}`, provider: isImg ? 'seedream' : 'openai', protocol: '自动检测', url: '', key: '', model: isImg ? 'doubao-seedream-3-0' : 'gpt-4o' };
+          state.gsL3 = 'api-form';
+          renderGlobalSettings();
+        } else if (act === 'open-provider-sheet') {
+          const providers = state.apiForm.kind === 'image' ? IMAGE_PROVIDERS : TEXT_PROVIDERS;
+          openSheet('选择服务提供方', `
+            <div style="display:flex;flex-direction:column;gap:4px;">
+              ${providers.map(p => `
+                <button data-action="pick-provider" data-val="${p.id}" class="set-row" style="border-radius:12px;border-bottom:none;">
+                  <span style="width:9px;height:9px;border-radius:50%;background:${p.color};flex-shrink:0;"></span>
+                  <span style="flex:1;font-size:13.5px;font-weight:500;">${esc(p.name)}</span>
+                  ${state.apiForm.provider === p.id ? '<span style="color:var(--accent);font-weight:600;">✓</span>' : ''}
+                </button>`).join('')}
+            </div>
+          `);
+        } else if (act === 'pick-provider') {
+          const providers = state.apiForm.kind === 'image' ? IMAGE_PROVIDERS : TEXT_PROVIDERS;
+          const p = providers.find(x => x.id === target.dataset.val) || providers[0];
+          state.apiForm.name = (document.getElementById('af-name') || {}).value || state.apiForm.name;
+          state.apiForm.key = (document.getElementById('af-key') || {}).value || state.apiForm.key;
+          state.apiForm.provider = p.id;
+          state.apiForm.url = p.defaultUrl;
+          state.apiForm.model = p.models[0] || '';
+          closeSheets();
+          renderApiFormL3();
+        } else if (act === 'fetch-models') {
+          const providers = state.apiForm.kind === 'image' ? IMAGE_PROVIDERS : TEXT_PROVIDERS;
+          const p = providers.find(x => x.id === state.apiForm.provider) || providers[0];
+          openSheet('可用模型列表', p.models.map(m => `
+            <button data-action="pick-fetched-model" data-val="${m}" class="btn-glass tactile" style="height:40px;font-size:13px;">${esc(m)}</button>
+          `).join(''));
+        } else if (act === 'pick-fetched-model') {
+          state.apiForm.model = target.dataset.val;
+          const inp = document.getElementById('af-model');
+          if (inp) inp.value = target.dataset.val;
+          closeSheets();
+        } else if (act === 'save-api-l3') {
+          const f = state.apiForm;
+          const isImg = f.kind === 'image';
+          const list = isImg ? state.imageApis : state.textApis;
+          const item = {
+            id: f.id || ((isImg ? 'img-' : 'api-') + Date.now()),
+            provider: f.provider,
+            protocol: (document.getElementById('af-protocol') || {}).value || f.protocol || '自动检测',
+            name: (document.getElementById('af-name').value || '').trim() || f.name,
+            url: (document.getElementById('af-url') || {}).value || f.url || '',
+            key: (document.getElementById('af-key').value || '').trim() || 'sk-••••new',
+            model: (document.getElementById('af-model').value || '').trim() || 'default-model',
+            latency: f.id ? f.latency : '未测速',
+            ok: true
+          };
+          if (f.id) { const idx = list.findIndex(x => x.id === f.id); if (idx >= 0) list[idx] = item; }
+          else list.push(item);
+          state.gsL3 = null;
+          renderGlobalSettings();
+          showToast('已保存 API 连接');
+        } else if (act === 'toggle-adult') {
+          if (!state.isAdult) {
+            document.getElementById('dlg-title').textContent = '成年内容确认 (18+)';
+            document.getElementById('dlg-msg').textContent = '开启后将解除未成年内容过滤，允许解锁成人向与亲密剧情。请确认您已满 18 周岁。';
+            pendingConfirmAction = () => { state.isAdult = true; renderGlobalSettings(); showToast('已开启成年模式 (18+)'); };
+            document.getElementById('dialog-wrap').classList.remove('hidden');
+          } else {
+            state.isAdult = false; renderGlobalSettings(); showToast('已开启未成年保护');
+          }
+        } else if (act === 'dlg-cancel') {
+          pendingConfirmAction = null; document.getElementById('dialog-wrap').classList.add('hidden');
+        } else if (act === 'dlg-ok') {
+          document.getElementById('dialog-wrap').classList.add('hidden');
+          if (pendingConfirmAction) { pendingConfirmAction(); pendingConfirmAction = null; }
+        } else if (act === 'toggle-engine') {
+          const k = target.dataset.val; state.engine[k] = !state.engine[k]; renderGlobalSettingsSub('basic');
+        } else if (act === 'pick-default-style') {
+          state.defaultStyleId = target.dataset.id; renderGlobalSettingsSub('basic'); showToast('默认文风：' + getStyle(target.dataset.id).name);
+        } else if (act === 'save-style-prompt') {
+          getStyle(state.defaultStyleId).prompt = (document.getElementById('style-prompt-input').value || '').trim();
+          showToast('已保存文风提示词');
+        } else if (act === 'clone-style-preset') {
+          const cur = getStyle(state.defaultStyleId), id = 'st-' + Date.now();
+          state.styles.push({ id, name: cur.name + ' · 自定义', desc: cur.desc, sample: cur.sample, prompt: (document.getElementById('style-prompt-input').value || '').trim() || cur.prompt });
+          state.defaultStyleId = id; renderGlobalSettingsSub('basic'); showToast('已另存为新预设');
+        } else if (act === 'pick-persona') {
+          state.personas.forEach(p => { p.active = p.id === target.dataset.id; }); renderGlobalSettings(); showToast('已切换人设');
+        } else if (act === 'add-persona') {
+          state.personas.push({ id: 'p-' + Date.now(), name: '夜行客', bio: '习惯在深夜翻阅旧案与城市怪谈。', active: false }); renderGlobalSettingsSub('persona');
+        } else if (act === 'set-default-rd') {
+          state.defaultReadingTheme = target.dataset.val; renderGlobalSettingsSub('theme'); showToast('默认阅读主题：' + getReadingTheme(target.dataset.val).name);
+        } else if (act === 'asset-filter') {
+          state.assetFilter = target.dataset.val; renderAssets();
+        } else if (act === 'open-asset') {
+          const a = state.assets.find(x => x.id === target.dataset.id);
+          if (!a) return;
+          openSheet(a.name, `
+            <div style="display:flex;align-items:center;gap:12px;">
+              ${a.type === 'character' ? avatarCircle(a.id, 44, false) : ''}
+              <div><div style="font-size:14.5px;font-weight:600;">${esc(a.name)}</div><div style="font-size:11.5px;color:var(--ink-muted);">${esc(a.tag)}</div></div>
+            </div>
+            <input id="ed-a-name" class="field" value="${esc(a.name)}" />
+            <textarea id="ed-a-bio" class="field" rows="4">${esc(a.bio)}</textarea>
+            <button data-action="save-asset" data-id="${a.id}" class="btn-primary tactile" style="height:40px;font-size:13px;">保存修改</button>
+          `);
+        } else if (act === 'save-asset') {
+          const a = state.assets.find(x => x.id === target.dataset.id);
+          if (a) { a.name = document.getElementById('ed-a-name').value.trim() || a.name; a.bio = document.getElementById('ed-a-bio').value.trim() || a.bio; }
+          closeSheets(); renderAssets(); showToast('资产已更新');
+        } else if (act === 'open-import') {
+          openSheet('全资产智能导入', `
+            <label for="file-import-input" class="glass-card tactile" style="padding:20px 14px;text-align:center;border-style:dashed;border-color:var(--accent);cursor:pointer;display:block;">
+              <input id="file-import-input" type="file" accept=".txt,.md,.png,.json" class="hidden" />
+              <div style="font-size:13.5px;font-weight:600;margin-bottom:4px;">选择本地文件解析</div>
+              <div style="font-size:11px;color:var(--ink-muted);">PNG 角色卡 (chara/ccv3) · JSON 世界书/预设/规则 · TXT/MD 小说</div>
+            </label>
+            <div style="font-size:11.5px;color:var(--ink-muted);">一键示例导入</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button data-action="demo-import" data-val="character" class="btn-glass tactile" style="height:32px;padding:0 12px;font-size:11.5px;">PNG 角色卡</button>
+              <button data-action="demo-import" data-val="worldbook" class="btn-glass tactile" style="height:32px;padding:0 12px;font-size:11.5px;">世界书</button>
+              <button data-action="demo-import" data-val="preset" class="btn-glass tactile" style="height:32px;padding:0 12px;font-size:11.5px;">写作预设</button>
+              <button data-action="demo-import" data-val="rule" class="btn-glass tactile" style="height:32px;padding:0 12px;font-size:11.5px;">正则规则</button>
+              <button data-action="demo-import" data-val="novel" class="btn-glass tactile" style="height:32px;padding:0 12px;font-size:11.5px;">TXT 小说</button>
+            </div>
+          `);
+        } else if (act === 'demo-import') {
+          const k = target.dataset.val;
+          if (k === 'novel') {
+            const nb = {
+              id: 'b-' + Date.now(), title: '雨落长街', chapter: '第一章 · 青石板', genre: '导入小说',
+              progress: 10, words: '3,200字', branchesCount: 1,
+              apiId: state.defaultTextApiId, imageApiId: state.defaultImageApiId, styleId: state.defaultStyleId, readingTheme: 'follow',
+              chars: ['c-shenyan'], mounted: ['c-shenyan', 'pre-clean'],
+              memories: [{ id: 'mn1', active: true, text: '细雨中的长街尽头，旧书店木门悄然开启。' }],
+              authorsNote: { text: '', depth: 4 }, tavernCompat: { recursiveLore: true, charNote: true, macros: true, syncChatMemory: true },
+              paragraphs: [{ speaker: null, active: 0, variants: ['长街尽头的路灯在细雨里晕开一圈淡黄的光，旧书店的木门轻轻响了一声。'] }]
+            };
+            state.books.unshift(nb); state.focusBookId = nb.id; closeSheets();
+            if (state.screen === 'home') renderHome(); showToast('已导入小说《雨落长街》');
+          } else {
+            const map = {
+              character: { id: 'c-' + Date.now(), type: 'character', name: '顾淮', tag: '角色卡 · PNG', bio: '旧港档案员，习惯戴白棉手套翻阅失踪船只电报。' },
+              worldbook: { id: 'wb-' + Date.now(), type: 'worldbook', name: '雾港潮汐词典', tag: '世界书 · 4 词条', entries: 4, bio: '记录雾港防波堤、铜摆钟楼与夜航禁忌。' },
+              preset:    { id: 'pre-' + Date.now(), type: 'preset', name: '克制散文预设', tag: '写作预设', bio: '强调留白、环境细节与克制的对话节奏。' },
+              rule:      { id: 'reg-' + Date.now(), type: 'rule', name: '清理冗余动作描写', tag: '正则规则', bio: '自动过滤高频重复的微表情套话。' }
+            };
+            state.assets.unshift(map[k]); closeSheets();
+            if (state.screen === 'assets') renderAssets();
+            if (state.screen === 'book-settings' && state.bsSub) renderBookSettingsSub(state.bsSub);
+            showToast('已导入：' + map[k].name);
+          }
+        } else if (act === 'close-sheets') closeSheets();
+        else if (act === 'cycle-branch') {
+          e.stopPropagation();
+          const p = getBook().paragraphs[Number(target.dataset.idx)];
+          if (p && p.variants.length > 1) { p.active = (p.active + 1) % p.variants.length; renderReader(); showToast(`分支 ${p.active + 1}/${p.variants.length}`); }
+        } else if (act === 'select-para') {
+          const idx = Number(target.dataset.idx);
+          state.selectedParaIdx = (state.selectedParaIdx === idx) ? null : idx;
+          document.getElementById('para-capsule').classList.toggle('hidden', state.selectedParaIdx === null);
+          renderReader();
+        } else if (act === 'para-act') {
+          const b = getBook(), sub = target.dataset.act, st = getStyle(b.styleId);
+          const idx = state.selectedParaIdx !== null ? state.selectedParaIdx : b.paragraphs.length - 1;
+          const p = b.paragraphs[idx];
+          if (sub === 'rewrite' && p) {
+            p.variants.push(`（${st.name}换写）雨声更轻了些，灯火在湿润的木纹上微微摇曳，未说出口的秘密正悄然浮出水面。`);
+            p.active = p.variants.length - 1; b.branchesCount++; showToast('已按当前文风换写');
+          } else if (sub === 'branch' && p) {
+            p.variants.push('（新分支）话音未落，窗外忽然掠过一道微弱的灯影，原本平静的节奏被彻底打破。');
+            p.active = p.variants.length - 1; b.branchesCount++; showToast('已新增平行分支');
+          } else if (sub === 'illustrate' && p) {
+            p.illustration = getImageApi(b.imageApiId).name;
+            showToast('已生成氛围插画');
+          } else if (sub === 'continue') {
+            b.paragraphs.push({ speaker: null, active: 0, variants: [state.isAdult ? '夜色沉静，两人之间的距离在呼吸交错间悄然拉近。' : '夜色渐深，灯影拉长，新的线索在安静的空气里缓缓展开。'] });
+            showToast(`已按「${st.name}」续写`);
+          }
+          state.selectedParaIdx = null; document.getElementById('para-capsule').classList.add('hidden'); renderReader();
+        } else if (act === 'open-tavern') openTavernSheet(target.dataset.id || null);
+        else if (act === 'tavern-send') {
+          const inp = document.getElementById('tavern-input'), v = inp ? inp.value.trim() : '';
+          if (!v) return;
+          const b = getBook(), c = state.assets.find(a => a.id === state.tavernCharId) || state.assets[0];
+          const key = `${b.id}:${c.id}`;
+          state.tavernLogs[key].push({ role: 'user', text: v });
+          state.tavernLogs[key].push({ role: 'ai', text: `${c.name}微微一顿，声音放轻了些：「你既这么问，我便直说——今晚二楼西厢的灯，原就不是为活人点的。」` });
+          openTavernSheet(c.id);
+        } else if (act === 'tavern-compile') {
+          const b = getBook(), c = state.assets.find(a => a.id === state.tavernCharId) || state.assets[0];
+          b.paragraphs.push({ speaker: null, active: 0, variants: [`灯下低语数句，${c.name}神色如常，却在临别前轻声点破了二楼西厢灯火的蹊跷。`] });
+          closeSheets(); renderReader(); showToast('已一键成章并写入正文');
+        } else if (act === 'enter-theater') enterTheater();
+        else if (act === 'exit-theater') exitTheater();
+        else if (act === 'th-next') {
+          const b = getBook();
+          if (state.theaterIdx < b.paragraphs.length - 1) { state.theaterIdx++; renderTheater(); }
+          else { stopTheaterAuto(); showToast('已至本章末尾'); }
+        } else if (act === 'th-prev') {
+          e.stopPropagation(); if (state.theaterIdx > 0) { state.theaterIdx--; renderTheater(); }
+        } else if (act === 'th-auto') {
+          e.stopPropagation();
+          if (state.theaterAuto) stopTheaterAuto();
+          else {
+            state.theaterAuto = true;
+            const btn = document.getElementById('th-auto-btn');
+            btn.style.background = 'var(--primary-bg)'; btn.style.color = 'var(--primary-ink)';
+            theaterTimer = setInterval(() => {
+              const b = getBook();
+              if (state.theaterIdx < b.paragraphs.length - 1) { state.theaterIdx++; renderTheater(); } else stopTheaterAuto();
+            }, 2500);
+          }
+        } else if (act === 'th-log') {
+          e.stopPropagation();
+          openSheet('演出回顾', getBook().paragraphs.map((p, i) => `
+            <div style="padding-bottom:10px;border-bottom:0.5px solid var(--divider);">
+              ${p.speaker ? `<div style="font-size:11px;font-weight:600;color:var(--accent);margin-bottom:3px;">${esc(p.speaker)}</div>` : ''}
+              <div class="serif" style="font-size:13.5px;line-height:1.75;color:${i === state.theaterIdx ? 'var(--ink)' : 'var(--ink-muted)'};">${esc(p.variants[p.active])}</div>
+            </div>`).join(''));
+        } else if (act === 'open-wizard') {
+          state.wizard = { step: 1, genre: '古风悬疑', chars: ['c-shenyan', 'c-lu'], title: '', apiId: state.defaultTextApiId, styleId: state.defaultStyleId, opening: '' };
+          switchScreen('wizard');
+        } else if (act === 'wiz-back') {
+          if (state.wizard.step > 1) { state.wizard.step--; renderWizard(); } else switchScreen(state.prevScreen || 'home');
+        } else if (act === 'wiz-genre') { state.wizard.genre = target.dataset.val; renderWizard(); }
+        else if (act === 'wiz-char') {
+          const cid = target.dataset.id, i = state.wizard.chars.indexOf(cid);
+          if (i >= 0) state.wizard.chars.splice(i, 1); else state.wizard.chars.push(cid);
+          renderWizard();
+        } else if (act === 'wiz-pick-style') { state.wizard.styleId = target.dataset.id; renderWizard(); }
+        else if (act === 'wiz-next') {
+          if (state.wizard.step < 3) { state.wizard.step++; renderWizard(); }
+          else {
+            const title = ((document.getElementById('wiz-title-input') || {}).value || '').trim() || (state.wizard.genre + ' · 新篇');
+            const opening = ((document.getElementById('wiz-opening-input') || {}).value || '').trim() || `薄雾微散，${title}的第一页在安静的灯光下缓缓展开。`;
+            const nb = {
+              id: 'b-' + Date.now(), title, chapter: '第一章 · 序幕', genre: state.wizard.genre,
+              progress: 5, words: '1,000字', branchesCount: 1,
+              apiId: state.defaultTextApiId, imageApiId: state.defaultImageApiId, styleId: state.wizard.styleId, readingTheme: 'follow',
+              chars: state.wizard.chars.length ? [...state.wizard.chars] : ['c-shenyan'],
+              mounted: [...state.wizard.chars, 'pre-clean'],
+              memories: [{ id: 'mw1', active: true, text: '故事序幕开启。' }],
+              authorsNote: { text: '', depth: 4 }, tavernCompat: { recursiveLore: true, charNote: true, macros: true, syncChatMemory: true },
+              paragraphs: [{ speaker: null, active: 0, variants: [opening] }]
+            };
+            state.books.unshift(nb); state.activeBookId = nb.id; state.focusBookId = nb.id;
+            switchScreen('reader'); showToast('新故事已开启');
+          }
+        }
+      });
+
+      /* Range Sliders */
+      document.addEventListener('input', function (e) {
+        const rk = e.target.dataset.range;
+        if (!rk) return;
+        const val = Number(e.target.value);
+        if (rk === 'temp') { state.params.temp = val; document.getElementById('val-temp').textContent = val; }
+        if (rk === 'topP') { state.params.topP = val; document.getElementById('val-topp').textContent = val; }
+        if (rk === 'contextK') { state.params.contextK = val; document.getElementById('val-ctx').textContent = val + 'K'; }
+        if (rk === 'maxTokens') { state.params.maxTokens = val; document.getElementById('val-max').textContent = val; }
+        if (rk === 'loreDepth') { state.engine.loreDepth = val; document.getElementById('val-lore').textContent = val + ' 层'; }
+        if (rk === 'anDepth') { getBook().authorsNote.depth = val; document.getElementById('val-an-depth').textContent = 'Depth ' + val; }
+      });
+
+      /* File Import & Backup Restore */
+      document.addEventListener('change', async function (e) {
+        if (e.target.id === 'restore-json-input') {
+          const f = e.target.files[0]; if (!f) return;
+          try {
+            const parsed = JSON.parse(await f.text());
+            if (parsed && Array.isArray(parsed.books)) { state = parsed; applyTheme(state.theme || 'mist'); switchScreen('home'); showToast('已从本地备份恢复'); }
+          } catch (err) { showToast('备份文件格式无效'); }
+          return;
+        }
+        if (e.target.id !== 'file-import-input') return;
+        const file = e.target.files[0]; if (!file) return;
+        const ext = file.name.split('.').pop().toLowerCase();
+        try {
+          if (ext === 'png') {
+            const j = decodePngChara(await file.arrayBuffer());
+            const d = j ? (j.data || j) : {};
+            const name = d.name || file.name.replace(/\.png$/i, '');
+            state.assets.unshift({ id: 'c-' + Date.now(), type: 'character', name, tag: j ? '角色卡 · PNG' : '角色卡', bio: (d.description || '已从 PNG 解析导入。').slice(0, 90) });
+            showToast('已解析 PNG 角色卡：' + name);
+          } else if (ext === 'json') {
+            const j = JSON.parse(await file.text()), base = file.name.replace(/\.json$/i, '');
+            if (j.entries) state.assets.unshift({ id: 'wb-' + Date.now(), type: 'worldbook', name: j.name || base, tag: '世界书 · JSON', entries: Object.keys(j.entries).length, bio: '已导入本地世界书。' });
+            else if (j.findRegex) state.assets.unshift({ id: 'reg-' + Date.now(), type: 'rule', name: j.scriptName || base, tag: '正则规则', bio: j.findRegex });
+            else state.assets.unshift({ id: 'pre-' + Date.now(), type: 'preset', name: j.name || base, tag: '写作预设', bio: '已导入本地 JSON 资产。' });
+            showToast('已导入 JSON：' + base);
+          } else {
+            const txt = await file.text(), title = file.name.replace(/\.(txt|md)$/i, '');
+            const paras = txt.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean).slice(0, 6);
+            const nb = {
+              id: 'b-' + Date.now(), title, chapter: '第一章 · ' + title, genre: '导入小说',
+              progress: 10, words: Math.max(100, txt.length) + '字', branchesCount: 1,
+              apiId: state.defaultTextApiId, imageApiId: state.defaultImageApiId, styleId: state.defaultStyleId, readingTheme: 'follow',
+              chars: ['c-shenyan'], mounted: ['c-shenyan', 'pre-clean'],
+              memories: [], authorsNote: { text: '', depth: 4 }, tavernCompat: { recursiveLore: true, charNote: true, macros: true, syncChatMemory: true },
+              paragraphs: (paras.length ? paras : [txt.slice(0, 180)]).map(t => ({ speaker: null, active: 0, variants: [t] }))
+            };
+            state.books.unshift(nb); state.focusBookId = nb.id; showToast('已导入小说：《' + title + '》');
+          }
+          closeSheets();
+          if (state.screen === 'home') renderHome();
+          if (state.screen === 'assets') renderAssets();
+        } catch (err) { showToast('解析失败，请检查文件格式'); }
+      });
+
+      /* INIT */
+      applyTheme('mist');
+      switchScreen('home');
+    })();
+  </script>
+</body>
+</html>

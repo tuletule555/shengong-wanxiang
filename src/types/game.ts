@@ -339,6 +339,8 @@ export interface ShopState {
   name: string;
   owned: boolean;
   status: 'open' | 'closed';
+  level?: 1 | 2 | 3;
+  managerId?: string;
   minY: number;
   maxY: number;
   cost: number;
@@ -520,6 +522,14 @@ export interface ConsortState {
   reportedDirt: string[];
 }
 
+export type RetainerId = 'neiwufu_ear' | 'hospital_spy' | 'court_scribe' | 'shadow_guard';
+
+export interface RetainerRecord {
+  active: boolean;
+  arrears: number;
+  hiredMonth: number;
+}
+
 export interface EstateState {
   interestMonth?: number;
   level: number;
@@ -531,9 +541,11 @@ export interface EstateState {
   debt: number;
   shops: ShopState[];
   ledger: { date: string; text: string }[];
+  retainers?: Partial<Record<RetainerId, RetainerRecord>>;
+  lastRetainerQuarter?: number;
 }
 
-export type CrisisActionKind = 'review_records' | 'debate' | 'counter_dirt' | 'bribe_note' | 'call_backer' | 'concede';
+export type CrisisActionKind = 'review_records' | 'debate' | 'counter_dirt' | 'bribe_note' | 'call_backer' | 'concede' | 'buy_dossier' | 'buy_witness';
 
 export interface CrisisState {
   dossier?: {

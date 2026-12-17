@@ -28,6 +28,7 @@ export type { CrisisActionKind } from '@/types/game';
 import { rollPalaceOrientation } from './palaceBirths';
 import { admitDraft, rngFor } from './courtPlan';
 import { monthlyAllowance, accrueLoanInterest } from './economy';
+import { settleRetainersQuarter } from './wealthSinks';
 import { progressPlayerPoison } from './playerPoison';
 import { createConsortState, rollGreenTablet } from './imperialAudience';
 import { DOWAGER_PERSONALITIES, EMP_PERSONALITIES, EMPEROR_LOOKS, LOOKS } from '@/data/creation';
@@ -774,6 +775,10 @@ export function advanceXun(
     state.consort.avoidConceive = false;
     const { upkeep, sal } = monthlyAllowance(state.pc.rankIdx,state.pc.courtesyTitle);
     state.pc.silver += sal;
+    if (state.month % 3 === 1) {
+      const retainerLogs = settleRetainersQuarter(state);
+      if (retainerLogs.length) result.toasts.push(...retainerLogs);
+    }
 
     const pregRes = processPregnancyMonth(state, false, rng);
     result.toasts.push(...pregRes.toasts);
@@ -1244,6 +1249,8 @@ export function launchSecondGen(
   state.estate.interestMonth = undefined;
   state.estate.lastRecognition = undefined;
   state.estate.ledger = [];
+  state.estate.retainers = {};
+  state.estate.lastRetainerQuarter = undefined;
   state.dynastyNote = `第${nextGen}世 · 新帝${empName} · 慈宁${oldPcName[0]}太后`;
   state.chronicles = [
     {

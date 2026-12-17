@@ -89,17 +89,34 @@ import { deepenTrust, nextRelationshipChapter, NPC_BUSINESSES, relationshipEndin
 import { requestCourtPlan } from '@/engine/ai';
 import { COURT_EVENTS, MACRO_TEMPLATES } from '@/data/court';
 import {
-  counterCourtPlot, findCourtEvent, runCourtTurn, settleCourtEvent, tradeCourtMarket, useCourtEvidence, witnessCourtIntent, yearlyCourtReview
+  canShortMarket, counterCourtPlot, findCourtEvent, injectMarketRumor, runCourtTurn, settleCourtEvent, tradeCourtMarket, useCourtEvidence, witnessCourtIntent, yearlyCourtReview
 } from '@/engine/court';
 import { acceptCourtPlan, initCourt, makeCourtPackage } from '@/engine/courtPlan';
 import { vacateThrone, canUseHerbGarden, coupBlock, empressSelectionBlock, hasCourtAlly, isCourtDraftActive, isCourtDraftMonth } from '@/engine/palaceAccess';
 import {
+  assignShopManager,
   borrowLoan,
   buyOrReopenShop,
+  hasBankLv3,
   playCasinoRoll,
   repayDebt,
-  settleEstateMonth
+  settleEstateMonth,
+  SHOP_LV3_PASSIVES,
+  SHOP_TIER_NAMES,
+  shopUpgradeCost,
+  upgradeShop
 } from '@/engine/economy';
+import {
+  buildMeritHall,
+  buyAmnestyPass,
+  donateDisasterRelief,
+  goldNurtureHeir,
+  HIRED_BLADES,
+  hireFolkDoctor,
+  investOfficial,
+  RETAINER_DEFS,
+  toggleRetainer
+} from '@/engine/wealthSinks';
 import {
   addMaskCrack,
   applyCreationBonuses,
@@ -165,6 +182,7 @@ import type {
   MapLocation,
   MapSubLocation,
   PregnancyPoison,
+  RetainerId,
   SaveSnapshot,
   NpcState,
   SavesMap,
@@ -520,7 +538,7 @@ export const useGameStore = defineStore('game', () => {
       showToast(block);
       return;
     }
-    if (['casino', 'brothel', 'outer_quarter', 'court_market'].includes(name)) {
+    if (['casino', 'brothel', 'outer_quarter', 'court_market'].includes(name) && !(name === 'court_market' && props.proxy)) {
       if (!hasSafeOuterPass(state).ok) {
         openSheet('palace_exit', { targetLocId: props.locId || 'loc_blackmarket', resumeSheet: name, resumeProps: props });
         return;
@@ -1358,9 +1376,13 @@ export const useGameStore = defineStore('game', () => {
     showToast(useCourtEvidence(state, id, method) || '本旬没有可用的证据或行动点。');
   }
 
-  function courtTrade(asset: string, order: 'buy' | 'sell' | 'margin') {
+  function courtTrade(
+    asset: string,
+    order: 'buy' | 'sell' | 'margin' | 'short',
+    opts?: { qty?: number; proxy?: boolean }
+  ) {
     if (!ensureLife()) return;
-    showToast(tradeCourtMarket(state, asset, order));
+    showToast(tradeCourtMarket(state, asset, order, opts));
   }
 
   const monthActionsLeft = computed(() => (2-state.xun)*state.maxAp+state.ap);
@@ -2553,6 +2575,74 @@ export const useGameStore = defineStore('game', () => {
     showToast(res.message);
   }
 
+  function handleUpgradeShop(shopId: string) {
+    const res = upgradeShop(state, shopId);
+    sfx(res.ok ? 'reward' : 'warn');
+    showToast(res.message);
+  }
+
+  function handleAssignShopManager(shopId: string, servantId: string) {
+    const res = assignShopManager(state, shopId, servantId);
+    sfx(res.ok ? 'click' : 'warn');
+    showToast(res.message);
+  }
+
+  function handleInjectMarketRumor(asset: string, direction: 'bull' | 'bear') {
+    if (!ensureLife()) return;
+    const res = injectMarketRumor(state, asset, direction);
+    sfx(res.ok ? 'drama' : 'warn');
+    showToast(res.message);
+  }
+
+  function handleToggleRetainer(id: RetainerId) {
+    if (!ensureLife()) return;
+    const res = toggleRetainer(state, id);
+    sfx(res.ok ? 'reward' : 'warn');
+    showToast(res.message);
+  }
+
+  function handleInvestOfficial(officialId: string, action: 'merit' | 'scandal' | 'reinstate') {
+    if (!ensureLife()) return;
+    const res = investOfficial(state, officialId, action);
+    sfx(res.ok ? 'reward' : 'warn');
+    showToast(res.message);
+  }
+
+  function handleGoldNurtureHeir(childId: string, kind: 'scholar' | 'martial' | 'academy' | 'dowry') {
+    if (!ensureLife()) return;
+    const res = goldNurtureHeir(state, childId, kind);
+    sfx(res.ok ? 'reward' : 'warn');
+    showToast(res.message);
+  }
+
+  function handleHireFolkDoctor() {
+    if (!ensureLife()) return;
+    const res = hireFolkDoctor(state);
+    sfx(res.ok ? 'reward' : 'warn');
+    showToast(res.message);
+  }
+
+  function handleBuyAmnestyPass() {
+    if (!ensureLife()) return;
+    const res = buyAmnestyPass(state);
+    sfx(res.ok ? 'reward' : 'warn');
+    showToast(res.message);
+  }
+
+  function handleDonateDisasterRelief(tier: 500 | 2000 | 5000 | 10000) {
+    if (!ensureLife()) return;
+    const res = donateDisasterRelief(state, tier);
+    sfx(res.ok ? 'reward' : 'warn');
+    showToast(res.message);
+  }
+
+  function handleBuildMeritHall(kind: 'sutra' | 'temple') {
+    if (!ensureLife()) return;
+    const res = buildMeritHall(state, kind);
+    sfx(res.ok ? 'reward' : 'warn');
+    showToast(res.message);
+  }
+
   function handleBorrowLoan() {
     if (activeSheet.value?.name !== 'casino' || !hasSafeOuterPass(state).ok) return;
     const res = borrowLoan(state);
@@ -2862,6 +2952,23 @@ export const useGameStore = defineStore('game', () => {
     useOrBuyItem,
     settleEstate,
     handleBuyOrReopenShop,
+    handleUpgradeShop,
+    handleAssignShopManager,
+    handleInjectMarketRumor,
+    handleToggleRetainer,
+    handleInvestOfficial,
+    handleGoldNurtureHeir,
+    handleHireFolkDoctor,
+    handleBuyAmnestyPass,
+    handleDonateDisasterRelief,
+    handleBuildMeritHall,
+    canShortMarket: () => canShortMarket(state),
+    hasBankLv3: () => hasBankLv3(state),
+    shopUpgradeCost,
+    SHOP_TIER_NAMES,
+    SHOP_LV3_PASSIVES,
+    RETAINER_DEFS,
+    HIRED_BLADES,
     handleBorrowLoan,
     handleRepayDebt,
     handleCasinoPlay,

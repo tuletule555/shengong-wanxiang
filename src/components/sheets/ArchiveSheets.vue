@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { afterEffect } from '@/engine/scores';
-import OfficialBrief from '@/components/OfficialBrief.vue';
 import { officialRequestBlock } from '@/engine/worldIdentity';
 import OfficialCareer from '@/components/OfficialCareer.vue';
 import { isServingOfficial, canBackCourt } from '@/engine/officialStatus';
@@ -623,7 +622,6 @@ function adoptOtherHeir() {
         <button v-if="!store.privateBlock(official.id)" class="py-2 rounded-full parchment-subcard w-full" @click="store.openPrivate(official.id)">相约灯下独坐（1 AP）</button>
       </section>
       <OfficialCareer :official="official" />
-      <OfficialBrief :official="official" />
       <div class="parchment-subcard rounded-2xl p-3 space-y-1">
         <p>交情 450 可议亲，妃位后 500 可借刀参劾，600 可请托。持有把柄可免这三项交情要求。</p>
         <p class="sheet-muted">在任且实权至少40、无宿仇，交情达650可助晋封，720可作保。离任仍可维系私交。</p>
@@ -633,7 +631,7 @@ function adoptOtherHeir() {
       </div>
 
       <div class="grid grid-cols-2 gap-2">
-        <p v-if="contactWait || officialGiftBlock(official, store.state)" class="col-span-2 sheet-muted">{{ officialGiftBlock(official, store.state) }} {{ contactWait ? '登门、投书、引荐与暗查还需等 ' + contactWait + ' 旬。' : '' }}</p>
+        <p v-if="contactWait || officialGiftBlock(official, store.state)" class="col-span-2 sheet-muted">{{ officialGiftBlock(official, store.state) }} {{ contactWait ? '登门、结交与暗查还需等 ' + contactWait + ' 旬。' : '' }}</p>
         <button :disabled="!!contactWait" class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold disabled:opacity-55" @click="officialAction('clan')">
           {{ official.clanRel === 'feud' ? '母族登门赔礼破冰 (80两)' : official.clanRel === 'ally' || official.clanRel === 'inlaw' ? '世交/亲家走动 (20两)' : '母族设宴斡旋 (40两)' }}
         </button>

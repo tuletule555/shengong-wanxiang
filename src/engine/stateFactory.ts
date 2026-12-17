@@ -18,7 +18,7 @@ import type { GameSettings, GameState, SaveSnapshot } from '@/types/game';
 
 import { courtTurn, emptyCourt } from './courtPlan';
 
-export const CURRENT_SCHEMA_VERSION = 9;
+export const CURRENT_SCHEMA_VERSION = 10;
 
 export function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
@@ -103,12 +103,13 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
       auditRisk: 10,
       debt: 0,
       shops: [
-        { id: 'silk', name: '江南绸缎庄', owned: true, status: 'open', minY: 18, maxY: 34, cost: 450, riskRate: 4, auditAdd: 1, perk: '稳健商号 · 约18月回本，极少倒闭' },
-        { id: 'teahouse', name: '听雨茶楼', owned: false, status: 'open', minY: 24, maxY: 44, cost: 600, riskRate: 8, auditAdd: 2, perk: '稳健情报 · 约18月回本，月结心计提升' },
-        { id: 'herb', name: '鬼市药材行', owned: false, status: 'open', minY: 45, maxY: 92, cost: 950, riskRate: 16, auditAdd: 6, perk: '高利高危 · 约14月回本，16%遇查扣净亏' },
-        { id: 'casino', name: '聚宝暗赌坊', owned: false, status: 'open', minY: 75, maxY: 165, cost: 1400, riskRate: 22, auditAdd: 10, perk: '暴利抽水 · 约12月回本，22%翻盘或查封' },
-        { id: 'brothel', name: '醉月画舫（风月楼）', owned: false, status: 'open', minY: 85, maxY: 185, cost: 1650, riskRate: 18, auditAdd: 9, perk: '销金情报窟 · 约12月回本，心计提升势力提升' }
+        { id: 'silk', name: '江南绸缎庄', owned: true, status: 'open', level: 1, minY: 18, maxY: 34, cost: 450, riskRate: 4, auditAdd: 1, perk: '稳健商号 · 奢靡/文雅风潮加乘，Lv.3顺风潮加容貌' },
+        { id: 'teahouse', name: '听雨茶楼', owned: false, status: 'open', level: 1, minY: 24, maxY: 44, cost: 600, riskRate: 8, auditAdd: 2, perk: '稳健情报 · 月结心计提升，Lv.3偷看政敌行市重仓' },
+        { id: 'herb', name: '鬼市药材行', owned: false, status: 'open', level: 1, minY: 45, maxY: 92, cost: 950, riskRate: 16, auditAdd: 6, perk: '高利高危 · 尚俭/尚武风潮加乘，Lv.3降险护体' },
+        { id: 'casino', name: '聚宝暗赌坊', owned: false, status: 'open', level: 1, minY: 75, maxY: 165, cost: 1400, riskRate: 22, auditAdd: 10, perk: '暴利抽水 · Lv.3免行市暗桩代持附加税' },
+        { id: 'brothel', name: '醉月画舫（风月楼）', owned: false, status: 'open', level: 1, minY: 85, maxY: 185, cost: 1650, riskRate: 18, auditAdd: 9, perk: '销金情报窟 · 心计势力双升，Lv.3顺风潮收益大涨' }
       ],
+      retainers: {},
       ledger: [{ date: '乾元1年·2月', text: '江南绸缎庄明账结算，净入私库 +48 两' }]
     },
     pregnancy: {
@@ -457,8 +458,15 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   if (state.crisis.active && typeof p.crisis?.lastStartedTurn !== 'number') {
     state.crisis.lastStartedTurn = courtTurn(state);
   }
-  if (p.estate) state.estate = { ...state.estate, ...p.estate,
-    interestMonth:p.estate.interestMonth??((p.schemaVersion??snap.schemaVersion??0)<8?p.estate.collectedMonth||undefined:undefined) };
+  if (p.estate) {
+    state.estate = {
+      ...state.estate,
+      ...p.estate,
+      retainers: p.estate.retainers ?? {},
+      shops: (p.estate.shops || state.estate.shops).map((sh) => ({ ...sh, level: sh.level ?? 1 })),
+      interestMonth: p.estate.interestMonth ?? ((p.schemaVersion ?? snap.schemaVersion ?? 0) < 8 ? p.estate.collectedMonth || undefined : undefined)
+    };
+  }
   if (p.pregnancy) state.pregnancy = { ...state.pregnancy, ...p.pregnancy };
   state.consort = { ...createConsortState(), ...p.consort };
   state.homeVisit = p.homeVisit;
@@ -512,6 +520,9 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   if (p.xunRumor) state.xunRumor = p.xunRumor;
 
   state.court = p.court?.id && typeof p.court.actors === 'object' && p.court.market ? p.court : emptyCourt();
+  state.court.market.playerAvgCost ??= {};
+  state.court.market.rumorBias ??= {};
+  state.court.market.playerShorts ??= [];
   state.life = p.life?.people && Array.isArray(p.life.petitions) && p.life.household ? p.life : emptyPalaceLife();
   state.terminal = p.terminal && typeof p.terminal.epilogue === 'string' ? p.terminal : null;
   recallExpiredOuting(state);

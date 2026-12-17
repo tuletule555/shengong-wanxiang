@@ -17,6 +17,8 @@ const crisisActions: { id: CrisisActionKind; label: string }[] = [
   { id: 'debate', label: '当庭答辩（心计与才艺检定）' },
   { id: 'counter_dirt', label: '递呈告发者的未用材料（目证与旧私德效果不同）' },
   { id: 'bribe_note', label: '用串供暗条或 160 两疏通慎刑司' },
+  { id: 'buy_dossier', label: '重金买通慎刑司主簿调换卷宗（1200 两 · 大幅降压）' },
+  { id: 'buy_witness', label: '天价悬赏买对手倒戈作伪证（2000 两 · 逆转案势）' },
   { id: 'call_backer', label: '请人作保（消耗人情）' },
   { id: 'concede', label: '认下部分过失（罚银 100 两，损圣宠与威望）' }
 ];

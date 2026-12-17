@@ -1,6 +1,6 @@
 import { changeMask, maskWait } from './appearances';
 import { setVitalHealth, vitalHealth, isLiving } from './vitals';
-import { monthlyAllowance } from './economy';
+import { hasBankLv3, monthlyAllowance } from './economy';
 import { isServingOfficial } from './officialStatus';
 import { breakPact, neutralPact } from './palaceLife';
 import { recordTablet, matchesEmperor } from './imperialAudience';
@@ -382,9 +382,24 @@ function planIntent(state: GameState, id: string, actionId: string, target: stri
   return intent;
 }
 
-function settleMarket(state: GameState, turn: number, rng: () => number) {
+function marketTrendBias(assetId: string, trendId?: string): number {
+  if (!trendId) return 0;
+  const map: Record<string, Record<string, number>> = {
+    luxury: { silk: 12, tribute: 14, storefront: 8 },
+    frugal: { land: 8, grain: 8, herb: 6, tribute: -10, silk: -6 },
+    martial: { salt: 12, herb: 10, grain: 10 },
+    pious: { herb: 6, land: 5, tribute: -6 },
+    literary: { silk: 8, storefront: 6, estate: 6 },
+    omen: { grain: 10, herb: 8, tribute: -8 }
+  };
+  return map[trendId]?.[assetId] ?? 0;
+}
+
+export function settleMarket(state: GameState, turn: number, rng: () => number) {
   const world = state.court;
   const market = world.market;
+  market.rumorBias ??= {};
+  market.playerShorts ??= [];
   const active = world.current?.macro.filter((item) => item.month === state.month) || [];
   const shock = rng() < 0.04 ? (rng() < 0.5 ? -14 : 14) : 0;
   for (const asset of MARKET_ASSETS) {
@@ -392,8 +407,15 @@ function settleMarket(state: GameState, turn: number, rng: () => number) {
     const price = market.prices[asset.id];
     const trend = price - (history.at(-2) || price);
     const bias = active.reduce((total, row) => total + (MACRO_TEMPLATES[row.template]?.bias[asset.id] || 0), 0);
+    const capTrend = marketTrendBias(asset.id, state.capitalTrend?.id);
+    const rumor = market.rumorBias[asset.id];
+    let rumorDelta = 0;
+    if (rumor) {
+      if (rumor.untilTurn >= turn) rumorDelta = rumor.delta;
+      else delete market.rumorBias[asset.id];
+    }
     const normal = (rng() + rng() + rng() + rng() - 2) * 7;
-    const next = Math.round(bounded(price + (asset.price - price) * 0.13 + trend * 0.32 + normal + bias / 3 + shock,
+    const next = Math.round(bounded(price + (asset.price - price) * 0.13 + trend * 0.32 + normal + (bias + capTrend) / 3 + rumorDelta + shock,
       Math.round(asset.price * 0.34), Math.round(asset.price * 2.7)));
     market.prices[asset.id] = next;
     market.history[asset.id] = [...history, next].slice(-6);
@@ -406,6 +428,24 @@ function settleMarket(state: GameState, turn: number, rng: () => number) {
     state.pc.silver += Math.max(0, Math.floor(market.prices.grain * 0.97) - market.playerMargin);
     market.playerMargin = 0;
     tell(state, '漕粮合约结算', '本局持有的漕粮保证金合约已平仓。');
+  }
+  if (market.playerShorts.length) {
+    const remaining = [];
+    for (const sc of market.playerShorts) {
+      const curPrice = market.prices[sc.assetId] || sc.entryPrice;
+      const pnl = Math.round((sc.entryPrice - curPrice) * sc.qty);
+      const equityLeft = sc.margin + pnl;
+      if (turn >= sc.dueTurn || equityLeft <= sc.margin * 0.15) {
+        const payout = Math.max(0, Math.floor(equityLeft * 0.97));
+        state.pc.silver += payout;
+        const assetName = MARKET_ASSETS.find((a) => a.id === sc.assetId)?.name || sc.assetId;
+        const net = payout - sc.margin;
+        tell(state, '压价对赌结算', `「${assetName}」看空契约（${sc.qty}手）已平仓，实收 ${payout} 两（${net >= 0 ? '+' : ''}${net} 两）。`);
+      } else {
+        remaining.push(sc);
+      }
+    }
+    market.playerShorts = remaining;
   }
   for (const [id, actor] of activeActors(state)) {
     if (state.xun === 0) {
@@ -697,31 +737,106 @@ export function yearlyCourtReview(state: GameState) {
   return review;
 }
 
-export function tradeCourtMarket(state: GameState, assetId: string, order: 'buy' | 'sell' | 'margin') {
+export function canShortMarket(state: GameState): { ok: boolean; reason?: string } {
+  if (state.pc.rankIdx >= 2) return { ok: true };
+  const hasOfficial = (state.courtOfficials || []).some((o) => isLiving(state, o.id) && o.bond >= 500);
+  if (hasOfficial) return { ok: true };
+  return { ok: false, reason: '需位份达贵人以上或结交任一前朝官员好感 ≥ 500 方可开立「压价对赌契」。' };
+}
+
+export function injectMarketRumor(
+  state: GameState,
+  assetId: string,
+  direction: 'bull' | 'bear',
+  rng: () => number = Math.random
+): { ok: boolean; message: string } {
+  const asset = MARKET_ASSETS.find((entry) => entry.id === assetId);
+  if (!asset) return { ok: false, message: '未找到该行市标的。' };
+  if (state.ap < 1) return { ok: false, message: '行动点不足，本旬无法散布商市风声。' };
+  if (state.pc.silver < 60) return { ok: false, message: '私房银两不足（需 60 两打点茶楼说书人）。' };
+  state.ap--;
+  state.pc.silver -= 60;
+  state.estate.auditRisk = Math.min(100, (state.estate.auditRisk || 0) + 3);
+  const pct = 0.15 + rng() * 0.1;
+  const delta = Math.max(10, Math.round(asset.price * pct * 0.55)) * (direction === 'bull' ? 1 : -1);
+  const market = state.court.market;
+  market.rumorBias ??= {};
+  const label = direction === 'bull' ? '利好风声' : '利空风声';
+  market.rumorBias[assetId] = { delta, untilTurn: courtTurn(state) + 2, label };
+  const rumorText = direction === 'bull'
+    ? `京城盛传「${asset.name}」将获内务府大宗采办，行市看涨。`
+    : `坊间疯传「${asset.name}」货源受阻、查账风紧，行市看跌。`;
+  state.rumors.unshift({ id: `mkt_${assetId}_${courtTurn(state)}`, target: asset.name, content: rumorText, spread: 42, cred: 48 });
+  return { ok: true, message: `已耗银 60 两向「${asset.name}」注入两旬${label}（预计波动 ${direction === 'bull' ? '+' : '-'}${Math.round(pct * 100)}%）。` };
+}
+
+export function tradeCourtMarket(
+  state: GameState,
+  assetId: string,
+  order: 'buy' | 'sell' | 'margin' | 'short',
+  opts?: { qty?: number; proxy?: boolean }
+) {
   const asset = MARKET_ASSETS.find((entry) => entry.id === assetId);
   const market = state.court.market;
-  if (!asset || !hasSafeOuterPass(state).ok) return '须凭出宫许可进入京城行市。';
+  if (!asset) return '未找到该行市标的。';
+  const hasPass = hasSafeOuterPass(state).ok;
+  if (!hasPass && !opts?.proxy) return '须凭出宫许可进入京城行市。';
   if (state.ap < 1) return '行动点不足，本旬无法交易。';
+  const isProxy = !hasPass && !!opts?.proxy;
+  const taxRate = isProxy ? (hasBankLv3(state) ? 0.03 : 0.06) : 0.03;
+  const qty = Math.max(1, Math.floor(opts?.qty || 1));
   const quote = market.prices[assetId];
+  market.playerAvgCost ??= {};
+
   if (order === 'buy') {
-    const cost = Math.ceil(quote * 1.03);
+    const cost = Math.ceil(quote * qty * (1 + taxRate));
     if (state.pc.silver < cost) return '私房银两不足。';
     state.ap--;
     state.pc.silver -= cost;
-    market.playerHoldings[assetId] = (market.playerHoldings[assetId] || 0) + 1;
-    return '购入' + asset.name + '，含契税共 ' + cost + ' 两。';
+    const oldQty = market.playerHoldings[assetId] || 0;
+    const oldAvg = market.playerAvgCost[assetId] || quote;
+    market.playerHoldings[assetId] = oldQty + qty;
+    market.playerAvgCost[assetId] = Math.round((oldQty * oldAvg + qty * quote) / (oldQty + qty));
+    const tag = isProxy ? `（暗桩代持 · 契税${Math.round(taxRate * 100)}%）` : '';
+    return `购入${asset.name} ${qty} 手${tag}，含契税共 ${cost} 两。`;
   }
   if (order === 'sell') {
-    if (!(market.playerHoldings[assetId] > 0)) return '名下没有这笔持仓。';
+    const held = market.playerHoldings[assetId] || 0;
+    if (held <= 0) return '名下没有这笔持仓。';
+    const sellQty = Math.min(held, qty);
     state.ap--;
-    const paid = Math.floor(quote * 0.97);
-    market.playerHoldings[assetId]--;
+    const paid = Math.floor(quote * sellQty * (1 - taxRate));
+    const avg = market.playerAvgCost[assetId];
+    market.playerHoldings[assetId] = held - sellQty;
+    if (market.playerHoldings[assetId] <= 0) delete market.playerAvgCost[assetId];
     state.pc.silver += paid;
-    return '售出' + asset.name + '，扣契税后实收 ' + paid + ' 两。';
+    const pnlNote = avg ? `（较均价 ${quote >= avg ? '+' : ''}${Math.round((quote - avg) * sellQty)} 两）` : '';
+    const tag = isProxy ? `（暗桩代卖 · 契税${Math.round(taxRate * 100)}%）` : '';
+    return `售出${asset.name} ${sellQty} 手${tag}，扣契税后实收 ${paid} 两${pnlNote}。`;
+  }
+  if (order === 'short') {
+    const gate = canShortMarket(state);
+    if (!gate.ok) return gate.reason || '尚未解锁压价对赌契。';
+    market.playerShorts ??= [];
+    if (market.playerShorts.length >= 2) return '同时最多持有 2 笔「压价对赌契」。';
+    const margin = Math.ceil(quote * qty * 0.5);
+    const fee = Math.ceil(quote * qty * taxRate);
+    if (state.pc.silver < margin + fee) return `保证金与契税不足（需 ${margin + fee} 两）。`;
+    state.ap--;
+    state.pc.silver -= margin + fee;
+    market.playerShorts.push({
+      id: `short_${assetId}_${courtTurn(state)}_${market.playerShorts.length}`,
+      assetId,
+      entryPrice: quote,
+      qty,
+      margin,
+      dueTurn: courtTurn(state) + 3
+    });
+    return `已立「${asset.name}」压价对赌契 ${qty} 手（押金 ${margin} 两，三旬后按跌幅结算）。`;
   }
   if (assetId !== 'grain' || market.playerMargin) return '已有待结算的漕粮合约。';
   const equity = Math.ceil(quote * 0.4);
-  const fee = Math.ceil(quote * 0.03);
+  const fee = Math.ceil(quote * taxRate);
   if (state.pc.silver < equity + fee) return '保证金或契税不足。';
   state.ap--;
   state.pc.silver -= equity + fee;
