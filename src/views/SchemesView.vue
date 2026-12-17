@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { breakPact } from '@/engine/palaceLife';
 import { getHeadUrl } from '@/data/assets';
 import { FIXED_ANNUAL_EVENTS } from '@/data/events';
 import { canSocializeWithNpc, isActiveConsort } from '@/engine/actionLimits';
@@ -63,6 +64,7 @@ function executeScheme() {
   if (!item || !schemeItems.value.includes(item)) return store.showToast('请先在内务府或鬼市备妥毒药或做局道具。');
   if (!target || !isActiveConsort(store.state, target)) return store.showToast('请选择仍在宫中的政敌。');
   if (!store.startTimedAction(`scheme:${target.id}`, 3)) return;
+  breakPact(store.state, target.id, '旧约期间仍向对方设局，无论成败都已失信。');
 
   const { succ, exp } = schemeRates.value;
   item.qty--;

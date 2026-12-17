@@ -1,4 +1,5 @@
 import { successionOptions } from './succession';
+import { emptyPalaceLife } from './palaceLife';
 import { actionOnCooldown, canSocializeWithNpc, currentTurn, isActiveConsort, lockAction } from './actionLimits';
 import { canStartRivalCrisis, createCrisisState, startCrisis } from './crisis';
 export { resolveCrisisAction } from './crisis';
@@ -1104,6 +1105,7 @@ export function launchSecondGen(
   state.actionReadyTurns = {};
   state.storyHistory = {};
   state.apprentices = {};
+  state.life = emptyPalaceLife();
   state.courtOfficials = state.courtOfficials.filter(o => !o.id.startsWith('pupil_'));
   state.dialogueHistory = {};
   state.playerPoison = null;

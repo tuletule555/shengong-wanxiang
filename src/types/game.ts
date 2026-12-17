@@ -1,4 +1,5 @@
 import type { CourtWorld } from './court';
+import type { PalaceLife } from './palaceLife';
 
 export type Gender = 'female' | 'male';
 export type Orientation = 'female' | 'male' | 'both' | 'unset';
@@ -580,7 +581,7 @@ export interface TheaterState {
   npcId?: string;
   relationshipStage?: number;
   cast?: { name: string; sprite: string }[];
-  event?: 'regency' | 'private' | 'legacy' | 'birthday' | 'annual_review' | 'court_mini' | 'branch' | 'ending';
+  event?: 'palace_petition' | 'palace_banquet' | 'regency' | 'private' | 'legacy' | 'birthday' | 'annual_review' | 'court_mini' | 'branch' | 'ending';
   ending?: { endId: string; epilogue: string };
   royalVow?: { id: string; stage: number };
   branch?: { id: string; node: string; audience?: boolean };
@@ -634,6 +635,7 @@ export interface FixedAnnualEventConfig {
 
 export interface GameState {
   schemaVersion: number;
+  life: PalaceLife;
   court: CourtWorld;
   terminal: { endId: string; epilogue: string; dead: boolean; theaterSeen?: boolean } | null;
   generation: number;

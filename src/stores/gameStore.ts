@@ -1,4 +1,6 @@
 import { regencyScene } from '@/engine/succession';
+import { banquetScene, canonicalPerson, chooseBanquet, ensurePalaceLife, startBanquet, tickPalaceLife, breakPact, lifeBadge, petitionAction } from '@/engine/palaceLife';
+import { petitions, type PetitionTemplate } from '@/data/palaceLife';
 import { secretInvitation, secretScene, resolveSecret } from '@/engine/secretBonds';
 import { collectSaves, mergeCollection, type Collection } from '@/engine/collections';
 import { computeRunAchievements } from '@/engine/progression';
@@ -123,6 +125,7 @@ import type {
 } from '@/types/game';
 
 export type SheetName =
+  | 'palace_affairs'
   | 'chamber_daily'
   | 'poetry_quiz'
   | 'consort'
@@ -247,6 +250,8 @@ export const useGameStore = defineStore('game', () => {
           event.status !== 'pending' || event.month <= state.month ? base.events[index] : event);
         packet.macro = packet.macro.map((event, index) =>
           event.month <= state.month ? base.macro[index] : event);
+        packet.affairs = packet.affairs?.map((event, index) =>
+          state.life.agendaDone.includes(event.id) || event.month <= state.month ? base.affairs?.[index] ?? event : event);
         state.court.current = packet;
       } else state.court.next = packet;
     }).catch(() => {
@@ -599,6 +604,7 @@ export const useGameStore = defineStore('game', () => {
     if (!startTimedAction('imperial-accusation', 3, throughEunuch ? 1 : 0, '近三旬已在御前递过话。')) return;
     const result = accuseConsort(state, npc, throughEunuch);
     if (!result) return;
+    breakPact(state, npc.id, '在御前递了针对对方的话。');
     if (!throughEunuch) finishAudience();
     applyPcFx(result.fx);
     const message = result.hit ? `御前听进了你对${npc.name}的指摘，她的圣宠有所下降。` :
@@ -1228,6 +1234,7 @@ export const useGameStore = defineStore('game', () => {
       return;
     }
     if (!wasCrisis) runCourtTurn(state);
+    if (!wasCrisis) tickPalaceLife(state);
     if (!ensureLife()) return;
     sfx(res.sfx);
     res.floats.forEach((f) => floatMsg(f));
@@ -1300,6 +1307,25 @@ export const useGameStore = defineStore('game', () => {
     if (!vn || vn.beatIdx < vn.beats.length - 1) return;
     const c: TheaterChoice | undefined = vn.choices[idx];
     if (!c) return;
+    if (vn.event === 'palace_petition' && vn.eventId) {
+      if (vn.branch?.node !== 'offer') {
+        closeTheater(); openSheet('palace_affairs', { tab: 'petitions' }); return;
+      }
+      const message = petitionAction(state, vn.eventId, (['accept', 'bargain', 'decline'] as const)[idx]);
+      const p = state.life.petitions.find(p => p.id === vn.eventId);
+      if (!p || p.status === 'offered') return showToast(message);
+      state.vn = { ...vn, branch: { id: vn.eventId, node: 'result' }, beatIdx: 0,
+        beats: [{ speaker: '回话之后', sprite: state.pc.lookId, text: message }],
+        choices: [{ label: '收好来信', msg: '' }] };
+      return;
+    }
+    if (vn.event === 'palace_banquet') {
+      if (!chooseBanquet(state, idx)) return;
+      const next = state.life.banquet?.status === 'playing' ? banquetScene(state) : undefined;
+      if (next) state.vn = next;
+      else { closeTheater(); openSheet('palace_affairs', { tab: 'banquet' }); }
+      return;
+    }
     if (vn.event === 'private' && vn.npcId) {
       const note = resolveSecret(state, vn.npcId, Number(vn.eventId), idx);
       if (note) {
@@ -1740,6 +1766,8 @@ export const useGameStore = defineStore('game', () => {
     if (!lines.length) return;
     const line = drawDialogue(state, id, lines);
     if (!line) return;
+    const inner = ensurePalaceLife(state).people[canonicalPerson(state, id)];
+    if (inner) inner.met = true;
     const sprite = (person && 'sprite' in person ? person.sprite : undefined) ?? candidate?.look ?? (heir?.gender === 'female' ? 'child_girl' : heir ? 'child_boy' : 'wen');
     closeSheet();
     state.vn = {
@@ -2211,6 +2239,34 @@ export const useGameStore = defineStore('game', () => {
 
   return {
     state,
+    lifeCount: computed(() => lifeBadge(state)),
+    openPalaceAffairs: (tab = 'petitions', person = '') => {
+      tickPalaceLife(state);
+      openSheet('palace_affairs', { tab, person: canonicalPerson(state, person) });
+    },
+    beginPalaceBanquet: () => {
+      if (state.life.banquet?.status === 'playing') {
+        const vn = banquetScene(state); if (vn) { closeSheet(); state.vn = vn; state.theaterOpen = true; } return;
+      }
+      const message = startBanquet(state);
+      if (message) return showToast(message);
+      const vn = banquetScene(state);
+      if (!vn) return;
+      closeSheet(); state.vn = vn; state.theaterOpen = true;
+    },
+    readPalacePetition: (id: string) => {
+      tickPalaceLife(state, false);
+      const p = state.life.petitions.find(p => p.id === id);
+      if (!p || state.terminal || state.crisis.active) return;
+      const n = state.npcs.find(n => n.id === p.actor) ?? state.courtOfficials.find(n => n.id === p.actor);
+      const title = petitions[p.template as PetitionTemplate].title;
+      closeSheet();
+      state.vn = { event: 'palace_petition', eventId: id, bgKey: 'palace_hall', location: title, beatIdx: 0, done: false,
+        branch: { id, node: p.status === 'offered' ? 'offer' : 'read' },
+        beats: [{ speaker: n?.name ?? '来信', sprite: n?.sprite ?? state.pc.lookId, text: p.text }],
+        choices: (p.status === 'offered' ? ['应下此事，按期回话', '先谈事成之后的回报 · 1行动', '据实婉拒，不轻许诺'] : ['收好来信，安排此事']).map(label => ({ label, msg: '' })) };
+      state.theaterOpen = true;
+    },
     windowWidth,
     bgKey,
     bgHidden,

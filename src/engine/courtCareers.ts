@@ -4,6 +4,7 @@ import { currentTurn, lockAction } from './actionLimits';
 import { applyFx } from './formulas';
 import { consumeAp } from './progression';
 import { addChronicle } from './stateFactory';
+import { ensurePalaceLife, rememberPerson } from './palaceLife';
 
 const wait = (s: GameState, key: string) => Math.max(0, (s.actionReadyTurns[key] ?? 0) - currentTurn(s));
 export const contactKey = (id: string) => 'court-contact:' + id;
@@ -137,6 +138,7 @@ export function supportPupil(s: GameState, id: string, mode: PatronChoice) {
     lockAction(s, fundingKey, 9);
     if (mode === 'teach') {
       record.training += s.pc[a.skill] >= a.need ? 2 : 1;
+      if (ensurePalaceLife(s).household.style === 'letters' && s.life.household.diligence >= 3) record.training++;
       record.trust += 2;
       message = '亲授一课，他把你写的批注贴在了灯下。';
     } else if (mode === 'fund') {
@@ -174,6 +176,8 @@ export function supportPupil(s: GameState, id: string, mode: PatronChoice) {
           (loyal ? '他记得你一路亲授的恩义，愿与母族结交。' : '他愿登门致谢，谈到仕途仍有自己的打算。'),
         secret: p.secret, dirtFound: false, perkKey: p.perkKey, perkLabel: p.perkLabel
       });
+      ensurePalaceLife(s);
+      rememberPerson(s, id, '从' + p.start + '走到' + p.title + '，旧日的提携与取舍都留在心里。');
       message += '授任' + p.title + '，名列前朝百官。交情 ' + bond + (loyal ? '，母族添一世交。' : '，尚须经营。');
     } else message += '迈入下一程。';
   }

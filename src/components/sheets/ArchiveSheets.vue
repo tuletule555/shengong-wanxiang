@@ -37,7 +37,7 @@ function giftNpc() {
   if (npc.value.bond >= 1000 && npc.value.hostility === 0) return store.showToast('交情已深，无须再备礼。');
   if (store.state.pc.silver < 40) return store.showToast('备礼银两不足 40 两');
   if (!store.startTimedAction(`relationship:${npc.value.id}`, 3, 1, '近三旬已与此人往来。')) return;
-  if (Math.random() * 100 >= giftChance(npc.value)) {
+  if (Math.random() * 100 >= giftChance(npc.value, store.state)) {
     npc.value.hostility = Math.min(1000, npc.value.hostility + 40);
     return store.showToast('厚礼被退回。对方已让宫人记下这次来访。');
   }
@@ -117,7 +117,7 @@ function officialAction(act: 'clan' | 'befriend' | 'perk' | 'impeach' | 'investi
     return store.showToast('前朝请托须达到妃位，且交情达到 600 或握有其把柄。');
   }
   if (act === 'investigate' && o.dirtFound) return store.showToast('已握其把柄，可在请托时使用。');
-  const refuseGift = act === 'befriend' && officialGiftBlock(o);
+  const refuseGift = act === 'befriend' && officialGiftBlock(o, store.state);
   if (refuseGift) return store.showToast(refuseGift);
   const clanCost = o.clanRel === 'feud' ? 80 : o.clanRel === 'neutral' ? 40 : 20;
   if (act === 'clan' && o.clanRel === 'feud' && store.state.pc.family < 450 && store.state.pc.cunning < 650) {
@@ -480,6 +480,7 @@ function adoptOtherHeir() {
       </div>
 
       <p v-if="promiseHint(store.state, npc.id)" class="sheet-muted">{{ promiseHint(store.state, npc.id) }}</p>
+      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openPalaceAffairs('pacts', npc.id)">往来小记 · 察人识性</button>
       <div v-if="npc.id === 'emperor'" class="space-y-2">
         <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
           @click="store.openSheet('yangxin_gate')">赴养心殿求见</button>
@@ -563,6 +564,7 @@ function adoptOtherHeir() {
       </div>
 
       <OfficialBrief :official="official" />
+      <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openPalaceAffairs('pacts', official.id)">察人 · 议约 · 旧日人情</button>
       <div class="parchment-subcard rounded-2xl p-3 space-y-1">
         <p>交情 450 可议亲，妃位后 500 可借刀参劾，600 可请托。持有把柄可免这三项交情要求。</p>
         <p class="sheet-muted">无宿仇且交情达 650 可助晋封，720 可作保。</p>
@@ -572,11 +574,11 @@ function adoptOtherHeir() {
       </div>
 
       <div class="grid grid-cols-2 gap-2">
-        <p v-if="contactWait || officialGiftBlock(official)" class="col-span-2 sheet-muted">{{ officialGiftBlock(official) }} {{ contactWait ? '登门、投书、引荐与暗查还需等 ' + contactWait + ' 旬。' : '' }}</p>
+        <p v-if="contactWait || officialGiftBlock(official, store.state)" class="col-span-2 sheet-muted">{{ officialGiftBlock(official, store.state) }} {{ contactWait ? '登门、投书、引荐与暗查还需等 ' + contactWait + ' 旬。' : '' }}</p>
         <button :disabled="!!contactWait" class="py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold disabled:opacity-55" @click="officialAction('clan')">
           {{ official.clanRel === 'feud' ? '母族登门赔礼破冰 (80两)' : official.clanRel === 'ally' || official.clanRel === 'inlaw' ? '世交/亲家走动 (20两)' : '母族设宴斡旋 (40两)' }}
         </button>
-        <button v-if="!officialGiftBlock(official)" :disabled="!!contactWait" class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-55" @click="officialAction('befriend')">厚礼结交 50两</button>
+        <button v-if="!officialGiftBlock(official, store.state)" :disabled="!!contactWait" class="py-2 rounded-full parchment-subcard font-bold disabled:opacity-55" @click="officialAction('befriend')">厚礼结交 50两</button>
         <button class="py-2 rounded-full parchment-subcard font-bold" @click="store.speakWithSupportingCharacter(official.id)">听朝臣回话</button>
         <button class="py-2 rounded-full bg-amber-700 text-white font-bold disabled:opacity-55"
           :disabled="!canUseOfficialPerk" @click="officialAction('perk')">{{ courtPetitionCooling ? '前朝请托冷却中' : '请托专属职权' }}</button>

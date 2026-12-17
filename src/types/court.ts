@@ -1,4 +1,5 @@
 import type { FxRecord, PcState } from './game';
+import type { LifeAgenda } from './palaceLife';
 
 export type CourtTarget = 'rival' | 'official' | 'servant' | 'heir' | 'self';
 export interface CourtAction {
@@ -96,6 +97,7 @@ export interface MacroTemplate {
 export interface CourtPackage {
   year: number;
   source: 'local' | 'remote';
+  affairs?: LifeAgenda[];
   plots: CourtPlot[];
   weights: Record<string, Record<string, number>>;
   events: CourtEvent[];

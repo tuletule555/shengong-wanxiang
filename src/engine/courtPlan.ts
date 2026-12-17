@@ -6,7 +6,9 @@ import type { CourtActor, CourtBirth, CourtFact, CourtPackage, CourtWorld } from
 import type { GameState } from '@/types/game';
 
 import { generateRandomPcName } from './names';
+import { acceptLifeAgenda, emptyPalaceLife, ensurePalaceLife, lifeDigest, makeLifeAgenda } from './palaceLife';
 import { initializePalaceFamily, rollPalaceOrientation } from './palaceBirths';
+import { banquetThemes, petitions } from '@/data/palaceLife';
 
 export const bounded = (n: number, min = 0, max = 100) => Math.max(min, Math.min(max, n));
 export const courtTurn = (state: GameState) => ((state.year - 1) * 12 + state.month - 1) * 3 + state.xun;
@@ -167,8 +169,10 @@ export function initCourt(state: GameState, aiEnabled = false, id?: string, newF
   const runId = id || globalThis.crypto?.randomUUID?.() || String(Date.now());
   state.court = emptyCourt(runId, aiEnabled);
   if (newFamily) initializePalaceFamily(state, rngFor(runId + ':family'));
+  if (newFamily) state.life = emptyPalaceLife();
   const births = creationPool(state);
   addActors(state, births);
+  ensurePalaceLife(state);
   courtFact(state, { actor: 'pc', target: '', kind: 'birth', detail: '新人入宫，六宫重排座次。', public: true });
   for (const [id, actor] of activeActors(state)) {
     courtFact(state, { actor: id, target: 'pc', kind: 'status', detail: actor.profile.name + '已有既定门路与旧交。', public: false });
@@ -241,24 +245,31 @@ export function makeCourtPackage(state: GameState, year: number): CourtPackage {
       const profile = actor.profile;
       const boost = action.hostile ? (profile.ruthless - 300) / 90 : (profile.mood - 460) / 120;
       const special = key === 'leverage' ? profile.cunning / 150 : key === 'gift' && state.dowager.persId.includes('kind') ? 3 : 0;
-      return [key, bounded(Math.round(4 + boost + special), 1, 12)];
+      const person = state.life?.people[id]?.stats;
+      const character = !person ? 0 : action.hostile ? (450 - person.integrity) / 180 + (450 - person.empathy) / 220 :
+        ['shop', 'loan', 'bazaar'].includes(key) ? (person.greed - 450) / 150 :
+        ['alliance', 'courtier', 'marriage'].includes(key) ? (person.tact + person.ambition - 900) / 280 : 0;
+      return [key, bounded(Math.round(4 + boost + special + character), 1, 12)];
     })
   )]));
-  return { year, source: 'local', plots, weights, events, macro };
+  return { year, source: 'local', plots, weights, events, macro, affairs: makeLifeAgenda(state, year) };
 }
 
 export function generationDigest(state: GameState, year: number, genesis: boolean) {
   return {
     version: 1, kind: genesis ? 'creation' : 'annual', year,
-    player: { origin: state.pc.originId, personality: state.pc.persId, rank: state.pc.rankIdx },
-    emperor: { personality: EMP_PERSONALITIES.find((item) => item.id === state.emp.persId)?.id, tyranny: state.emp.tyranny },
+    player: { origin: state.pc.originId, personality: state.pc.persId, rank: state.pc.rankIdx,
+      health: state.pc.health, silver: state.pc.silver, favor: state.pc.favor, suspicion: state.pc.suspicion },
+    emperor: { personality: EMP_PERSONALITIES.find((item) => item.id === state.emp.persId)?.id,
+      age: state.emp.age, health: state.emp.health, tyranny: state.emp.tyranny },
     dowager: DOWAGER_PERSONALITIES.find((item) => item.id === state.dowager.persId)?.id,
     court: activeActors(state).map(([id, actor]) => [id, actor.profile.rankIdx, actor.profile.favor, actor.profile.silver,
       actor.debt, actor.profile.family, Object.keys(actor.shops), actor.profile.persId]),
     fixedMonths: fixedCourtMonths(year),
     plotResults: state.court.current?.plots.map(({ actor, target, status, stage }) => [actor, target, status, stage]) || [],
     facts: state.court.facts.slice(0, 25).map((fact) => [fact.id, fact.actor, fact.target, fact.kind, fact.detail.slice(0, 48)]),
-    memories: state.court.memories.slice(0, 3)
+    memories: state.court.memories.slice(0, 3),
+    socialLife: lifeDigest(state)
   };
 }
 
@@ -302,7 +313,11 @@ export function acceptCourtPlan(state: GameState, base: CourtPackage, output: un
     base.weights[id] && Object.entries(record(values)).some(([key, value]) =>
       inCatalog(COURT_ACTIONS, key) && typeof value === 'number' && Number.isFinite(value))) ||
     proposedEvents.some((entry) => inCatalog(COURT_EVENTS, record(entry).template)) ||
-    proposedMacro.some((entry) => inCatalog(MACRO_TEMPLATES, record(entry).template));
+    proposedMacro.some((entry) => inCatalog(MACRO_TEMPLATES, record(entry).template)) ||
+    Array.isArray(root.affairs) && root.affairs.some(entry => {
+      const row = record(entry);
+      return row.kind === 'petition' && inCatalog(petitions, row.template) || row.kind === 'banquet' && inCatalog(banquetThemes, row.template);
+    });
   if (!usable) return null;
   const events = base.events.map((event, i) => {
     const hint = record(proposedEvents[i]);
@@ -336,5 +351,6 @@ export function acceptCourtPlan(state: GameState, base: CourtPackage, output: un
     });
     addActors(state, births);
   }
-  return { ...base, source: 'remote' as const, plots: revised, weights, events, macro };
+  return { ...base, source: 'remote' as const, plots: revised, weights, events, macro,
+    affairs: acceptLifeAgenda(state, base.affairs ?? makeLifeAgenda(state, base.year), root.affairs) };
 }

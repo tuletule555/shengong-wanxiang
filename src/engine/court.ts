@@ -1,4 +1,5 @@
 import { changeMask, maskWait } from './appearances';
+import { breakPact, neutralPact } from './palaceLife';
 import { recordTablet, matchesEmperor } from './imperialAudience';
 import { afterEffect } from './scores';
 import { actionOnCooldown, lockAction } from './actionLimits';
@@ -86,6 +87,7 @@ function validAction(state: GameState, actorId: string, actionId: string, target
   const action = COURT_ACTIONS[actionId];
   const turn = courtTurn(state);
   if (!action || !a || a.status !== 'active' || !target || a.profile.silver < (reserved ? 0 : action.silver || 0)) return false;
+  if (action.hostile && neutralPact(state, actorId) && (target === 'pc' || actionId === 'turn_maid')) return false;
   if (!reserved && (a.ap < action.ap || action.item && !a.inventory[action.item])) return false;
   if (outer.has(action.location) && a.passUntil < turn) return false;
   if (action.target === 'rival' && (target === actorId || !isActive(state, target))) return false;
@@ -125,7 +127,7 @@ function validAction(state: GameState, actorId: string, actionId: string, target
     }
     case 'courtier': {
       const official = state.courtOfficials.find((entry) => entry.id === target);
-      return !!official && (!officialGiftBlock(official) || (a.allies[target] || 0) >= 45);
+      return !!official && (!officialGiftBlock(official, state) || (a.allies[target] || 0) >= 45);
     }
     case 'impeach': return a.evidence.includes(target) && state.queenState.status === 'active' &&
       (target === 'pc' ? state.pc.rankIdx === 7 : target === state.queenState.holderNpcId);
@@ -438,12 +440,16 @@ function settleMarket(state: GameState, turn: number, rng: () => number) {
       actor.margin = 0;
       courtFact(state, { actor: id, target: '', kind: 'market', detail: actor.profile.name + '结清了漕粮合约。', public: false });
     }
-    if (actor.passUntil >= turn && actor.ap > 0 && rng() < 0.24) {
+    const duePlot = world.current?.plots.find(p => p.actor === id && p.status === 'active' && p.stage < 3 && p.months[p.stage] <= state.month);
+    const reservedAction = duePlot ? COURT_ACTIONS[duePlot.steps[duePlot.stage]] : undefined;
+    const reserveAp = reservedAction?.ap ?? 0;
+    const reserveSilver = reservedAction?.silver ?? 0;
+    if (actor.passUntil >= turn && actor.ap > reserveAp && rng() < 0.24) {
       const asset = pick(MARKET_ASSETS, rng);
       const quote = market.prices[asset.id];
       let trade = '';
       const equity = Math.ceil(quote * 0.4);
-      if (asset.id === 'grain' && !actor.margin && actor.profile.silver > equity + Math.ceil(quote * 0.03) && quote < asset.price) {
+      if (asset.id === 'grain' && !actor.margin && actor.profile.silver - reserveSilver > equity + Math.ceil(quote * 0.03) && quote < asset.price) {
         actor.profile.silver -= equity + Math.ceil(quote * 0.03);
         actor.margin = quote - equity;
         actor.marginDue = turn + 3;
@@ -452,7 +458,7 @@ function settleMarket(state: GameState, turn: number, rng: () => number) {
         actor.holdings[asset.id]--;
         actor.profile.silver += Math.floor(quote * 0.97);
         trade = '售出' + asset.name;
-      } else if (actor.profile.silver >= Math.ceil(quote * 1.03) && quote < asset.price * 1.18) {
+      } else if (actor.profile.silver - reserveSilver >= Math.ceil(quote * 1.03) && quote < asset.price * 1.18) {
         actor.holdings[asset.id] = (actor.holdings[asset.id] || 0) + 1;
         actor.profile.silver -= Math.ceil(quote * 1.03);
         trade = '购入' + asset.name;
@@ -730,6 +736,7 @@ export function useCourtEvidence(state: GameState, id: string, method: 'confront
   if (method === 'report' && !reportable) return null;
   state.ap--;
   world.usedEvidence.push(id);
+  breakPact(state, fact.actor, method === 'report' ? '在约定期间递交了针对对方的证据。' : '以秘密要求对方私下赔付。');
   const npc = state.npcs.find((entry) => entry.id === fact.actor);
   if (npc) npc.hostility = afterEffect('hostility', npc.hostility, (method === 'report' ? 12 : 6));
   if (method === 'report') {

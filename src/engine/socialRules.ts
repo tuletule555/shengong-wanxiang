@@ -14,29 +14,40 @@ const needsIntroductions = new Set(['queen', 'dowager', 'rom_prince', 'lu']);
 export function giftBlock(state: GameState, npc: NpcState) {
   if (!canSocializeWithNpc(state, npc)) return '此人眼下无法往来。';
   if (refusesValuables.has(npc.id)) return '此人有拒收厚礼的规矩。';
+  const inner = state.life?.people[npc.id];
+  if (inner && inner.stats.integrity >= 800 && inner.stats.greed < 400) return '对方看重清白，不愿收下私礼。';
+  if (inner && inner.resentment >= 500) return '旧怨未了，对方不愿以礼物揭过。';
   if (npc.hostility >= 420) return '对方正在提防你，送重礼只会惹人疑心。';
   if (needsIntroductions.has(npc.id) && npc.bond < 400) return '尚未熟识，对方只肯按礼相见。';
   return '';
 }
 
-export function giftChance(npc: NpcState) {
-  return Math.max(22, Math.min(92, 66 + npc.bond * 0.028 - npc.hostility * 0.078));
+export function giftChance(npc: NpcState, state?: GameState) {
+  const p = state?.life?.people[npc.id];
+  const modifier = p ? (p.stats.greed - p.stats.integrity) / 90 - p.resentment / 100 : 0;
+  return Math.max(22, Math.min(92, 66 + npc.bond * 0.028 - npc.hostility * 0.078 + modifier));
 }
 
 export function canOfferNpcFavor(state: GameState, npc: NpcState) {
+  const p = state.life?.people[npc.id];
+  if (p && (p.resentment >= 350 || p.stats.ambition >= 800 && state.pc.rankIdx < 3)) return false;
   return canSocializeWithNpc(state, npc) && socialMood(npc) === 'trusted' &&
     (state.relationships[npc.id]?.trust ?? 0) >= 2 && npc.hostility < 200;
 }
 
-export function officialGiftBlock(official: CourtOfficial) {
+export function officialGiftBlock(official: CourtOfficial, state?: GameState) {
   if (['off_xie', 'off_shen', 'off_lin', 'off_jiang'].includes(official.id)) return '此人自有门规，私下厚礼会退回。';
   if (official.clanRel === 'feud') return '两族仍有宿仇，须先由母族斡旋。';
+  const p = state?.life?.people[official.id];
+  if (p && p.stats.integrity >= 800 && p.stats.greed < 400) return '此人珍惜羽毛，只肯通过公事往来。';
   return '';
 }
 
 export function servantBribeBlock(state: GameState, servant: PalaceServant) {
   if (servant.bribe >= 100) return '此人已经尽力为你办事。';
   if (servant.greed <= 55) return '她更看重本宫主位的信任，银钱收买不动。';
+  const p = state.life?.people[servant.id];
+  if (p && p.stats.loyalty >= 800 && p.stats.greed < 550 && servant.bribe < 50) return '此人重旧主，不肯仅凭银钱转投。';
   if (servant.id === 'ps_lidequan' && (state.pc.rankIdx < 3 || state.pc.favor < 450)) return '李德全只肯和达到嫔位、且圣宠达到 450 的妃嫔谈这件事。';
   if (servant.id === 'ps_zhaogong' && state.pc.ruthless < 350 && state.pc.cunning < 550) return '须有足够的手腕，赵公公才肯冒险开口。';
   return '';
