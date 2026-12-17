@@ -1,6 +1,6 @@
 import {describe,it,expect,vi} from 'vitest';
 // @ts-expect-error This Node-only audit uses a built-in module; production has no Node type dependency.
-import {writeFileSync} from 'node:fs';
+import {readFileSync,writeFileSync} from 'node:fs';
 import {ORIGINS} from '@/data/creation';
 import {createInitialGameState,getDefaultTyranny} from '@/engine/stateFactory';
 import {initCourt,rngFor,courtTurn} from '@/engine/courtPlan';
@@ -59,7 +59,7 @@ function court(s:GameState){
 }
 function actions(s:GameState,scenario:Scenario,rng:()=>number){
  if(s.crisis.active){
-  for(const kind of ['counter_dirt','call_backer','debate','concede','bribe_note'] as const)
+  for(const kind of ['counter_dirt','review_records','call_backer','debate','concede','bribe_note'] as const)
    if(!crisisActionBlock(s,kind)){resolveCrisisAction(s,kind,rng);break;}
   return;
  }
@@ -146,16 +146,21 @@ describe('多种开局与长短局策略抽样',()=>{
   const env=(globalThis as unknown as {process:{env:Record<string,string|undefined>}}).process.env;
   const seeds=Number(env.COURT_BALANCE_SEEDS??1),years=Number(env.COURT_BALANCE_YEARS??3);
   const selected=scenarios.filter(s=>!env.COURT_BALANCE_SCENARIOS||env.COURT_BALANCE_SCENARIOS.split(',').includes(s.id));
+  const previous=env.COURT_BALANCE_REFRESH?JSON.parse(readFileSync(env.COURT_BALANCE_REFRESH,'utf8')) as {runs:ReturnType<typeof simulate>[]} : undefined;
   const runs:ReturnType<typeof simulate>[]=[];
   for(const scenario of selected){
    for(let seed=0;seed<seeds;seed++){
+    if(previous&&!previous.runs.some(r=>r.scenario===scenario.id&&r.seed===seed&&r.final.crises>0))continue;
     runs.push(simulate(scenario,seed,years));
     await new Promise(resolve=>setTimeout(resolve,0));
    }
    console.log('CAMPAIGN',JSON.stringify(summarize(runs).find(r=>r.scenario===scenario.id)));
   }
-  const report={method:'Offline policy simulation; base daily effects, no random flavor bonuses, no voluntary endings; fixed event choices follow policy keywords, not hidden outcomes. All randomness seeded. Checkpoints include only surviving ongoing games.',scenarios:selected.map(s=>s.id),seedsPerScenario:seeds,requestedYears:years,summary:summarize(runs).filter(s=>s.runs>0),runs};
+  const combined=previous?previous.runs.map(old=>runs.find(r=>r.scenario===old.scenario&&r.seed===old.seed)??old):runs;
+  const report={method:'Offline policy simulation; base daily effects, no random flavor bonuses, no voluntary endings; fixed event choices follow policy keywords, not hidden outcomes. All randomness seeded. Checkpoints include only surviving ongoing games.',scenarios:selected.map(s=>s.id),seedsPerScenario:seeds,requestedYears:years,
+   hearingUpdate:previous?{refreshed:runs.length,reusedCasesWithoutHearings:combined.length-runs.length}:undefined,
+   summary:summarize(combined).filter(s=>s.runs>0),runs:combined};
   if(env.COURT_BALANCE_OUTPUT)writeFileSync(env.COURT_BALANCE_OUTPUT,JSON.stringify(report,null,2)+'\n','utf8');
-  expect(runs).toHaveLength(selected.length*seeds);expect(runs.every(r=>r.final.health>=0&&r.final.silver>=0)).toBe(true);
+  expect(combined).toHaveLength(previous?.runs.length??selected.length*seeds);expect(combined.every(r=>r.final.health>=0&&r.final.silver>=0)).toBe(true);
  },600000);
 });

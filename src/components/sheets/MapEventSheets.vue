@@ -6,15 +6,16 @@ import { MAP_LOCATIONS } from '@/data/map';
 import { actionOnCooldown, isActiveConsort } from '@/engine/actionLimits';
 import { imperialBribeBlock } from '@/engine/socialRules';
 import { audienceBlock } from '@/engine/imperialAudience';
-import { crisisActionBlock } from '@/engine/crisis';
+import { crisisActionBlock, crisisCaseSummary } from '@/engine/crisis';
 import { empressSelectionBlock, hasCourtAlly } from '@/engine/palaceAccess';
 import { useGameStore } from '@/stores/gameStore';
 import type { CrisisActionKind } from '@/types/game';
 
 const store = useGameStore();
 const crisisActions: { id: CrisisActionKind; label: string }[] = [
+  { id:'review_records',label:'核验原件与行止（为后续答辩建立依据）' },
   { id: 'debate', label: '当庭答辩（心计与才艺检定）' },
-  { id: 'counter_dirt', label: '呈上针对告发者的证据' },
+  { id: 'counter_dirt', label: '递呈告发者的未用材料（目证与旧私德效果不同）' },
   { id: 'bribe_note', label: '用串供暗条或 160 两疏通慎刑司' },
   { id: 'call_backer', label: '请人作保（消耗人情）' },
   { id: 'concede', label: '认下部分过失（罚银 100 两，损圣宠与威望）' }
@@ -23,6 +24,7 @@ const availableCrisisActions = computed(() => crisisActions.map((action) => ({
   ...action, block: crisisActionBlock(store.state, action.id)
 })));
 const sheet = computed(() => store.activeSheet!);
+const crisisBrief = computed(()=>store.state.crisis.active?crisisCaseSummary(store.state):undefined);
 const selectionBlock = computed(() => empressSelectionBlock(store.state));
 const courtAlly = computed(() => hasCourtAlly(store.state));
 
@@ -589,6 +591,14 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
   </template>
 
   <!-- 12. 三日危机 · 御前生死博弈 -->
+  <template v-else-if="sheet.name==='crisis_verdict'">
+    <header class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between"><h2 class="font-serif-cn font-bold text-base">御前结案</h2><button aria-label="关闭裁决" @click="store.closeSheet()"><X class="w-4 h-4" /></button></header>
+    <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
+      <div class="parchment-subcard rounded-2xl p-4 space-y-2"><p class="sheet-muted">{{ store.state.crisis.title }}</p><h3 class="font-serif-cn text-xl sheet-jade">{{ store.state.crisis.dossier?.verdict }}</h3><p>原案与三日应对已收入《宫志》。私交、责任与御前记下的疑心，仍随往后的日子延续。</p></div>
+      <p v-for="entry in store.state.crisis.dossier?.entries" :key="entry.day" class="parchment-subcard rounded-xl p-3"><b>第{{ entry.day }}日</b> · {{ entry.text }}</p>
+      <button class="w-full py-3 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.closeSheet()">收好案卷，回宫</button>
+    </div>
+  </template>
   <template v-else-if="sheet.name === 'crisis_battle'">
     <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between bg-[#8E2A2A]/10">
       <span class="font-serif-cn font-bold text-base text-[#8E2A2A]">
@@ -598,12 +608,15 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
     </div>
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
       <div class="parchment-subcard rounded-2xl p-3.5 space-y-2 border border-[#8E2A2A]/40">
+        <p class="sheet-muted">{{ crisisBrief?.day }}</p>
         <div class="flex items-center justify-between gap-2">
           <span class="font-serif-cn font-bold text-sm text-[#8E2A2A]">{{ store.state.crisis.title || '御前构陷风波' }}</span>
           <span class="px-2 py-0.5 rounded-full bg-[#8E2A2A] text-white text-[10.5px] font-bold">
             {{ store.state.crisis.actedDay === store.state.crisis.day ? '今日已应对' : '今日尚可应对' }}
           </span>
         </div>
+        <p>{{ crisisBrief?.allegation }}</p>
+        <p class="sheet-jade">{{ crisisBrief?.proof }}</p>
         <div class="space-y-1">
           <div class="flex justify-between text-[11px] font-semibold">
             <span>当前案情压迫</span>
@@ -619,10 +632,11 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
             />
           </div>
           <div class="text-[10.5px] sheet-muted leading-relaxed">
-            每天只能应对一次，同一手段全案只能用一次。第三日结案时，压迫低于 30 可洗清嫌疑，30 至 64 留察，65 以上重罚。
+            每日一策、全案不可重复。先核验再答辩可回应薄弱指控；认过、作保与打点只能争取从轻，不能抹去已核实的记录。三日暂停旬历，结案返还原有日常行动点。
           </div>
         </div>
       </div>
+      <p class="parchment-subcard rounded-xl p-3 sheet-muted">案卷近记：{{ crisisBrief?.record }}</p>
 
       <div class="space-y-2">
         <button v-for="action in availableCrisisActions" :key="action.id" :disabled="!!action.block"
@@ -636,13 +650,6 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
         </button>
       </div>
 
-      <button
-        v-if="store.state.ap <= 0"
-        class="w-full py-2.5 rounded-full bg-[#B68938] text-[#1D3832] font-serif-cn font-bold"
-        @click="store.closeSheet(); store.advanceXun()"
-      >
-        本日行动点已尽 · 推进至危机下一日
-      </button>
     </div>
   </template>
 </template>

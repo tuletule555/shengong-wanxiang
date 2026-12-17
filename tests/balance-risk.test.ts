@@ -24,7 +24,7 @@ describe('危险局与情缘阻力抽样',()=>{
      const fact=courtFact(s,{actor:'hua',target:'pc',kind:'attack',hostile:true,detail:'当案可核验目证',public:true});s.court.playerEvidence.push(fact.id);
     }
     for(let day=0;day<3&&s.crisis.active;day++){
-     for(const kind of mode==='no-response-coup'?[]:['counter_dirt','call_backer','debate','concede','bribe_note'] as const){
+     for(const kind of mode==='no-response-coup'?[]:['counter_dirt','review_records','call_backer','debate','concede','bribe_note'] as const){
       if(!crisisActionBlock(s,kind)){resolveCrisisAction(s,kind,rng);break;}
      }
      pressure=s.crisis.pressure??0;

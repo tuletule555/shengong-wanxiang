@@ -107,7 +107,7 @@ describe('V3.2 内容扩充与机制合理化', () => {
     const hua = s.npcs.find((n) => n.id === 'hua')!;
     hua.dirtHeld = true;
     expect(resolveCrisisAction(s, 'counter_dirt', () => 0).ok).toBe(true);
-    expect(s.crisis.pressure).toBe(45);
+    expect(s.crisis.pressure).toBe(68);
     expect(s.consort.reportedDirt).toContain('hua');
     expect(resolveCrisisAction(s, 'debate').ok).toBe(false);
     advanceXun(s, () => 0);
@@ -118,7 +118,7 @@ describe('V3.2 内容扩充与机制合理化', () => {
     expect(result.ok).toBe(true);
     expect(result.resolved).toBe(false);
     expect(s.pc.silver).toBe(340);
-    expect(s.crisis.pressure).toBe(61);
+    expect(s.crisis.pressure).toBe(86);
     advanceXun(s, () => 0);
     const rank = s.pc.rankIdx;
     advanceXun(s, () => 0);

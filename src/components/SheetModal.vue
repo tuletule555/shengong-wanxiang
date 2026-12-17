@@ -46,6 +46,7 @@ const mapEventSet = new Set([
   'miscarriage_frame',
   'tyrant_event',
   'crisis_battle',
+  'crisis_verdict',
   'empress_selection',
   'fixed_event',
   'special_event',

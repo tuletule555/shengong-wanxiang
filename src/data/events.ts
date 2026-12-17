@@ -46,7 +46,7 @@ export const ENDINGS: EndingConfig[] = [
     "id": "end_execution",
     "cat": "中途折戟",
     "name": "三尺白绫 · 满门抄斩",
-    "cond": "谋逆或脉案重罪进入三日审理，结案压迫达到 93 且无免死金牌"
+    "cond": "谋逆或脉案重罪经记录核验，结案压迫达到93、证据仍相互印证，且无免死金牌"
   },
   {
     "id": "end_cold_palace",
