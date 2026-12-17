@@ -22,6 +22,7 @@ const chamberSet = new Set([
   'wardrobe',
   'protagonist',
   'craft',
+  'next_month',
   'fast_forward'
 ]);
 const archiveSet = new Set([
@@ -94,6 +95,9 @@ function onBackdropClick(e: MouseEvent) {
       <MapEventSheets v-else-if="mapEventSet.has(sheet.name)" />
       <CourtSheets v-else-if="courtSet.has(sheet.name)" />
       <EndgameSheets v-else-if="endgameSet.has(sheet.name)" />
+      <p v-if="store.state.ap === 0 && !store.state.crisis.active && !store.state.terminal" class="shrink-0 px-4 py-2 border-t border-[var(--sheet-border)] text-center text-[11px] sheet-muted">
+        {{ store.state.xun < 2 ? '本旬行动已尽，完成当前事务后自动换旬。' : '本月行动已尽，收起窗口后可点击右上角「下月」。' }}
+      </p>
     </div>
   </div>
 </template>

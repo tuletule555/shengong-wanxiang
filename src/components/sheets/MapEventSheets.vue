@@ -281,12 +281,12 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
     </div>
     <div class="p-4 space-y-2.5 text-xs min-h-0 overflow-y-auto thin-scroll">
       <div class="parchment-subcard rounded-2xl p-3 sheet-muted">
-        出宫办法与通行许可分开办理。先在宫门验放，再进入外城；本旬各处通用，不重复收费。推进至下一旬会先回内廷，须重新验放。腰牌不消耗，易容匣与密道图不等于通行许可。
+        出宫办法与通行许可分开办理。先在宫门验放，再进入外城；当月各处通用，不重复收费。上中下三旬均可持续游历，进入下月才回内廷重新验放。腰牌不消耗，易容匣与密道图不等于通行许可。
       </div>
       <div v-if="store.hasSafeOuterPass().ok" class="parchment-subcard rounded-xl p-3 space-y-2">
         <p class="sheet-jade">{{ store.hasSafeOuterPass().reason }}</p>
         <button class="w-full py-2 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
-          @click="store.completeOuterPass(store.state.outerPass.route || 'badge')">沿本旬许可出宫（不重复消耗）</button>
+          @click="store.completeOuterPass(store.state.outerPass.route || 'badge')">沿本月许可出宫（不重复消耗）</button>
       </div>
       <p v-if="!store.hasSafeOuterPass().ok" class="font-bold sheet-jade">循规验放</p>
       <div v-for="route in store.hasSafeOuterPass().ok ? [] : officialRoutes" :key="route.id" class="parchment-subcard rounded-xl p-3 space-y-1.5">

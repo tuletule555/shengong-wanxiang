@@ -2,12 +2,10 @@
 import { computed } from 'vue';
 import { MonitorSmartphone, Settings, Volume2, VolumeX } from 'lucide-vue-next';
 import { getHeadUrl } from '@/data/assets';
-import { getNextStepLabel } from '@/engine/progression';
 import { useGameStore } from '@/stores/gameStore';
 
 const store = useGameStore();
 const pc = computed(() => store.isPcMode);
-const nextLabel = computed(() => getNextStepLabel(store.state));
 const avatarUrl = computed(() => getHeadUrl(store.state.pc.lookId));
 
 function openSettings() {
@@ -53,7 +51,7 @@ function openSettings() {
           </div>
           <div class="flex items-center gap-1.5">
             <span class="text-[11px] text-[#FAF7F0]/90 whitespace-nowrap">
-              {{ store.state.era }}{{ store.state.year }}年 · {{ store.state.month }}月
+              {{ store.state.era }}{{ store.state.year }}年 · {{ store.state.month }}月 · {{ ['上旬','中旬','下旬'][store.state.xun] }}
             </span>
             <button v-if="store.state.playerPoison" class="text-[10px] px-2 py-0.5 rounded-full bg-red-900/90 text-white"
               @click="store.state.activeRoom = 'hospital'; store.setTab('room')">
@@ -90,7 +88,7 @@ function openSettings() {
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <!-- PC 端资源与入下旬 -->
+        <!-- PC 端资源与下月入口 -->
         <div v-if="pc" class="flex items-center gap-1.5">
           <div class="px-2.5 py-1 rounded-full ink-card flex items-center gap-1.5 text-[11px]">
             <div class="flex items-center gap-1">
@@ -107,12 +105,13 @@ function openSettings() {
             </div>
             <span class="opacity-40">|</span>
             <span class="font-semibold text-[#F4D99A]">{{ store.state.pc.silver }}两</span>
+            <span class="text-[#DDFBF3]">本月余{{ store.monthActionsLeft }}点</span>
           </div>
           <button
-            class="px-2.5 py-1 rounded-full cream-card text-[11px] font-bold whitespace-nowrap hover:brightness-95 transition"
-            @click="store.advanceXun()"
+            class="px-2.5 py-1 rounded-full cream-card text-[11px] font-bold whitespace-nowrap hover:brightness-95 transition disabled:opacity-45"
+            :disabled="store.state.crisis.active" @click="store.requestNextMonth()"
           >
-            {{ nextLabel }}
+            下月
           </button>
         </div>
 
@@ -159,16 +158,17 @@ function openSettings() {
         </div>
         <span class="opacity-35">|</span>
         <span class="font-semibold text-[#F4D99A]">{{ store.state.pc.silver }}两</span>
+        <span class="text-[#DDFBF3]">余{{ store.monthActionsLeft }}点</span>
         <span class="opacity-35">|</span>
         <span class="text-[10.5px] opacity-90">
           圣宠 <b class="text-[#F5D693]">{{ store.state.pc.favor }}</b>
         </span>
       </div>
       <button
-        class="px-3 py-1 rounded-full cream-card text-[11px] font-bold whitespace-nowrap shrink-0"
-        @click="store.advanceXun()"
+        class="px-3 py-1 rounded-full cream-card text-[11px] font-bold whitespace-nowrap shrink-0 disabled:opacity-45"
+        :disabled="store.state.crisis.active" @click="store.requestNextMonth()"
       >
-        {{ nextLabel }}
+        下月
       </button>
     </div>
   </header>

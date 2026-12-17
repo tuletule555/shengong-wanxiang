@@ -9,7 +9,7 @@ import { matchesEmperor } from './imperialAudience';
 
 export const NPC_BUSINESSES: Record<string, { label: string; detail: string; bond?: number }> = {
   wen: { label: '请温太医诊脉', detail: '太医院平安脉与护胎' },
-  lu: { label: '托陆统领安排宫门护送', detail: '交情达到600且敌意低于300，可申请本旬通行', bond: 600 },
+  lu: { label: '托陆统领安排宫门护送', detail: '交情达到600且敌意低于300，可申请当月通行', bond: 600 },
   rom_concubine: { label: '与苏婉清交换宫中消息', detail: '可查探尚未掌握的六宫把柄', bond: 420 },
   rom_prince: { label: '请靖安王照看暗庄', detail: '有营业商号时可疏通查账', bond: 500 },
   rom_minister: { label: '请裴清晏引荐清流', detail: '为寒门出资，积累民望', bond: 450 },

@@ -14,7 +14,7 @@ import { progressPlayerPoison } from './playerPoison';
 import { createConsortState, rollGreenTablet } from './imperialAudience';
 import { DOWAGER_PERSONALITIES, EMP_PERSONALITIES, LOOKS } from '@/data/creation';
 import { FIXED_ANNUAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
-import { RANKS, XUN_NAMES } from '@/data/items';
+import { RANKS } from '@/data/items';
 import { NPC_ACTIVITIES, NPC_SCHEDULES, NPCS_INIT, XUN_RUMORS_POOL } from '@/data/rosters';
 import type { GameState, HeirState, PregnancyPoison } from '@/types/game';
 import {
@@ -799,7 +799,7 @@ export function advanceXun(
   const tablet = rollGreenTablet(state, rng);
   result.tabletToast = tablet.toast;
   rollHomeVisit(state, rngFor(state.court.id + ':home-roll:' + currentTurn(state)));
-  if (recallExpiredOuting(state)) result.toasts.push('本旬行程已结束，已回内廷。下次出宫请先在宫门验放。');
+  if (recallExpiredOuting(state)) result.toasts.push('上月通行已到期，已回内廷。本月首次出宫请先在宫门验放。');
   state.ap = state.maxAp;
 
   const fixedEv = findPendingFixedEvent(state);
@@ -1209,5 +1209,5 @@ export function getNextStepLabel(state: GameState): string {
   if (state.crisis.active) {
     return `危机第${state.crisis.day}/${state.crisis.maxDays}日`;
   }
-  return state.xun < 2 ? `入${XUN_NAMES[state.xun + 1]}` : '入下月';
+  return '下月';
 }

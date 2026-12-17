@@ -5,6 +5,7 @@ export type ExitMethod = 'badge' | 'rank' | 'edict' | 'guard' | 'marshal' | 'bri
 export interface ExitRoute {
   id: ExitMethod; label: string; detail: string; block: string; ap: number; silver: number; chance: number; covert: boolean;
 }
+export const outerMonthKey = (s: GameState) => s.year + '_' + s.month;
 export const outerKey = (s: GameState) => s.year + '_' + s.month + '_' + s.xun;
 const owns = (s:GameState,id:string) => s.items.some(item => item.id===id && item.qty>0);
 
@@ -17,9 +18,10 @@ export function exitBlock(s:GameState) {
 export function hasSafeOuterPass(s:GameState):{ok:boolean;reason:string} {
   const block=exitBlock(s);
   if(block)return {ok:false,reason:block};
-  const valid=s.outerPass?.grantedXunKey===outerKey(s);
-  return {ok:valid,reason:valid?(s.outerPass.method||'本旬已核验通行，换旬回宫后须重新验放'):
-    s.outerPass?.grantedXunKey?'上旬许可已经到期，请在宫门重新验放。':'尚未办理本旬通行，请先到宫门验放。'};
+  const month=s.outerPass?.grantedMonthKey || s.outerPass?.grantedXunKey?.split('_').slice(0,2).join('_');
+  const valid=month===outerMonthKey(s);
+  return {ok:valid,reason:valid?(s.outerPass.method?.replaceAll('本旬','本月').replaceAll('换旬','换月')||'本月已核验通行，换月回宫后须重新验放'):
+    s.outerPass?.grantedXunKey?'原通行许可已经到期，请在宫门重新验放。':'尚未办理本月通行，请先到宫门验放。'};
 }
 
 export function exitRoutes(s:GameState):ExitRoute[] {
@@ -31,10 +33,10 @@ export function exitRoutes(s:GameState):ExitRoute[] {
   const chance=Math.min(88, Math.max(8,30+s.pc.cunning*0.045-s.pc.suspicion*0.022+
     (owns(s,'intel_makeup_kit')?22:0)-(s.emp.persId==='emp_suspicious'?8:0)));
   const routes:ExitRoute[]=[
-    {id:'badge',label:'持腰牌验放',detail:'腰牌可重复使用，每旬首次须验放。易容匣与密道图另作潜出之用。',block:owns(s,'intel_disguise_pass')?'':'尚无出宫腰牌。',ap:0,silver:0,chance:100,covert:false},
-    {id:'rank',label:'依高位仪制验放',detail:'皇贵妃及以上可依仪制出宫，本旬登记后通行。',block:s.pc.rankIdx>=6?'':'须位至皇贵妃。',ap:0,silver:0,chance:100,covert:false},
-    {id:'edict',label:'请领本旬省亲牌',detail:'须妃位，或太后愿意为你作保。',block:s.pc.rankIdx>=4||dowager?.unlocked&&dowager.bond>=650&&dowager.hostility<300?'':'须妃位，或太后好感650且敌意低于300。',ap:1,silver:0,chance:100,covert:false},
-    {id:'guard',label:'请陆统领安排护送',detail:'交情与过节均须合适，护送只管本旬。',block:lu?.unlocked&&lu.bond>=600&&lu.hostility<300&&(!s.court.actors.lu||s.court.actors.lu.status==='active')?'':'须认识陆沉舟，交情600且敌意低于300。',ap:1,silver:0,chance:100,covert:false},
+    {id:'badge',label:'持腰牌验放',detail:'腰牌可重复使用，每月首次须验放。易容匣与密道图另作潜出之用。',block:owns(s,'intel_disguise_pass')?'':'尚无出宫腰牌。',ap:0,silver:0,chance:100,covert:false},
+    {id:'rank',label:'依高位仪制验放',detail:'皇贵妃及以上可依仪制出宫，本月登记后通行。',block:s.pc.rankIdx>=6?'':'须位至皇贵妃。',ap:0,silver:0,chance:100,covert:false},
+    {id:'edict',label:'请领本月省亲牌',detail:'须妃位，或太后愿意为你作保。',block:s.pc.rankIdx>=4||dowager?.unlocked&&dowager.bond>=650&&dowager.hostility<300?'':'须妃位，或太后好感650且敌意低于300。',ap:1,silver:0,chance:100,covert:false},
+    {id:'guard',label:'请陆统领安排护送',detail:'交情与过节均须合适，护送当月有效。',block:lu?.unlocked&&lu.bond>=600&&lu.hostility<300&&(!s.court.actors.lu||s.court.actors.lu.status==='active')?'':'须认识陆沉舟，交情600且敌意低于300。',ap:1,silver:0,chance:100,covert:false},
     {id:'marshal',label:'请九门提督验放',detail:'须与霍无忌交情650，且没有宿仇。',block:huo&&huo.bond>=650&&huo.clanRel!=='feud'?'':'须与霍无忌交情650且无宿仇。',ap:1,silver:0,chance:100,covert:false},
     {id:'bribe',label:'买通守门管事',detail:'私放存在风险，失败也不退银；每旬仅试一次潜出。',block:attempted?'本旬已经尝试过私放或潜出。':'',ap:1,silver:60,chance:Math.max(12,Math.min(78,65-s.pc.suspicion*0.04-(s.emp.persId==='emp_suspicious'?12:0))),covert:true},
     {id:'sneak',label:owns(s,'intel_makeup_kit')?'用易容匣乔装潜出':'乔装宫人潜出',detail:'心计、忌惮、帝王性格与易容匣影响检定。成功仍添破绽。',block:attempted?'本旬已经尝试过私放或潜出。':'',ap:1,silver:0,chance,covert:true},
@@ -45,7 +47,7 @@ export function exitRoutes(s:GameState):ExitRoute[] {
 
 export function requestExit(s:GameState,id:ExitMethod,rng=Math.random) {
   const block=exitBlock(s);if(block)return {ok:false,message:block};
-  if(hasSafeOuterPass(s).ok)return {ok:true,message:'本旬已验放，无须重复办理。'};
+  if(hasSafeOuterPass(s).ok)return {ok:true,message:'本月已验放，无须重复办理。'};
   const route=exitRoutes(s).find(r=>r.id===id);
   if(!route||route.block)return {ok:false,message:route?.block||'没有这条出宫途径。'};
   if(s.ap<route.ap)return {ok:false,message:'办理这条途径须有'+route.ap+'行动点。'};
@@ -60,8 +62,8 @@ export function requestExit(s:GameState,id:ExitMethod,rng=Math.random) {
     s.pc.maskCrack=Math.min(100,s.pc.maskCrack+(passed?4:10));
     if(!passed)return {ok:false,message:'宫门盘查未过，你已退回内廷。本旬不可再试私放或潜出，仍可循正规途径申请。'};
   }
-  s.outerPass={...s.outerPass,grantedXunKey:outerKey(s),route:id,outside:true,
-    method:route.label+' · 本旬已验放，换旬回宫'};
+  s.outerPass={...s.outerPass,grantedXunKey:outerKey(s),grantedMonthKey:outerMonthKey(s),route:id,outside:true,
+    method:route.label+' · 本月已验放，换月回宫'};
   return {ok:true,message:s.outerPass.method};
 }
 
