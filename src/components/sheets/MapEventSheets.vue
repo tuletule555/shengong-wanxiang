@@ -30,8 +30,6 @@ const courtAlly = computed(() => hasCourtAlly(store.state));
 
 const yangxinBlock = computed(() => audienceBlock(store.state));
 const yangxinRate = computed(() => store.calcYangxinPassRate());
-const access = computed(() => store.imperialAccessPanel());
-const referral = computed(() => store.referralPanel());
 const soupRate = computed(() => store.calcYangxinPassRate(14));
 const courtRivals = computed(() => store.state.npcs.filter((npc) => isActiveConsort(store.state, npc)));
 const accusationTarget = ref('');
@@ -220,49 +218,6 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
       <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
     </div>
     <div class="p-4 space-y-3 text-xs overflow-y-auto thin-scroll">
-      <section class="parchment-subcard rounded-2xl p-3 space-y-2" aria-label="御前门路">
-        <div class="font-bold sheet-jade">循礼得见 · 低位也有门路</div>
-        <p>{{ access.status }}</p>
-        <p v-if="access.feedback" role="status" class="sheet-muted">{{ access.feedback }}</p>
-        <p v-if="access.block" class="sheet-muted">{{ access.block }}</p>
-        <button v-if="access.appointment" class="w-full py-2 rounded-full bg-[#1E423A] text-[#FBF4E4]" :disabled="!!access.claimBlock" @click="store.runImperialAccess('claim')">依安排赴见（1 AP）</button>
-        <p v-if="access.appointment && access.claimBlock" class="sheet-muted">{{ access.claimBlock }}</p>
-        <button v-if="!store.state.emp.access?.met && !store.state.emp.access?.introductoryUsed" class="w-full py-2 rounded-full parchment-subcard disabled:opacity-50" :disabled="!!access.introBlock" @click="store.runImperialAccess('intro')">向礼房报新人例见（1 AP）</button>
-        <p v-if="!store.state.emp.access?.met && access.introBlock" class="sheet-muted">{{ access.introBlock }}</p>
-        <template v-if="access.job">
-          <button class="w-full py-2 rounded-full parchment-subcard disabled:opacity-50" :disabled="!!access.workBlock" @click="store.runImperialAccess('work')">核办手头差事（1 AP · 须分旬）</button>
-          <p v-if="access.workBlock" class="sheet-muted">{{ access.workBlock }}</p>
-          <button class="w-full py-2 rounded-full parchment-subcard" @click="store.runImperialAccess('cancel')">如实交还差事</button>
-        </template>
-        <details><summary class="cursor-pointer font-bold">办差争取回话 · 领差1 AP，分两旬各办1 AP</summary>
-          <div v-for="job in access.jobs" :key="job.id" class="mt-2 border-t border-[var(--sheet-border)] pt-2 space-y-1">
-            <button class="w-full py-2 rounded-full parchment-subcard disabled:opacity-50" :disabled="!!job.block" @click="store.runImperialAccess('job', job.id)">{{ job.label }} · {{ job.need }}</button>
-            <p class="sheet-muted">{{ job.description }} {{ job.block }}</p>
-          </div>
-        </details>
-        <details><summary class="cursor-pointer font-bold">递呈新作 · 1 AP与15两，三旬后听批复</summary>
-          <div v-for="work in access.submissions" :key="work.id" class="mt-2">
-            <button class="w-full py-2 rounded-full parchment-subcard disabled:opacity-50" :disabled="!!work.block" @click="store.runImperialAccess('submit', work.id)">{{ work.label }}</button>
-            <p class="sheet-muted">{{ work.block }}</p>
-          </div>
-        </details>
-        <details><summary class="cursor-pointer font-bold">请可靠旧交代递姓名 · 1 AP，耗用少量情面</summary>
-          <p class="sheet-muted">需交情500、共事信任与合适身份。转呈不保证召见。</p>
-          <p v-if="!access.sponsors.length" class="sheet-muted">尚无愿意为你代递姓名的旧交，先结识、共事与履约。</p>
-          <div v-for="sponsor in access.sponsors" :key="sponsor.id">
-            <button class="w-full py-2 rounded-full parchment-subcard disabled:opacity-50" :disabled="!!sponsor.block" @click="store.runImperialAccess('sponsor', sponsor.id)">请{{ sponsor.name }}代递</button>
-            <p class="sheet-muted">{{ sponsor.block }}</p>
-          </div>
-        </details>
-        <button class="w-full py-2 rounded-full parchment-subcard disabled:opacity-50" :disabled="!!access.listenBlock" @click="store.runImperialAccess('listen')">听公开活动的惯例（1 AP）</button>
-        <p v-if="access.lead" class="sheet-muted">{{ access.lead }}</p>
-      </section>
-      <section v-if="referral.current" class="parchment-subcard rounded-xl p-3 space-y-2" aria-label="荐见进展">
-        <b>荐见 · {{ referral.current.name }} · {{ referral.current.purpose }}</b>
-        <p>{{ referral.current.message }}</p>
-        <button v-if="referral.canPrepare" class="w-full py-2 rounded-full parchment-subcard" @click="store.manageReferral('prepare')">核明展示与回话安排（1 AP · 20两）</button>
-        <button v-if="referral.current.phase !== 'closed'" class="w-full py-2 rounded-full parchment-subcard" @click="store.manageReferral('withdraw')">说明缘由，暂缓此荐</button>
-      </section>
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.encounterOfficial()">廊下候客，听朝臣奏事后闲谈（1 AP）</button>
       <p v-if="yangxinBlock" role="status" class="sheet-muted">{{ yangxinBlock }}</p>
       <fieldset :disabled="!!yangxinBlock" class="contents">
@@ -316,11 +271,6 @@ const encNpc = computed(() => (enc.value ? store.state.npcs.find((n) => n.id ===
         @click="store.romanceDate('emperor')">与圣上叙话</button>
       <button v-for="story in store.availableStories('emperor', 'audience')" :key="story.id"
         class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openPalaceStory(story.id)">{{ story.label }}</button>
-      <section v-if="referral.current && referral.current.phase === 'consented'" class="parchment-subcard rounded-xl p-3 space-y-2">
-        <p>{{ referral.current.message }}</p>
-        <button class="w-full py-2 rounded-full parchment-subcard disabled:opacity-50" :disabled="!!referral.sendBlock" @click="store.submitReferral()">按原意向御前递荐 · 不担保获召</button>
-        <p class="sheet-muted">{{ referral.sendBlock }}</p>
-      </section>
       <div v-if="courtRivals.length" class="parchment-subcard rounded-2xl p-3 space-y-2">
         <label for="imperial-rival" class="font-bold">给其他妃嫔上眼药</label>
         <select id="imperial-rival" v-model="accusationTarget" :disabled="accusationCooling"

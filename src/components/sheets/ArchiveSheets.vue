@@ -7,7 +7,7 @@ import { isServingOfficial, canBackCourt } from '@/engine/officialStatus';
 import { contactKey } from '@/engine/courtCareers';
 import { appearance } from '@/engine/appearances';
 import { isLiving, vitalAge, vitalHealth } from '@/engine/vitals';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { X } from 'lucide-vue-next';
 import { getHeadUrl } from '@/data/assets';
 import { RECRUITABLE_SERVANTS } from '@/data/rosters';
@@ -35,9 +35,6 @@ const romanceVal = computed(() => {
   if (!npc.value) return 0;
   return npc.value.id === 'emperor' ? store.state.pc.favor : npc.value.bond;
 });
-const referralPurpose = ref<'learning'|'service'|'companionship'>('service');
-const canReferNpc = computed(() => !!npc.value && store.referralTargets().some(n => n.id === npc.value!.id));
-const referralReason = computed(() => npc.value ? store.referralBlock(npc.value.id, referralPurpose.value) : '');
 const ordinaryNpc = computed(() => !!npc.value && canSocializeWithNpc(store.state, npc.value));
 function giftNpc() {
   if (!npc.value || !ordinaryNpc.value) return;
@@ -508,18 +505,8 @@ function adoptOtherHeir() {
         <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
           @click="store.openSheet('yangxin_gate')">赴养心殿求见</button>
       </div>
-      <p v-if="npc.id !== 'emperor' && store.referralGratitude(npc.id)" class="sheet-muted">{{ store.referralGratitude(npc.id) }}</p>
-      <p v-else-if="!ordinaryNpc && npc.id !== 'emperor'" class="sheet-muted">眼下无法与此人往来。</p>
+      <p v-else-if="!ordinaryNpc" class="sheet-muted">眼下无法与此人往来。</p>
 
-      <section v-if="ordinaryNpc && store.state.pc.rankIdx >= 5 && store.state.pc.rankIdx < 8 && canReferNpc" class="parchment-subcard rounded-xl p-3 space-y-2" aria-label="商议荐见">
-        <b>先问意愿，再议荐见</b>
-        <select v-model="referralPurpose" aria-label="荐见用途" class="w-full parchment-subcard rounded-lg p-2">
-          <option value="service">宫务共事</option><option value="learning">论学展示</option><option value="companionship">伴驾接触</option>
-        </select>
-        <p class="sheet-muted">对方可拒绝。御前可不采纳、延期或只留名观察，见面也不保证来访或留宿。</p>
-        <button class="w-full py-2 rounded-full parchment-subcard disabled:opacity-50" :disabled="!!referralReason" @click="store.beginReferral(npc.id, referralPurpose)">商议是否愿意由我递荐（1 AP）</button>
-        <p v-if="referralReason" class="sheet-muted">{{ referralReason }}</p>
-      </section>
       <div v-if="ordinaryNpc" class="space-y-2">
         <button v-if="business" class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold"
           @click="store.useNpcBusiness(npc.id)">{{ store.worldText(business.label) }}</button>

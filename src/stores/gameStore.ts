@@ -1,7 +1,4 @@
 import { eventNarrative, settleSpecialChoice } from '@/engine/eventEffects';
-import { accessPanel, handleAccessAction, claimImperialAppointment, noteImperialAudience, noteAudienceFailure, initialImperialEncounter, decideImperialEntry, ensureImperialAccess } from '@/engine/imperialAccess';
-import { referralTargets, referralBaseBlock, referralPanel, startConsortReferral, decideReferralConsent, sendConsortReferral, sendReferralBlock, prepareReferral, withdrawReferral, referralGratitude, referralMeetingLocation, markReferralContact } from '@/engine/consortReferrals';
-import type { ReferralPurpose } from '@/engine/consortReferrals';
 import { ensureEmperorBond, emperorBondHint, imperialContext, resolveImperialReply, openImperialScene, decideImperialScene, imperialSceneOptions, imperialContact } from '@/engine/emperorBond';
 import type { ImperialReply } from '@/engine/emperorBond';
 import { regencyScene } from '@/engine/succession';
@@ -581,14 +578,13 @@ export const useGameStore = defineStore('game', () => {
     if (Math.random() * 100 < rate) {
       const emperor = state.npcs.find((npc) => npc.id === 'emperor');
       audienceDialogue.value = emperor ? nextNpcLine(emperor, '养心殿', 'emperor') : '';
-      noteImperialAudience(state);
       openSheet('imperial_audience');
       sfx('reward');
     } else {
       state.consort.audienceResolvedTurn = currentTurn(state);
       applyPcFx({ mood: -2 });
       sfx('warn');
-      showToast(noteAudienceFailure(state));
+      showToast('养心殿前候驾未得通传，下旬可再递牌。');
     }
   }
 
@@ -855,7 +851,6 @@ export const useGameStore = defineStore('game', () => {
     };
     syncDowager(state);
     ensureEmperorBond(state);
-    ensureImperialAccess(state);
     const empNpc = state.npcs.find((n) => n.id === 'emperor');
     if (empNpc) {
       empNpc.name = state.emp.name;
@@ -1404,11 +1399,6 @@ export const useGameStore = defineStore('game', () => {
     if (!vn || vn.beatIdx < vn.beats.length - 1) return;
     const c: TheaterChoice | undefined = vn.choices[idx];
     if (!c) return;
-    if (vn.event === 'imperial_entry' || vn.event === 'consort_referral') {
-      const result=vn.event==='imperial_entry'?decideImperialEntry(state,idx):decideReferralConsent(state,idx);
-      if(result?.vn)state.vn=result.vn;else closeTheater();
-      return;
-    }
     if (vn.event === 'emperor_bond') {
       const result = decideImperialScene(state, idx);
       if (result.message) return showToast(result.message);
@@ -1713,10 +1703,10 @@ export const useGameStore = defineStore('game', () => {
     const subIndex = sub ? loc.subs.indexOf(sub) : undefined;
     if (!visited && (discoverHiddenEnding(loc.id) || tryGroupEncounter(loc.id, subIndex, true) || exploreCourt(loc.id, subIndex))) return;
     const present = state.npcs.filter((npc) => {
-      if (npc.id === preferredId) return npc.id==='emperor' ? !state.emp.deceased && state.emp.health>0 && npc.loc===loc.id : !state.court.actors[npc.id] || isActiveConsort(state, npc, true);
+      if (npc.id === preferredId) return !state.court.actors[npc.id] || isActiveConsort(state, npc, true);
       const actor = state.court.actors[npc.id];
       const here = actor ? isActiveConsort(state, npc, true) &&
-        (state.emp.referrals?.current?.target===npc.id && referralMeetingLocation(state)===loc.id || state.court.schedule.some((intent) => intent.actor === npc.id && intent.location === loc.id &&
+        (state.court.schedule.some((intent) => intent.actor === npc.id && intent.location === loc.id &&
           (subIndex === undefined || intent.sub === subIndex) && intent.turn === currentTurn(state) && intent.status !== 'stopped') ||
           npc.id.startsWith('court_consort_') && loc.id === 'loc_concubines' && subIndex === undefined) : npc.loc === loc.id;
       return here && npc.id !== 'maid_qingdai' &&
@@ -1737,7 +1727,7 @@ export const useGameStore = defineStore('game', () => {
     const wasLocked = !npc.unlocked;
     if (wasLocked) npc.unlocked = true;
     if (npc.id === 'emperor') {
-      const vn = initialImperialEncounter(state) ?? startLifeEpisode(state, npc.id, true);
+      const vn = startLifeEpisode(state, npc.id, true);
       if (vn) { closeSheet(); state.vn = vn; state.theaterOpen = true; return; }
       closeSheet();
       state.vn = { bgKey: loc.bg, location: '回廊遇驾', beatIdx: 0, done: false, choices: [],
@@ -1860,32 +1850,6 @@ export const useGameStore = defineStore('game', () => {
     finishAudience(); state.vn = vn; state.theaterOpen = true;
   }
 
-  function runImperialAccess(action:string,id?:string) {
-    if(state.theaterOpen||activeSheet.value?.name!=='yangxin_gate')return;
-    if(action==='claim'){
-      const result=claimImperialAppointment(state);
-      if(result.block)return showToast(result.block);
-      if(result.vn){closeSheet();state.vn=result.vn;state.theaterOpen=true;}
-      else if(result.audience){audienceDialogue.value=result.message!;openSheet('imperial_audience');}
-      return;
-    }
-    showToast(handleAccessAction(state,action,id));
-  }
-  function beginReferral(id:string,purpose:ReferralPurpose) {
-    if(state.theaterOpen||activeSheet.value?.name!=='npc_detail'||activeSheet.value.props.npcId!==id)return;
-    const result=startConsortReferral(state,id,purpose);
-    if(result.message)return showToast(result.message);
-    if(result.vn){closeSheet();state.vn=result.vn;state.theaterOpen=true;}
-  }
-  function submitReferral() {
-    if(state.theaterOpen||activeSheet.value?.name!=='imperial_audience'||!hasOpenAudience())return;
-    const block=sendReferralBlock(state);if(block)return showToast(block);
-    const message=sendConsortReferral(state);finishAudience();showToast(message);
-  }
-  function manageReferral(action:'prepare'|'withdraw'){
-    if(state.theaterOpen||!['yangxin_gate','imperial_audience','npc_detail'].includes(activeSheet.value?.name??''))return;
-    showToast(action==='prepare'?prepareReferral(state):withdrawReferral(state));
-  }
   function emperorChapterAvailable(): boolean {
     return !!relationshipChapter('emperor');
   }
@@ -1895,7 +1859,6 @@ export const useGameStore = defineStore('game', () => {
     if (!npc || !canSocializeWithNpc(state, npc) || state.crisis.active) return;
     const disposition = socialMood(npc);
     if (!startTimedAction(`relationship:${npcId}`, 3, 1, '近三旬已与此人叙过话。')) return;
-    markReferralContact(state,npcId);
     if (disposition === 'feud') {
       closeSheet();
       state.vn = {
@@ -2589,13 +2552,6 @@ export const useGameStore = defineStore('game', () => {
     reportConsortToEmperor,
     attendEmperor,
     emperorChapterAvailable,
-    runImperialAccess,
-    imperialAccessPanel:()=>accessPanel(state),
-    beginReferral,submitReferral,manageReferral,
-    referralTargets:()=>referralTargets(state),
-    referralBlock:(id:string,purpose:ReferralPurpose)=>referralBaseBlock(state,id,purpose),
-    referralPanel:()=>referralPanel(state),
-    referralGratitude:(id:string)=>referralGratitude(state,id),
     openEmperorScene,
     emperorBondHint: () => emperorBondHint(state),
     imperialContext: () => imperialContext(state),

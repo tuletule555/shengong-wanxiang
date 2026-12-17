@@ -1,5 +1,3 @@
-import { ensureImperialAccess, tickImperialAccess } from './imperialAccess';
-import { tickReferrals } from './consortReferrals';
 import { ensureEmperorBond, tickEmperorBond } from './emperorBond';
 import { progressLife, considerSeparation, lifeCycle } from './mortality';
 import { ageWorldOneYear, setVitalHealth, vitalId, isLiving } from './vitals';
@@ -666,7 +664,6 @@ export function advanceXun(
 ): AdvanceXunResult {
   const result: AdvanceXunResult = { toasts: [], floats: [], sfx: 'advance' };
   ensureEmperorBond(state);
-  ensureImperialAccess(state);
 
   if (state.crisis.active) {
     const dossier=ensureCrisisDossier(state);
@@ -813,7 +810,7 @@ export function advanceXun(
     return result;
   }
   if (hadPoison) result.toasts.push('病势又重了一些，宜尽快赴太医院。');
-  result.toasts.push(...tickEmperorBond(state),...tickImperialAccess(state),...tickReferrals(state));
+  result.toasts.push(...tickEmperorBond(state));
   moveNpcsBySchedule(state, rng);
   const tablet = rollGreenTablet(state, rng);
   result.tabletToast = tablet.toast;

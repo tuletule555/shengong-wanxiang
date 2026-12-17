@@ -54,7 +54,6 @@ function note(s: GameState, title: string, text: string) {
   s.chronicles.length = Math.min(400,s.chronicles.length);
 }
 export function imperialContact(s: GameState, meaningful = false) {
-  if(s.emp.access)s.emp.access.met=true;
   const b=ensureEmperorBond(s);
   b.lastContact=turn(s);
   if (meaningful) b.lastMeaningful=turn(s);

@@ -1,4 +1,3 @@
-import { referralRestraint } from './consortReferrals';
 import { changeMask, maskWait } from './appearances';
 import { setVitalHealth, vitalHealth, isLiving } from './vitals';
 import { monthlyAllowance } from './economy';
@@ -105,7 +104,6 @@ function validAction(state: GameState, actorId: string, actionId: string, target
     const npc = state.npcs.find((row) => row.id === actorId);
     const hostility = npc?.hostility ?? 0;
     if (npc?.allied && hostility < 450) return false;
-    if(referralRestraint(state,actorId))return false;
     const rivalry = state.pc.rankIdx >= 3 || state.pc.favor >= 650 || hostility >= 400;
     const plot = state.court.current?.plots.some((entry) => entry.actor === actorId && entry.target === target &&
       entry.status === 'active' && state.month >= entry.months[entry.stage]);

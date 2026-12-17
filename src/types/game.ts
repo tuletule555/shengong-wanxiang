@@ -440,8 +440,6 @@ export interface PcState {
 }
 
 export interface EmperorState {
-  access?: import('@/engine/imperialAccess').ImperialAccess;
-  referrals?: import('@/engine/consortReferrals').ReferralWorld;
   bond?: import('@/engine/emperorBond').EmperorBond;
   deceased?: boolean;
   health: number;
@@ -614,7 +612,7 @@ export interface TheaterState {
   intimacy?: {id:string;imperial:boolean;step:number;turn:number};
   lifeStep?: number;
   gathering?: { kind: 'consorts' | 'attendants' | 'daily'; index: number; cast: string[]; location: string; step: number };
-  event?: 'imperial_entry' | 'consort_referral' | 'emperor_bond' | 'palace_petition' | 'palace_banquet' | 'intimacy' | 'official_bond' | 'succession' | 'home_visit' | 'gathering' | 'life' | 'regency' | 'private' | 'legacy' | 'birthday' | 'annual_review' | 'court_mini' | 'branch' | 'ending';
+  event?: 'emperor_bond' | 'palace_petition' | 'palace_banquet' | 'intimacy' | 'official_bond' | 'succession' | 'home_visit' | 'gathering' | 'life' | 'regency' | 'private' | 'legacy' | 'birthday' | 'annual_review' | 'court_mini' | 'branch' | 'ending';
   ending?: { endId: string; epilogue: string };
   royalVow?: { id: string; stage: number };
   branch?: { id: string; node: string; audience?: boolean };
