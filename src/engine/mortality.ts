@@ -3,6 +3,7 @@ import { currentTurn,actionOnCooldown,lockAction } from './actionLimits';
 import { applyFx } from './formulas';
 import { hasSafeOuterPass } from './outerAccess';
 import { rngFor } from './courtPlan';
+import { canBackCourt } from './officialStatus';
 
 export interface VitalRecord { illness:number; frailty:number; lastTurn:number; warned:boolean; }
 export interface MortalPlot { kind:'separate'|'regicide'; stage:number; due:number; progress:number; evidence:number; backers?:string[]; status:'active'|'stopped'|'completed'; }
@@ -108,7 +109,7 @@ function progressMortalPlot(s:GameState){
  const p=lifeCycle(s).plot;if(!p||p.status!=='active'||currentTurn(s)<p.due)return;
  p.stage++;p.due=currentTurn(s)+6;
  if(p.kind==='regicide'){
-  if(p.progress<2||s.crisis.active||s.courtOfficials.filter(o=>!o.deceased&&o.bond>=750).length<2||s.pc.cunning<850){p.status='stopped';lifeLog(s,'御药案熔断','前置门路已断，旧计划无法继续，御前却仍会留意相关往来。');return;}
+  if(p.progress<2||s.crisis.active||s.courtOfficials.filter(o=>canBackCourt(o)&&o.bond>=750).length<2||s.pc.cunning<850){p.status='stopped';lifeLog(s,'御药案熔断','前置门路已断，旧计划无法继续，御前却仍会留意相关往来。');return;}
   if(p.stage>=3){s.emp.health=0;p.status='completed';s.emp.deceased=true;lifeCycle(s).successionPending=true;
    lifeLog(s,'大行皇帝','御前久病骤变，宫门已封。旧案并不会因驾崩消失，继位者仍将面对未结的脉案。');s.pc.suspicion=Math.min(1000,s.pc.suspicion+180);}
   else lifeLog(s,'御药案暗流','计划已进入下一段。可随时收手，但已经留下的往来记录不会随之消失。');
@@ -128,7 +129,7 @@ export function mortalPlanBlock(s:GameState){
  if(s.year<6||s.pc.rankIdx<4||s.pc.cunning<850||s.pc.ruthless<750)return '须第六年起、妃位、心计850与狠辣750。';
  if(!s.coup.empWeakened||s.pc.suspicion>=550)return '须已掌握御前药路，并在忌惮低于550时才可筹划。';
  if(!s.items.some(i=>i.qty>0&&i.cat==='毒药秘药'))return '尚无游戏中的禁药筹码。';
- if(s.courtOfficials.filter(o=>!o.deceased&&o.bond>=750).length<2)return '须有两位交情750的在任朝臣相助。';
+ if(s.courtOfficials.filter(o=>canBackCourt(o)&&o.bond>=750).length<2)return '须有两位交情750的在任实权朝臣相助。';
  if(lifeCycle(s).plot?.status==='active')return '已有生死大局进行中。';
  return '';
 }
@@ -155,9 +156,9 @@ export function answerMortalPlot(s:GameState,action:'record'|'backer'|'advance'|
  if(s.ap<1||actionOnCooldown(s,'mortal-action'))return '本旬已应对过，或行动点不足。';
  if(action==='record'&&p.evidence>=1)return '原始脉案已保存，还须另一份独立保结。';
  if(action==='record'&&(s.tab!=='room'||s.activeRoom!=='hospital'))return '须赴太医院保全脉案。';
- if(action==='backer'&&!s.courtOfficials.some(o=>!o.deceased&&o.bond>=700&&!(p.backers??[]).includes(o.id)))return '须有交情700的在任朝臣愿意作保。';
+ if(action==='backer'&&!s.courtOfficials.some(o=>canBackCourt(o)&&o.bond>=700&&!(p.backers??[]).includes(o.id)))return '须有交情700的在任朝臣愿意作保。';
  if(action==='advance'&&p.kind!=='regicide')return '这一步不适用于当前案件。';
- if(action==='advance'&&(s.pc.cunning<850||s.pc.suspicion>=550||s.pc.silver<200||s.courtOfficials.filter(o=>!o.deceased&&o.bond>=750).length<2))return '门路不稳，或不足二百两筹备银。';
+ if(action==='advance'&&(s.pc.cunning<850||s.pc.suspicion>=550||s.pc.silver<200||s.courtOfficials.filter(o=>canBackCourt(o)&&o.bond>=750).length<2))return '门路不稳，或不足二百两筹备银。';
  s.ap--;lockAction(s,'mortal-action',3);
  if(action==='advance'){
   s.pc.silver-=200;
@@ -166,7 +167,7 @@ export function answerMortalPlot(s:GameState,action:'record'|'backer'|'advance'|
   p.status='stopped';applyFx(s,{suspicion:22,prestige:-8});return '门路被察觉，计划熔断，御前已追查往来。';
  }
  if(action==='record')p.evidence++;
- else {const ally=s.courtOfficials.find(o=>!o.deceased&&o.bond>=700&&!(p.backers??[]).includes(o.id))!;
+ else {const ally=s.courtOfficials.find(o=>canBackCourt(o)&&o.bond>=700&&!(p.backers??[]).includes(o.id))!;
  (p.backers??=[]).push(ally.id);ally.bond=Math.max(0,ally.bond-45);p.progress++;}
  return action==='record'?'原始脉案已另存，须下一段证据或人情互相印证。':'旧交已具保结，两份相互印证的筹码可使原议熔断。';
 }

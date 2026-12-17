@@ -273,7 +273,8 @@ export function generationDigest(state: GameState, year: number, genesis: boolea
     plotResults: state.court.current?.plots.map(({ actor, target, status, stage }) => [actor, target, status, stage]) || [],
     facts: state.court.facts.slice(0, 25).map((fact) => [fact.id, fact.actor, fact.target, fact.kind, fact.detail.slice(0, 48)]),
     memories: state.court.memories.slice(0, 3),
-    socialLife: lifeDigest(state)
+    socialLife: lifeDigest(state),
+    officialCareers: state.courtOfficials.filter(o=>!o.deceased).map(o=>[o.id,o.title,o.rank,o.power,o.career?.status,o.career?.merit])
   };
 }
 

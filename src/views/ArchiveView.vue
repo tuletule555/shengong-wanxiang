@@ -3,6 +3,7 @@ import CourtPatronage from '@/components/CourtPatronage.vue';
 import { currentBrief, pupilStatus } from '@/engine/courtCareers';
 import { prospects } from '@/data/courtCareers';
 import { trustedOfficials } from '@/engine/endings';
+import { officialStatus, canBackCourt } from '@/engine/officialStatus';
 import { appearance } from '@/engine/appearances';
 import { computed, ref } from 'vue';
 import { ChevronRight } from 'lucide-vue-next';
@@ -298,7 +299,8 @@ function educateChild(act: 'study' | 'virtue' | 'nurse' | 'support' | 'title') {
             <div class="text-[10.5px] text-[#F5DC9F] truncate">{{ o.title }}（{{ o.rank }}）· {{ o.faction }}</div>
             <div class="flex flex-wrap items-center gap-1 text-[10.5px]">
               <span class="text-[#7CE3CC]">交情 {{ o.bond }} · {{ appearance(store.state, o) }}</span>
-              <span v-if="o.clanRel !== 'feud' && o.bond >= 650" class="text-[#F5DC9F]">{{ o.bond >= 720 ? '可作保' : '助晋封' }}</span>
+              <span class="opacity-75">{{ officialStatus(o) }}</span>
+              <span v-if="canBackCourt(o) && o.bond >= 650" class="text-[#F5DC9F]">{{ o.bond >= 720 ? '可作保' : '助晋封' }}</span>
               <span class="opacity-75">权重 {{ o.power }}</span>
               <span v-if="o.dirtFound" class="text-amber-300 font-bold">已握把柄</span>
             </div>

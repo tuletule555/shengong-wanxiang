@@ -1,5 +1,6 @@
 import { recallExpiredOuting } from './outerAccess';
 import { syncDowager, worldText } from './worldIdentity';
+import { ensureOfficialCareer } from './courtPersonnel';
 import { migrateScores } from './scores';
 import { emptyPalaceLife, ensurePalaceLife } from './palaceLife';
 import { createCrisisState } from './crisis';
@@ -15,7 +16,7 @@ import type { GameSettings, GameState, SaveSnapshot } from '@/types/game';
 
 import { courtTurn, emptyCourt } from './courtPlan';
 
-export const CURRENT_SCHEMA_VERSION = 6;
+export const CURRENT_SCHEMA_VERSION = 7;
 
 export function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
@@ -277,6 +278,7 @@ export function ensureWorldRosters(state: GameState): void {
     });
   }
 
+  for (const official of state.courtOfficials) ensureOfficialCareer(state, official);
   if (!Array.isArray(state.palaceServants) || !state.palaceServants.length) {
     state.palaceServants = deepClone(DEFAULT_PALACE_SERVANTS);
   } else {

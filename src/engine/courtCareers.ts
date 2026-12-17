@@ -1,4 +1,6 @@
 import { offices, prospects, skillName } from '@/data/courtCareers';
+import { canBackCourt, isServingOfficial } from './officialStatus';
+import { creditOfficialWork, ensureOfficialCareer } from './courtPersonnel';
 import type { CourtOfficial, GameState } from '@/types/game';
 import { currentTurn, lockAction } from './actionLimits';
 import { applyFx } from './formulas';
@@ -14,14 +16,14 @@ const limited = (s: GameState, ap: number) =>
   s.terminal || s.pc.health <= 0 ? '本世已终' : s.crisis.active ? '御前大案待审' : s.ap < ap ? '行动点不足' : '';
 const cooling = (turns: number) => turns ? '还需 ' + turns + ' 旬' : '';
 const backer = (s: GameState, except: string, faction?: string) => s.courtOfficials
-  .filter(o => !o.deceased && o.id !== except && o.clanRel !== 'feud' && o.bond >= 500 && (!faction || o.faction === faction))
+  .filter(o => canBackCourt(o) && o.id !== except && o.bond >= 500 && (!faction || o.faction === faction))
   .sort((a, b) => b.bond - a.bond)[0];
 
 export function currentBrief(s: GameState) {
   const entry = s.storyHistory[briefKey];
   if (!entry || currentTurn(s) - entry.turn > 6) return;
   const owner = s.courtOfficials.find(o => o.id === entry.result);
-  if (owner) return { owner, started: entry.turn, remaining: entry.turn + 6 - currentTurn(s) };
+  if (owner && isServingOfficial(owner)) return { owner, started: entry.turn, remaining: entry.turn + 6 - currentTurn(s) };
 }
 
 export function courtOptions(s: GameState, o: CourtOfficial) {
@@ -42,7 +44,7 @@ export function courtOptions(s: GameState, o: CourtOfficial) {
     o.bond >= 550 ? '已熟识，须共事深交' : power < need ? skillName[office.skill] + '须达 ' + need : '') || limited(s, 1);
   const referralBlock = dead || contact || cooling(wait(s, 'court-referral')) ||
     (!friend ? '须另一位非宿仇朝臣交情达 500' : o.bond >= 650 ? '已可自行往来' : '') || limited(s, 1);
-  const caseBlock = dead || (mine ? now === stamp ? '下旬再来回话' : '' :
+  const caseBlock = dead || (!isServingOfficial(o) ? '已离任，公事与职权暂停，仍可投书往来' : '') || (mine ? now === stamp ? '下旬再来回话' : '' :
     active ? '先办完' + active.owner.name + '的差事' : cooling(wait(s, briefKey))) || limited(s, 1);
   return { office, brief, contact, mine, active, friend, letterBlock, referralBlock, caseBlock,
     letterGain: Math.min(550 - o.bond, power >= need + 100 ? 22 : 16),
@@ -93,6 +95,7 @@ export function workWithOfficial(s: GameState, id: string, mode: CourtChoice) {
       o.bond = Math.min(1000, o.bond + (disclose ? Math.ceil(a.gain / 2) : a.gain));
     }
     const fx = disclose ? { popularity: 6, prestige: 4, suspicion: 3 } : a.office.reward;
+    creditOfficialWork(s, o, disclose);
     message += applyFx(s, fx).join(' · ');
   }
   if (o.bond !== old && !message.endsWith('。')) message += '。';
@@ -179,6 +182,7 @@ export function supportPupil(s: GameState, id: string, mode: PatronChoice) {
         secret: p.secret, dirtFound: false, perkKey: p.perkKey, perkLabel: p.perkLabel
       });
       ensurePalaceLife(s);
+      ensureOfficialCareer(s, s.courtOfficials.find(o => o.id === id)!);
       rememberPerson(s, id, '从' + p.start + '走到' + p.title + '，旧日的提携与取舍都留在心里。');
       message += '授任' + p.title + '，名列前朝百官。交情 ' + bond + (loyal ? '，母族添一世交。' : '，尚须经营。');
     } else message += '迈入下一程。';

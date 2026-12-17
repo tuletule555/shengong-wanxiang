@@ -95,6 +95,10 @@ export function applyIdentityHints(s: GameState, raw: unknown) {
     }
     const inner = s.life.people[h.id];
     if (inner) Object.assign(inner.stats, h.attributes);
+    if (o?.career && inner) {
+      o.career.ability = Math.max(300,Math.min(900,Math.round((inner.stats.insight+inner.stats.resolve)/2)));
+      o.career.reputation = Math.max(300,Math.min(850,Math.round((inner.stats.integrity+inner.stats.tact)/2)));
+    }
     const actor = s.court.actors[h.id];
     if (actor) {
       actor.profile.name = h.name; actor.profile.age = h.age;

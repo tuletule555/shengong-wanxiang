@@ -1,4 +1,5 @@
 import { progressLife, considerSeparation, lifeCycle } from './mortality';
+import { reviewCourtPersonnel } from './courtPersonnel';
 import { rollHomeVisit } from './imperialHome';
 import { recallExpiredOuting } from './outerAccess';
 import { imperialVisit } from './imperialVisits';
@@ -807,6 +808,7 @@ export function advanceXun(
     return result;
   }
   const hadPoison = state.playerPoison && state.playerPoison.nextTurn <= currentTurn(state);
+  reviewCourtPersonnel(state);
   const fatalPoison = progressPlayerPoison(state);
   if (fatalPoison) {
     result.fatalEndingId = 'end_murder';
@@ -1135,6 +1137,9 @@ export function launchSecondGen(
   state.apprentices = {};
   state.life = emptyPalaceLife();
   state.courtOfficials = state.courtOfficials.filter(o => !o.id.startsWith('pupil_'));
+  for(const official of state.courtOfficials)if(official.career){
+    official.career.lastReview=0;official.career.lastChange=currentTurn(state);
+  }
   state.dialogueHistory = {};
   state.playerPoison = null;
   state.relationships = {};

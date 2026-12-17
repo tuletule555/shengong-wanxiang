@@ -4,6 +4,7 @@ import { banquetAftermath, banquetThemes, banquetTurns, oldTieStories, palaceSty
 import { prospects } from '@/data/courtCareers';
 import { RECRUITABLE_SERVANTS } from '@/data/rosters';
 import { characterAccess } from './worldIdentity';
+import { isServingOfficial } from './officialStatus';
 
 const turn = (s: GameState) => ((s.year - 1) * 12 + s.month - 1) * 3 + s.xun;
 const cap = (v: number, max = 1000) => Math.max(0, Math.min(max, Math.round(v)));
@@ -646,7 +647,7 @@ export function tickPalaceLife(s: GameState, generate = true) {
   }
   for (const p of prospects) {
     const o = s.courtOfficials.find(o => o.id === p.id), a = s.apprentices[p.id];
-    if (!o || !a || a.stage < 3 || now - a.started < 36 || w.oldTies.some(t => t.person === p.id)) continue;
+    if (!o || !isServingOfficial(o) || !a || a.stage < 3 || now - a.started < 36 || w.oldTies.some(t => t.person === p.id)) continue;
     w.oldTies.push({ person: p.id, opened: now, deadline: now + 18, status: 'pending' });
     note(s, '故人入朝 · ' + oldTieStories[p.id].title, o.name + '核到了你母族的一件公事。昔日受你扶持的人，如今要你在旧恩与公事之间给个答复。详见宫中往来。');
   }

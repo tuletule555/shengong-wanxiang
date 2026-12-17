@@ -36,6 +36,7 @@ export function canOfferNpcFavor(state: GameState, npc: NpcState) {
 }
 
 export function officialGiftBlock(official: CourtOfficial, state?: GameState) {
+  if (official.deceased) return '此人已经离世。';
   if (!state?.court.identities?.[official.id] && ['off_xie', 'off_shen', 'off_lin', 'off_jiang'].includes(official.id)) return '此人自有门规，私下厚礼会退回。';
   if (official.clanRel === 'feud') return '两族仍有宿仇，须先由母族斡旋。';
   const p = state?.life?.people[official.id];

@@ -32,7 +32,7 @@ export function lifePerson(s: GameState, id: string) {
   return { id, name: id === 'emperor' ? s.emp.name : p?.name ?? doctor, sprite: p && 'sprite' in p ? p.sprite : p && 'gender' in p ?
     p.gender === 'female' ? child ? 'child_girl' : 'hero_f14' : child ? 'child_boy' : 'hero_m6' : 'wen', bond: p && 'bond' in p ? p.bond : 300,
     hostility: p && 'hostility' in p ? p.hostility : 0, person: p, child,
-    role: child ? 'child' : id === 'emperor' ? 'emperor' : id.startsWith('off_') ? 'official' :
+    role: child ? 'child' : id === 'emperor' ? 'emperor' : s.courtOfficials.some(o=>o.id===id) ? 'official' :
       id.startsWith('doctor_') || id === 'wen' ? 'doctor' : n?.group === 'harem' || id.startsWith('court_consort_') ? 'consort' : 'attendant' };
 }
 

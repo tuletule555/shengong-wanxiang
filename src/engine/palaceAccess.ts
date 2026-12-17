@@ -1,4 +1,5 @@
 import { PROMO_RULES } from '@/data/items';
+import { canBackCourt } from './officialStatus';
 import type { DraftCandidate, GameState } from '@/types/game';
 import { applyFx } from './formulas';
 
@@ -61,7 +62,7 @@ export function resetCourtCandidates(candidates: DraftCandidate[]) {
 }
 
 export function hasCourtAlly(state: GameState) {
-  return state.courtOfficials.some((official) => official.bond >= 650 && official.clanRel !== 'feud');
+  return state.courtOfficials.some((official) => canBackCourt(official) && official.bond >= 650);
 }
 
 export function deposeQueenBlock(state: GameState) {
@@ -75,7 +76,7 @@ export function deposeQueenBlock(state: GameState) {
 export function seniorRankSupport(state: GameState) {
   const friends = state.npcs.filter(n => n.unlocked && n.bond >= 700 && n.hostility < 300 &&
     n.id !== 'emperor' && (!state.court.actors[n.id] || state.court.actors[n.id].status === 'active')).length;
-  const officials = state.courtOfficials.filter(o => o.bond >= 650 && o.clanRel !== 'feud').length;
+  const officials = state.courtOfficials.filter(o => canBackCourt(o) && o.bond >= 650).length;
   const backing = friends + officials + Number(state.pc.popularity >= 700);
   if (state.pc.rankIdx === 4 && backing < 1) return '晋贵妃须有一份助力';
   if (state.pc.rankIdx === 5 && backing < 3) return '晋皇贵妃须有三份助力（已有' + backing + '份）';
@@ -86,7 +87,7 @@ export function promotionRequirements(state: GameState) {
   const rule = PROMO_RULES[state.pc.rankIdx + 1];
   if (!rule) return null;
   const heirs = Math.min(2, state.children.length);
-  const support = state.courtOfficials.some(o => o.id === 'off_su' && o.bond >= 650 && o.clanRel !== 'feud');
+  const support = state.courtOfficials.some(o => o.perkKey === 'prestige' && canBackCourt(o) && o.bond >= 650);
   return {
     months: rule.months,
     favor: rule.favor - heirs * 30,

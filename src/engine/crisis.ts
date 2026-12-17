@@ -1,4 +1,5 @@
 import type { CrisisActionKind, CrisisState, GameState } from '@/types/game';
+import { canBackCourt } from './officialStatus';
 import { canSocializeWithNpc, currentTurn, isActiveConsort } from './actionLimits';
 import { applyFx } from './formulas';
 
@@ -40,7 +41,7 @@ export function crisisBacker(state: GameState) {
   const serious = state.crisis.source === 'coup' || state.crisis.source === 'pregnancy';
   const backer = state.npcs.find((npc) => ['dowager', 'queen', 'lu'].includes(npc.id) && canSocializeWithNpc(state, npc) &&
     npc.hostility < 300 && npc.bond >= (serious ? 850 : 720));
-  return backer ?? state.courtOfficials.find((official) => official.bond >= (serious ? 880 : 780));
+  return backer ?? state.courtOfficials.find((official) => canBackCourt(official) && official.bond >= (serious ? 880 : 780));
 }
 
 export function crisisActionBlock(state: GameState, kind: CrisisActionKind): string {

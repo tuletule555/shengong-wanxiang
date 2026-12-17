@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import OfficialBrief from '@/components/OfficialBrief.vue';
 import { officialRequestBlock } from '@/engine/worldIdentity';
+import OfficialCareer from '@/components/OfficialCareer.vue';
+import { isServingOfficial, canBackCourt } from '@/engine/officialStatus';
 import { contactKey } from '@/engine/courtCareers';
 import { appearance } from '@/engine/appearances';
 import { computed } from 'vue';
@@ -103,15 +105,16 @@ const official = computed(() =>
 const contactWait = computed(() => official.value ? Math.max(0, (store.state.actionReadyTurns[contactKey(official.value.id)] ?? 0) - store.currentTurn()) : 0);
 const courtPetitionCooling = computed(() => actionOnCooldown(store.state, 'court-petition'));
 const canUseOfficialPerk = computed(() => canPetitionCourt(store.state) && !!official.value &&
-  (official.value.bond >= 600 || official.value.dirtFound) && !courtPetitionCooling.value);
+  isServingOfficial(official.value) && official.value.power >= 40 && (official.value.bond >= 600 || official.value.dirtFound) && !courtPetitionCooling.value);
 const canBorrowImpeachment = computed(() => canPetitionCourt(store.state) &&
-  !!official.value && (official.value.bond >= 500 || official.value.dirtFound));
+  !!official.value && canBackCourt(official.value) && (official.value.bond >= 500 || official.value.dirtFound));
 const unmarriedKids = computed(() => store.state.children.filter((c) => c.age >= 15 && !c.spouse));
 
 function officialAction(act: 'clan' | 'befriend' | 'perk' | 'impeach' | 'investigate') {
   const o = official.value;
   if(o?.deceased)return;
   if (!o) return;
+  if ((act === 'perk' || act === 'impeach') && (!isServingOfficial(o) || o.power < 40)) return store.showToast('此人已离任或实权不足，旧交不能代替在朝职权。');
   if (act === 'impeach' && !canBorrowImpeachment.value) {
     return store.showToast('借刀参劾须达到妃位，并与该官员交情达到 500 或握有其把柄。');
   }
@@ -219,7 +222,7 @@ function officialAction(act: 'clan' | 'befriend' | 'perk' | 'impeach' | 'investi
 function confirmOfficialMarriage(childId: string) {
   const o = official.value;
   const c = store.state.children.find((x) => x.id === childId);
-  if (!o || !c) return;
+  if (!o || !c || o.deceased || c.deceased) return;
   if (c.age < 15 || c.spouse) return store.showToast('只有已成年且尚未定亲的皇嗣可以联姻。');
   if (store.state.court.marriageClaims[o.id] && store.state.court.marriageClaims[o.id] !== 'pc') {
     return store.showToast('此府已与别宫定下婚约。');
@@ -581,11 +584,12 @@ function adoptOtherHeir() {
         <button v-if="store.officialInvitation(official.id)" class="py-2 rounded-full parchment-subcard w-full" @click="store.openOfficialChapter(official.id)">赴廊下私约（1 AP）</button>
         <button v-if="!store.privateBlock(official.id)" class="py-2 rounded-full parchment-subcard w-full" @click="store.openPrivate(official.id)">相约灯下独坐（1 AP）</button>
       </section>
+      <OfficialCareer :official="official" />
       <OfficialBrief :official="official" />
       <button class="w-full py-2 rounded-full parchment-subcard font-bold" @click="store.openPalaceAffairs('pacts', official.id)">察人 · 议约 · 旧日人情</button>
       <div class="parchment-subcard rounded-2xl p-3 space-y-1">
         <p>交情 450 可议亲，妃位后 500 可借刀参劾，600 可请托。持有把柄可免这三项交情要求。</p>
-        <p class="sheet-muted">无宿仇且交情达 650 可助晋封，720 可作保。</p>
+        <p class="sheet-muted">在任且实权至少40、无宿仇，交情达650可助晋封，720可作保。离任仍可维系私交。</p>
         <div class="font-bold">专属职权 · <span class="sheet-jade">{{ official.perkLabel }}</span></div>
         <div class="sheet-muted">把柄：{{ official.dirtFound ? `【已握把柄】${official.secret}` : '尚未查实（可暗查敲打）' }}</div>
         <div class="sheet-muted">适婚子嗣：{{ official.heirMatch.boy }} / {{ official.heirMatch.girl }}</div>

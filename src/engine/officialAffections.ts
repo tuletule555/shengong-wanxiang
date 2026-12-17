@@ -5,6 +5,7 @@ import { rngFor } from './courtPlan';
 import { applyFx } from './formulas';
 import { officialPrivateScenes } from '@/data/officialPrivateScenes';
 import { adultEpisodes } from '@/data/livingCourt';
+import { isServingOfficial } from './officialStatus';
 
 export function officialTemper(s:GameState,id:string){
  const remade=s.court.identities?.[id];
@@ -24,7 +25,7 @@ export function officialOrientation(s:GameState,id:string){
 }
 export function officialEncounter(s:GameState,rng=Math.random){
  if(s.terminal||s.crisis.active||s.pc.age<18)return;
- const candidates=s.courtOfficials.filter(o=>!o.deceased&&(o.lastSeenTurn===undefined||currentTurn(s)-o.lastSeenTurn>=1));
+ const candidates=s.courtOfficials.filter(o=>isServingOfficial(o)&&(o.lastSeenTurn===undefined||currentTurn(s)-o.lastSeenTurn>=1));
  if(!candidates.length||rng()>=0.52)return;
  const o=candidates[Math.floor(rng()*candidates.length)];
  o.met=true;o.temperament??=officialTemper(s,o.id);o.lastSeenTurn=currentTurn(s);

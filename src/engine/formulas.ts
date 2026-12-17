@@ -1,6 +1,7 @@
 export { hasSafeOuterPass } from './outerAccess';
 import { afterEffect } from './scores';
 import { dowagerAlive } from './worldIdentity';
+import { canBackCourt, officialWeight } from './officialStatus';
 import { MASK_EFFECTS, RANKS } from '@/data/items';
 import { MAP_LOCATIONS } from '@/data/map';
 import type {
@@ -158,11 +159,11 @@ export function calcEmpressRace(state: GameState): {
   ensureWorldRosters(state);
   ensureImperialPolitics(state);
   const dw = dowagerAlive(state) ? state.npcs.find((n) => n.id === 'dowager') : undefined;
-  const offSu = state.courtOfficials.find((o) => o.id === 'off_su');
-  const offXie = state.courtOfficials.find((o) => o.id === 'off_xie');
-  const offPei = state.courtOfficials.find((o) => o.id === 'off_pei');
+  const offSu = state.courtOfficials.find((o) => o.perkKey === 'prestige' && canBackCourt(o));
+  const offXie = state.courtOfficials.find((o) => o.perkKey === 'reputation' && canBackCourt(o));
+  const offPei = state.courtOfficials.find((o) => o.perkKey === 'royal_back' && canBackCourt(o));
   const mySons = (state.children || []).filter((c) => c.gender === 'male').length;
-  const courtSupport = Math.round(((offSu?.bond ?? 200) + (offXie?.bond ?? 200) + (offPei?.bond ?? 200)) / 3);
+  const courtSupport = Math.round([offSu,offXie,offPei].reduce((sum,o)=>sum+(o?.bond??0)*officialWeight(o),0)/3);
   const pcScore = Math.round(
     state.pc.rankIdx * 11 +
       (state.pc.favor ?? 400) * 0.045 +
@@ -205,7 +206,7 @@ export function calcDeposeQueenChance(state: GameState): number {
   ensureWorldRosters(state);
   const qNpc = state.npcs.find((n) => n.id === state.queenState.holderNpcId);
   const hasDirt = !!(qNpc && qNpc.dirtHeld);
-  const alliedCourt = state.courtOfficials.filter((o) => o.bond >= 650 && o.clanRel !== 'feud').length;
+  const alliedCourt = state.courtOfficials.filter((o) => canBackCourt(o) && o.bond >= 650).length;
   return (
     22 +
     (hasDirt ? 32 : 0) +
@@ -261,14 +262,14 @@ export function calcCoupOdds(state: GameState): {
   if (dowager && dowager.bond >= 750) { odds += 10; notes.push('太后慈宁密诏(+10%)'); }
   if (state.coup?.empWeakened) { odds += 18; notes.push('龙涎暗药削弱龙体(+18%)'); }
 
-  const offXiao = state.courtOfficials.find((o) => o.id === 'off_xiao');
-  const offHuo = state.courtOfficials.find((o) => o.id === 'off_huo');
-  const offPei = state.courtOfficials.find((o) => o.id === 'off_pei');
+  const offXiao = state.courtOfficials.find((o) => o.perkKey === 'military' && canBackCourt(o));
+  const offHuo = state.courtOfficials.find((o) => o.perkKey === 'gate_pass' && canBackCourt(o));
+  const offPei = state.courtOfficials.find((o) => o.perkKey === 'royal_back' && canBackCourt(o));
   if (offXiao && (offXiao.bond >= 650 || offXiao.dirtFound)) { odds += 12; notes.push('镇国公兵部呼应(+12%)'); }
   if (offHuo && (offHuo.bond >= 650 || offHuo.dirtFound)) { odds += 10; notes.push('九门提督开城(+10%)'); }
   if (offPei && (offPei.bond >= 650 || offPei.dirtFound)) { odds += 10; notes.push('宗室靖王起兵(+10%)'); }
 
-  const inlawCnt = state.courtOfficials.filter((o) => o.clanRel === 'inlaw').length;
+  const inlawCnt = state.courtOfficials.filter((o) => canBackCourt(o) && o.clanRel === 'inlaw').length;
   if (inlawCnt > 0) {
     const b = Math.min(18, inlawCnt * 6);
     odds += b;
