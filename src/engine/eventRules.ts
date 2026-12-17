@@ -87,30 +87,42 @@ export function isSpecialEventEligible(state: GameState, ev: SpecialEventConfig)
     case 'ev_portrait_painter':
       return empActive;
 
-    // 12 种帝王性格专属条件奇遇
+    // 12 种帝王性格专属条件奇遇（每种性格各 2 个，共 24 个）
     case 'ev_emp_suspicious_ledger':
+    case 'ev_emp_suspicious_tea':
       return empActive && state.emp.persId === 'emp_suspicious';
     case 'ev_emp_playboy_lantern':
+    case 'ev_emp_playboy_mask':
       return empActive && state.emp.persId === 'emp_playboy';
     case 'ev_emp_obsessive_jade':
+    case 'ev_emp_obsessive_letter':
       return empActive && state.emp.persId === 'emp_obsessive' && state.pc.favor >= 140;
     case 'ev_emp_kind_relief':
+    case 'ev_emp_kind_pardon':
       return empActive && state.emp.persId === 'emp_kind';
     case 'ev_emp_fierce_hunt':
+    case 'ev_emp_fierce_border':
       return empActive && state.emp.persId === 'emp_fierce';
     case 'ev_emp_weak_medicine':
+    case 'ev_emp_weak_sun':
       return !state.emp.deceased && state.emp.persId === 'emp_weak';
     case 'ev_emp_ascetic_sutra':
+    case 'ev_emp_ascetic_snow':
       return empActive && state.emp.persId === 'emp_ascetic';
     case 'ev_emp_miser_audit':
+    case 'ev_emp_miser_fabric':
       return empActive && state.emp.persId === 'emp_miser';
     case 'ev_emp_literary_poem':
+    case 'ev_emp_literary_paint':
       return empActive && state.emp.persId === 'emp_literary';
     case 'ev_emp_capricious_feast':
+    case 'ev_emp_capricious_dice':
       return empActive && state.emp.persId === 'emp_capricious';
     case 'ev_emp_filial_longevity':
+    case 'ev_emp_filial_birthday':
       return empActive && state.emp.persId === 'emp_filial' && dowagerAlive(state);
     case 'ev_emp_disguised_chess':
+    case 'ev_emp_disguised_bird':
       return empActive && state.emp.persId === 'emp_disguised';
 
     // 太后 / 嫔妃 / 前朝 / 攻略对象 / 宫人侍卫 / 舆论条件事件
@@ -176,6 +188,37 @@ export function isSpecialEventEligible(state: GameState, ev: SpecialEventConfig)
       return state.pc.silver >= 60 || state.pc.rankIdx >= 1;
     case 'ev_rumor_storm_counter':
       return state.pc.suspicion >= 180 || state.pc.prestige >= 320 || state.year >= 2;
+    case 'ev_dowager_buddhist_lamp':
+      return dowagerAlive(state) && ['dowager_buddhist', 'dowager_heir'].includes(state.dowager.persId);
+    case 'ev_dowager_hedonist_opera':
+      return (
+        dowagerAlive(state) &&
+        ['dowager_hedonist', 'dowager_clan', 'dowager_resentful'].includes(state.dowager.persId)
+      );
+    case 'ev_queen_winter_coal':
+      return queenActive && (WINTER_MONTHS.has(m) || state.pc.rankIdx >= 1);
+    case 'ev_hua_archery_dare':
+      return isLiving(state, 'hua');
+    case 'ev_su_wanqing_tea_poison':
+      return isLiving(state, 'rom_concubine');
+    case 'ev_shen_rare_scroll':
+      return isLiving(state, 'concubine_shen');
+    case 'ev_liu_kitchen_raid':
+      return isLiving(state, 'concubine_liu');
+    case 'ev_official_censor_audit':
+      return state.year >= 2 || state.pc.family >= 260;
+    case 'ev_official_general_banquet':
+      return state.pc.rankIdx >= 1 || state.pc.military >= 150;
+    case 'ev_official_treasury_market':
+      return hasShop || state.pc.silver >= 180;
+    case 'ev_wen_rain_umbrella':
+      return isLiving(state, 'wen');
+    case 'ev_lu_west_gate_pass':
+      return isLiving(state, 'lu');
+    case 'ev_prince_auction_bid':
+      return isLiving(state, 'rom_prince') && state.pc.silver >= 80;
+    case 'ev_shenxing_file_leak':
+      return state.year >= 2 || state.pc.cunning >= 320;
 
     default:
       return true;
@@ -184,34 +227,60 @@ export function isSpecialEventEligible(state: GameState, ev: SpecialEventConfig)
 
 const EMPEROR_PERSONALITY_EVENT_IDS = new Set([
   'ev_emp_suspicious_ledger',
+  'ev_emp_suspicious_tea',
   'ev_emp_playboy_lantern',
+  'ev_emp_playboy_mask',
   'ev_emp_obsessive_jade',
+  'ev_emp_obsessive_letter',
   'ev_emp_kind_relief',
+  'ev_emp_kind_pardon',
   'ev_emp_fierce_hunt',
+  'ev_emp_fierce_border',
   'ev_emp_weak_medicine',
+  'ev_emp_weak_sun',
   'ev_emp_ascetic_sutra',
+  'ev_emp_ascetic_snow',
   'ev_emp_miser_audit',
+  'ev_emp_miser_fabric',
   'ev_emp_literary_poem',
+  'ev_emp_literary_paint',
   'ev_emp_capricious_feast',
+  'ev_emp_capricious_dice',
   'ev_emp_filial_longevity',
-  'ev_emp_disguised_chess'
+  'ev_emp_filial_birthday',
+  'ev_emp_disguised_chess',
+  'ev_emp_disguised_bird'
 ]);
 
 const CONTEXTUAL_BOOST_EVENT_IDS = new Set([
   'ev_dowager_iron_test',
+  'ev_dowager_buddhist_lamp',
+  'ev_dowager_hedonist_opera',
   'ev_queen_chess_invite',
+  'ev_queen_winter_coal',
   'ev_hua_silk_clash',
+  'ev_hua_archery_dare',
   'ev_su_wanqing_secret',
+  'ev_su_wanqing_tea_poison',
   'ev_shen_liu_poetry',
+  'ev_shen_rare_scroll',
+  'ev_liu_kitchen_raid',
   'ev_official_court_letter',
+  'ev_official_censor_audit',
+  'ev_official_general_banquet',
+  'ev_official_treasury_market',
   'ev_wen_herb_night',
+  'ev_wen_rain_umbrella',
   'ev_lu_night_patrol',
+  'ev_lu_west_gate_pass',
   'ev_prince_tea_whisper',
+  'ev_prince_auction_bid',
   'ev_minister_hostage_echo',
   'ev_master_actor_omen',
   'ev_servant_qingdai_tip',
   'ev_eunuch_guard_favor',
   'ev_rumor_storm_counter',
+  'ev_shenxing_file_leak',
   'ev_charcoal',
   'ev_snow_zither',
   'ev_snow_hotpot',

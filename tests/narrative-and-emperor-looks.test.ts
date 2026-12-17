@@ -42,12 +42,12 @@ describe('皇帝多形象与全宫性格化文案/条件事件系统', () => {
 
   it('12 种帝王性格均配备专属台词、御前奏对文案、场景背景与专属事件', () => {
     for (const pers of EMP_PERSONALITIES) {
-      expect(EMPEROR_PERSONALITY_LINES[pers.id]?.length).toBeGreaterThanOrEqual(6);
+      expect(EMPEROR_PERSONALITY_LINES[pers.id]?.length).toBeGreaterThanOrEqual(16);
       expect(EMPEROR_AUDIENCE_LABELS[pers.id]).toBeTruthy();
       expect(EMPEROR_TEMPERS[pers.id]?.bgKey).toBeTruthy();
     }
-    expect(EMPEROR_PERSONALITY_SPECIAL_EVENTS.length).toBe(12);
-    expect(EXTENDED_CONDITIONAL_EVENTS.length).toBeGreaterThanOrEqual(12);
+    expect(EMPEROR_PERSONALITY_SPECIAL_EVENTS.length).toBe(24);
+    expect(EXTENDED_CONDITIONAL_EVENTS.length).toBeGreaterThanOrEqual(28);
 
     const state = createInitialGameState();
     state.emp.persId = 'emp_literary';
@@ -62,10 +62,16 @@ describe('皇帝多形象与全宫性格化文案/条件事件系统', () => {
 
   it('8 种太后性格、核心角色、配角与场景过渡文案均已覆盖且非空', () => {
     for (const dp of DOWAGER_PERSONALITIES) {
-      expect(DOWAGER_PERSONALITY_LINES[dp.id]?.length).toBeGreaterThanOrEqual(5);
+      expect(DOWAGER_PERSONALITY_LINES[dp.id]?.length).toBeGreaterThanOrEqual(12);
     }
-    expect(Object.keys(CHARACTER_LINES).length).toBeGreaterThanOrEqual(12);
-    expect(Object.keys(LOCATION_DIALOGUE).length).toBeGreaterThanOrEqual(5);
+    expect(Object.keys(CHARACTER_LINES).length).toBeGreaterThanOrEqual(15);
+    for (const lines of Object.values(CHARACTER_LINES)) {
+      expect(lines.length).toBeGreaterThanOrEqual(20);
+    }
+    expect(Object.keys(LOCATION_DIALOGUE).length).toBeGreaterThanOrEqual(10);
+    for (const lines of Object.values(LOCATION_DIALOGUE)) {
+      expect(lines.length).toBeGreaterThanOrEqual(10);
+    }
 
     expect(supportingDialogue('off_xie').length).toBeGreaterThanOrEqual(10);
     expect(supportingDialogue('ps_lidequan').length).toBeGreaterThanOrEqual(10);

@@ -72,10 +72,10 @@ describe('成年私语、朝臣边界与宫中生死',()=>{
   const s=state();s.emp.age=12;s.npcs.find(n=>n.id==='emperor')!.age=40;
   expect(makeIntimateScene(s,'emperor',true)).toBeUndefined();
  });
- it('养心殿朝臣可相遇，三十种公私事件；性向不合与端方性格可能拒绝',()=>{
-  const s=state();expect(officialEncounter(s,()=>0)).toBeDefined();expect(OFFICIAL_MEETING_SCENES).toHaveLength(30);
+ it('养心殿朝臣可相遇，四十种公私事件；性向不合与端方性格可能拒绝',()=>{
+  const s=state();expect(officialEncounter(s,()=>0)).toBeDefined();expect(OFFICIAL_MEETING_SCENES.length).toBeGreaterThanOrEqual(40);
   const o=s.courtOfficials[0];o.met=true;o.bond=800;o.clanRel='neutral';o.temperament='端方重诺';
-  expect(lifeCatalog(s,o.id)).toHaveLength(30);
+  expect(lifeCatalog(s,o.id).length).toBeGreaterThanOrEqual(40);
   const old=o.bond;flirtOfficial(s,o.id,()=>0.99);expect(o.bond).toBeLessThan(old);
   const ap=s.ap;flirtOfficial(s,o.id,()=>0);expect(s.ap).toBe(ap);
  });
