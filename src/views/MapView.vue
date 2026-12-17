@@ -64,6 +64,11 @@ function selectPrimaryLoc(loc: MapLocation) {
 function enterSubLocation(sub: MapSubLocation, idx: number) {
   store.state.selectedSubIdx = idx;
   const loc = currentLoc.value;
+  if (loc.zone === 'outer' && !outerPass.value.ok) {
+    store.openSheet('palace_exit', { targetLocId: loc.id });
+    return;
+  }
+  if (sub.kind !== 'encounter' && store.exploreCourt(loc.id, idx)) return;
   if (sub.kind === 'yangxin') {
     store.sfx('click');
     store.openSheet('yangxin_gate');
@@ -113,6 +118,7 @@ function blindExploreLoc() {
     return;
   }
   if (!store.consumeAp(1)) return;
+  if (store.exploreCourt(loc.id)) return;
   const pool = LOC_THEATER_POOLS[loc.id] || (loc.theater ? [loc.theater] : []);
   if (pool.length && Math.random() < 0.5) {
     const pick = pool[Math.floor(Math.random() * pool.length)];

@@ -194,6 +194,13 @@ function goNext() {
             <button class="px-2.5 py-1 rounded-full parchment-subcard text-[11px] font-semibold" @click="store.sfx('click'); store.openSheet('presets')">读取 / 导出预设</button>
           </div>
         </div>
+        <label class="parchment-subcard px-3 py-2 rounded-xl text-xs flex items-center justify-between gap-2 cursor-pointer">
+          <span>
+            <strong>启用 AI 推演</strong>
+            <span class="block text-[10px] sheet-muted">影响开局格局与年度图谋，入宫后锁定。</span>
+          </span>
+          <input v-model="store.setupAiEnabled" type="checkbox" class="w-4 h-4 shrink-0 accent-[#2B7A6C]" />
+        </label>
         <div class="grid grid-cols-5 gap-2.5 pt-1">
           <button class="col-span-2 py-3 rounded-full parchment-subcard font-bold text-xs flex items-center justify-center gap-1" @click="store.rollSetupDestiny()">
             <Dices class="w-4 h-4" />重摇天命

@@ -225,9 +225,9 @@ const jsonText = ref('');
   <template v-else-if="sheet.name === 'ending_settlement'">
     <div class="p-4 border-b border-[var(--sheet-border)] flex items-center justify-between">
       <span class="font-serif-cn font-bold text-base">青史定格 · 终局结算</span>
-      <button class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
+      <button v-if="!store.state.terminal" class="p-1" @click="store.closeSheet()"><X class="w-4 h-4" /></button>
     </div>
-    <div class="p-4 space-y-3 text-xs">
+    <div class="p-4 min-h-0 overflow-y-auto thin-scroll space-y-3 text-xs">
       <div class="parchment-subcard rounded-2xl p-4 text-center space-y-2 border border-[#B68938]/60">
         <div class="text-[11px] sheet-gold font-bold">{{ endingMeta?.cat || '功成身退' }}</div>
         <div class="font-serif-cn font-bold text-lg text-[#1D3832]">{{ endingMeta?.name || '平淡终老 · 功成身退' }}</div>
@@ -240,12 +240,13 @@ const jsonText = ref('');
         <p class="leading-relaxed sheet-muted pt-0.5 text-left">{{ sheet.props?.epilogue }}</p>
       </div>
       <div class="space-y-2">
-        <button class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.closeSheet()">
+        <button v-if="!store.state.terminal" class="w-full py-2.5 rounded-full bg-[#1E423A] text-[#FBF4E4] font-bold" @click="store.closeSheet()">
           继续游历本周目（留恋红尘）
         </button>
         <button class="w-full py-2.5 rounded-full bg-[#8E2A2A] text-[#FBF4E4] font-bold" @click="store.openSheet('ng_plus')">
           👑 开启第 {{ (store.state.generation || 1) + 1 }} 世二周目（真实王朝推演传承）
         </button>
+        <button v-if="store.state.terminal" class="w-full py-2 rounded-full parchment-subcard font-semibold" @click="store.returnFromTerminal()">返回首页</button>
         <button class="w-full py-2 rounded-full border border-[#8E2A2A]/35 text-[#8E2A2A] font-semibold" @click="store.restartFreshGame()">
           清档重开一周目
         </button>
@@ -269,7 +270,7 @@ const jsonText = ref('');
           v-for="q in qualifiedEndings"
           :key="q.id"
           class="w-full py-2 px-3 rounded-xl bg-[#1E423A] text-[#FBF4E4] font-bold text-left flex justify-between items-center"
-          @click="store.openEndingSettlement(q.id, q.note)"
+          @click="store.openEndingSettlement(q.id, q.note, true)"
         >
           <span>{{ ENDINGS.find((e) => e.id === q.id)?.name || q.id }}</span>
           <span class="text-[10px] opacity-85">点击结算 →</span>
@@ -281,7 +282,7 @@ const jsonText = ref('');
         </button>
         <button
           class="w-full py-2 rounded-full parchment-subcard font-semibold"
-          @click="store.openEndingSettlement('', `你选择于${store.state.era}${store.state.year}年功成身退，以「${RANKS[store.state.pc.rankIdx]?.name || '常在'}」之尊安享余生。`)"
+          @click="store.openEndingSettlement('', `你选择于${store.state.era}${store.state.year}年功成身退，以「${RANKS[store.state.pc.rankIdx]?.name || '常在'}」之尊安享余生。`, true)"
         >
           以当前位分平淡终老 · 定格本周目
         </button>
@@ -300,7 +301,7 @@ const jsonText = ref('');
     </div>
     <div class="p-4 space-y-3 overflow-y-auto thin-scroll text-xs">
       <!-- 路线一：己出登基 · 你任慈宁太后 -->
-      <div v-if="dynastyDed.canPcBeDowager" class="parchment-subcard rounded-2xl p-3 space-y-2 border border-[#B68938]/60">
+      <div v-if="dynastyDed.canPcBeDowager && !store.state.terminal?.dead" class="parchment-subcard rounded-2xl p-3 space-y-2 border border-[#B68938]/60">
         <div class="font-bold sheet-gold">路线一：己出登基 · 上一世的你晋尊慈宁太后</div>
         <div class="sheet-muted">
           你的太后性格将映射为「{{ pcDowagerPers.name }}」，继承 30% 私银（{{ inheritSilver }} 两）并永久保留已解锁的 20 结局图鉴！
@@ -403,7 +404,7 @@ const jsonText = ref('');
           <b>2. 暴君机制与三日危机：</b>帝王暴戾值 ≥ 55 激活暴君月度事件（≥72 可能雷霆废后，≥70 宫变胜率+15%）；死仇 ≥ 80 或忌惮 ≥ 95 切入三日危机博弈。
         </div>
         <div class="parchment-subcard rounded-2xl p-3">
-          <b>3. 宫外四坊与 AI 演绎：</b>通过腰牌/易容匣/陆沉舟/密道图或省亲牌进入外城四坊经营暗庄与赌坊画舫；配置任意 14 家 LLM API Key 即可开启剧场 AI 护栏演绎（无 Key 自动无缝降级本地引擎）。
+          <b>3. 宫外经营与年度推演</b>　持出宫凭证可进入京城行市。AI 推演在开局选择，应用于创世和万寿节后的下一年图谋，整个游戏可以离线游玩。
         </div>
       </div>
     </div>

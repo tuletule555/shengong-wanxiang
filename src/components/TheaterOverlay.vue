@@ -5,7 +5,6 @@ import { useGameStore } from '@/stores/gameStore';
 
 const store = useGameStore();
 const typedText = ref('');
-const freeInput = ref('');
 let timer: ReturnType<typeof setInterval> | null = null;
 
 const vn = computed(() => store.state.vn);
@@ -48,13 +47,6 @@ function closeTheater() {
   timer = null;
   store.state.theaterOpen = false;
   store.state.vn = null;
-  freeInput.value = '';
-}
-
-async function onSendFree() {
-  const txt = freeInput.value;
-  await store.submitTheaterFreeTalk(txt);
-  freeInput.value = '';
 }
 
 watch(
@@ -141,23 +133,6 @@ onUnmounted(() => {
             @click="store.chooseTheaterOption(i)"
           >
             {{ c.label }}
-          </button>
-        </div>
-        <div class="flex gap-2 pt-0.5">
-          <input
-            v-model="freeInput"
-            type="text"
-            :disabled="store.aiBusy"
-            placeholder="自由嘴炮：输入你的自定义台词或反击话术（AI 护栏演绎）..."
-            class="flex-1 min-w-0 px-3.5 py-2 rounded-full bg-black/55 border border-[#DFC793]/45 text-xs text-[#FAF7F0] placeholder:text-white/50 focus:outline-none focus:border-[#F5DC9F]"
-            @keyup.enter="onSendFree"
-          />
-          <button
-            :disabled="store.aiBusy"
-            class="px-4 py-2 rounded-full cream-card text-xs font-bold whitespace-nowrap shrink-0 disabled:opacity-50"
-            @click="onSendFree"
-          >
-            {{ store.aiBusy ? '推演中...' : '开口应对' }}
           </button>
         </div>
       </template>

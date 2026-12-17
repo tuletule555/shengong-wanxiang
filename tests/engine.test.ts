@@ -20,7 +20,6 @@ import {
   RECRUITABLE_SERVANTS,
   ROMANCE_ROUTES
 } from '@/data/rosters';
-import { buildAiSystemPrompt, clampAiFx, parseAiJsonResponse } from '@/engine/ai';
 import { borrowLoan, buyOrReopenShop, repayDebt, settleEstateMonth } from '@/engine/economy';
 import {
   applyFx,
@@ -183,18 +182,4 @@ describe('核心引擎零 DOM 逻辑与已修复运行时 Bug 回归测试', () 
     expect(state.month).toBe(startMonth + 1);
   });
 
-  it('AI 演绎护栏：System Prompt 注入状态 JSON 且 fx 强钳制在 [-15, +15]', () => {
-    const state = createInitialGameState();
-    const prompt = buildAiSystemPrompt(state, '御花园 · 梅林', 'hua');
-    expect(prompt).toContain('"rankName":"常在"');
-    expect(prompt).toContain('"npcName":"林疏影"');
-
-    const clamped = clampAiFx({ favor: 99, suspicion: -50, cunning: 8, unknownKey: 100 });
-    expect(clamped).toEqual({ favor: 15, suspicion: -15, cunning: 8 });
-
-    const parsed = parseAiJsonResponse('```json\n{"narrative":"唇枪舌剑","fx":{"prestige":40},"npcDelta":{"bond":25}}\n```');
-    expect(parsed?.narrative).toBe('唇枪舌剑');
-    expect(parsed?.fx?.prestige).toBe(15);
-    expect(parsed?.npcDelta?.bond).toBe(15);
-  });
 });

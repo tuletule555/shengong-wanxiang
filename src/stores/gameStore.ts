@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import {
   DOWAGER_PERSONALITIES,
   EMP_PERSONALITIES,
@@ -7,14 +7,19 @@ import {
   ORIGINS,
   PC_PERSONALITIES
 } from '@/data/creation';
-import { ENDINGS, SCENES, SPECIAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
+import { ENDINGS, FIXED_ANNUAL_EVENTS, SCENES, SPECIAL_EVENTS, type FixedAnnualEventRuntime } from '@/data/events';
 import { NPC_MOOD_LINES } from '@/data/expandedEvents';
 import { DAILY_FLAVOR_LOGS, ENDING_EPILOGUES, getMonthSeason } from '@/data/flavor';
 import { CRAFT_RECIPES, MASKS, RANKS } from '@/data/items';
 import { MAP_LOCATIONS } from '@/data/map';
 import { ROMANCE_STAGE_CHAPTERS } from '@/data/romanceStories';
 import { NPC_DYNAMIC_LINES, RECRUITABLE_SERVANTS, ROMANCE_ROUTES } from '@/data/rosters';
-import { invokeFreeTalkAi } from '@/engine/ai';
+import { requestCourtPlan } from '@/engine/ai';
+import { COURT_EVENTS } from '@/data/court';
+import {
+  counterCourtPlot, findCourtEvent, runCourtTurn, settleCourtEvent, tradeCourtMarket, useCourtEvidence, witnessCourtIntent, yearlyCourtReview
+} from '@/engine/court';
+import { acceptCourtPlan, initCourt, makeCourtPackage } from '@/engine/courtPlan';
 import {
   borrowLoan,
   buyOrReopenShop,
@@ -52,7 +57,6 @@ import {
   deduceNextDynasty,
   evaluateQualifiedEndings,
   launchSecondGen as runLaunchSecondGen,
-  processPregnancyMonth,
   resolveCrisisAction as runResolveCrisisAction,
   settleEmpressSelection,
   type CrisisActionKind,
@@ -131,6 +135,9 @@ export type SheetName =
   | 'ending_settlement'
   | 'manual_retire'
   | 'ng_plus'
+  | 'court_event'
+  | 'court_market'
+  | 'court_intel'
   | 'manual'
   | 'presets'
   | 'import_json';
@@ -192,7 +199,34 @@ export const useGameStore = defineStore('game', () => {
   const activeSpecialEvent = ref<SpecialEventConfig | null>(null);
   const activeTyrantEvent = ref<TyrantEventPayload | null>(null);
   const activeEncounter = ref<EncounterPayload | null>(null);
-  const aiBusy = ref<boolean>(false);
+  const setupAiEnabled = ref(false);
+  let pendingGeneration: { id: string; year: number } | null = null;
+
+  function generateCourt(year: number, genesis: boolean) {
+    if (!state.court.aiEnabled) return;
+    const task = { id: state.court.id, year };
+    pendingGeneration = task;
+    void requestCourtPlan(state, year, genesis).then((output) => {
+      if (!output || pendingGeneration !== task || state.court.id !== task.id || state.terminal) return;
+      const base = genesis ? state.court.current : state.court.next;
+      if (!base || base.year !== year || (genesis ? !prologueOpen.value : state.year >= year)) return;
+      const packet = acceptCourtPlan(state, base, output, genesis);
+      if (!packet) return;
+      if (genesis) state.court.current = packet;
+      else state.court.next = packet;
+    }).catch(() => {
+      // 当年已准备本地计划，模型或校验失败时继续使用它。
+    }).finally(() => {
+      if (pendingGeneration === task) pendingGeneration = null;
+    });
+  }
+
+  watch(prologueOpen, (open) => {
+    if (!open && state.tab === 'chamber') {
+      runCourtTurn(state);
+      ensureLife();
+    }
+  }, { flush: 'sync' });
 
   // Reactive wrappers around localStorage data so views update immediately
   const savesMap = ref<SavesMap>(loadSavesMap(state));
@@ -240,6 +274,7 @@ export const useGameStore = defineStore('game', () => {
   function applyPcFx(fx: FxRecord | null | undefined) {
     const msgs = applyFx(state, fx);
     if (msgs.length) floatMsg(msgs.join(' · '));
+    ensureLife();
   }
 
   function applyThemeAndLayoutDom() {
@@ -279,6 +314,14 @@ export const useGameStore = defineStore('game', () => {
 
   function setTab(tab: MainTab) {
     sfx('click');
+    if (tab === 'chamber' && !state.court.current) {
+      initCourt(state);
+      runCourtTurn(state);
+    }
+    if (tab === 'chamber' && state.terminal) {
+      resumeTerminal();
+      return;
+    }
     if (tab === 'map') {
       state.mapLevel = 1;
       state.selectedSubIdx = null;
@@ -288,6 +331,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function startSetup() {
+    setupAiEnabled.value = false;
     state.setupStep = 1;
     rollDestinyDraft(state.setupDraft);
     setTab('setup');
@@ -328,11 +372,25 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function openSheet(name: SheetName, props: Record<string, any> = {}, modern = false) {
+    if (state.terminal && name !== 'ending_settlement' && name !== 'ng_plus' &&
+      !(name === 'import_json' && (state.tab === 'load' || state.tab === 'settings'))) return;
     activeSheet.value = { name, props, modern };
   }
 
   function closeSheet() {
+    if (state.terminal && activeSheet.value?.name !== 'import_json') {
+      resumeTerminal();
+      return;
+    }
+    const eventId = activeSheet.value?.name === 'court_event' ? activeSheet.value.props.eventId : '';
+    if (eventId) settleCourtEvent(state, eventId, false);
     activeSheet.value = null;
+  }
+
+  function returnFromTerminal() {
+    if (!state.terminal) return;
+    activeSheet.value = null;
+    setTab('title');
   }
 
   function openEdict(edict: EdictNotification) {
@@ -347,6 +405,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function consumeAp(n = 1): boolean {
+    if (!ensureLife()) return false;
     if (!runConsumeAp(state, n)) {
       sfx('warn');
       showToast('本旬行动点已耗尽，请点击右上角推进至下一旬');
@@ -376,9 +435,14 @@ export const useGameStore = defineStore('game', () => {
     const m = loadSavesMap(state);
     const snap = m[slotKey];
     if (!snap) return showToast('该槽位尚无存档');
+    pendingGeneration = null;
+    activeSheet.value = null;
+    resetTransientStory();
     restoreSnapshot(state, snap);
+    if (!state.court.current) initCourt(state);
     state.tab = 'chamber';
     syncBgForTab('chamber');
+    ensureLife();
     sfx('advance');
     showToast(`已读取「${snap.label}」`);
   }
@@ -411,11 +475,15 @@ export const useGameStore = defineStore('game', () => {
         showToast('存档 JSON 格式无效（缺少 payload）');
         return false;
       }
+      pendingGeneration = null;
+      resetTransientStory();
       restoreSnapshot(state, parsed);
+      if (!state.court.current) initCourt(state);
       state.tab = 'chamber';
       syncBgForTab('chamber');
       closeSheet();
       sfx('reward');
+      ensureLife();
       showToast('已成功导入存档！');
       return true;
     } catch {
@@ -528,7 +596,9 @@ export const useGameStore = defineStore('game', () => {
     }
     state.tab = 'chamber';
     syncBgForTab('chamber');
+    initCourt(state, setupAiEnabled.value);
     prologueOpen.value = true;
+    generateCourt(state.year, true);
   }
 
   // --- 时间推进与大事件 ---
@@ -759,6 +829,7 @@ export const useGameStore = defineStore('game', () => {
     if (!ev) return closeSheet();
     const ch = ev.choices[idx];
     const msg = ch ? ch.fn(state, (fx) => applyPcFx(fx)) : '尘埃落定';
+    if (!ensureLife()) return;
     state.chronicles.unshift({
       date: `${state.era}${state.year}年·${state.month}月`,
       title: ev.title,
@@ -768,6 +839,7 @@ export const useGameStore = defineStore('game', () => {
     closeSheet();
     sfx('reward');
     showToast(msg);
+    if (ev.id === 'fy_y1_m10' || ev.id.startsWith('court-birthday-')) prepareNextCourtYear();
   }
 
   function triggerRandomSpecialEvent(force = false) {
@@ -834,38 +906,96 @@ export const useGameStore = defineStore('game', () => {
     showToast(ch.toast || '奇遇事件已尘埃落定');
   }
 
-  function advanceXun() {
-    const wasCrisis = state.crisis.active;
-    const res = runAdvanceXun(state);
-    sfx(res.sfx);
-    res.floats.forEach((f) => floatMsg(f));
-    res.toasts.forEach((t) => showToast(t));
-    if (res.autoSaveLabel) {
-      saveToSlot('auto', res.autoSaveLabel);
+  function prepareNextCourtYear() {
+    const nextYear = state.year + 1;
+    if (state.court.annualRequest >= nextYear || state.terminal) return;
+    state.court.annualRequest = nextYear;
+    yearlyCourtReview(state);
+    state.court.next = makeCourtPackage(state, nextYear);
+    generateCourt(nextYear, false);
+    showToast('万寿复盘已载入宫志，新岁图谋正在筹备。');
+  }
+
+  function offerCourtEvent(location?: string) {
+    const event = findCourtEvent(state, location);
+    if (!event || state.terminal) return false;
+    event.status = 'offered';
+    const template = COURT_EVENTS[event.template];
+    const clue = state.court.facts.find((fact) => fact.id === event.causedBy && fact.public)?.detail;
+    openSheet('court_event', { eventId: event.id, title: template.title, choice: template.choice,
+      cost: Math.max(0, -(template.fx.silver || 0)), clue, narrative: event.narrative, major: event.major });
+    return true;
+  }
+
+  function respondCourtEvent(id: string, respond: boolean) {
+    if (!settleCourtEvent(state, id, respond)) {
+      if (respond) showToast('当前无法应对此事，请核对所需银两。');
+      return;
     }
+    if (ensureLife()) closeSheet();
+  }
+
+  function exploreCourt(location: string, sub?: number) {
+    const evidence = witnessCourtIntent(state, location, sub);
+    if (evidence) {
+      openSheet('court_intel');
+      return true;
+    }
+    return offerCourtEvent(location);
+  }
+
+  function resolveCourtCounter(id: string, method: 'stop' | 'redirect' | 'abet') {
+    const note = counterCourtPlot(state, id, method);
+    showToast(note || '当前没有可用的反制机会，或本旬行动点不足。');
+  }
+
+  function useEvidence(id: string, method: 'confront' | 'report') {
+    if (!ensureLife()) return;
+    showToast(useCourtEvidence(state, id, method) || '本旬没有可用的证据或行动点。');
+  }
+
+  function courtTrade(asset: string, order: 'buy' | 'sell' | 'margin') {
+    if (!ensureLife()) return;
+    showToast(tradeCourtMarket(state, asset, order));
+  }
+
+  function advanceXun() {
+    if (!ensureLife() || prologueOpen.value || activeEdict.value || activeSheet.value) return;
+    if (!state.court.current) initCourt(state);
+    const wasCrisis = state.crisis.active;
+    const previousMonth = state.month;
+    const res = runAdvanceXun(state);
     if (res.fatalEndingId) {
       openEndingSettlement(res.fatalEndingId, res.fatalEndingNote || '');
       return;
     }
+    if (!wasCrisis) runCourtTurn(state);
+    if (!ensureLife()) return;
+    sfx(res.sfx);
+    res.floats.forEach((f) => floatMsg(f));
+    res.toasts.forEach((t) => showToast(t));
+    if (previousMonth === 10 && state.month === 11) prepareNextCourtYear();
+    if (res.autoSaveLabel) saveToSlot('auto', res.autoSaveLabel);
     if (res.edict) {
       openEdict(res.edict);
     } else if (res.triggerMiscarriageFrame) {
-      openSheet('miscarriage_frame', {
-        poison: res.triggerMiscarriageFrame.poison,
-        wasConcealed: res.triggerMiscarriageFrame.wasConcealed
-      });
+      openSheet('miscarriage_frame', { poison: res.triggerMiscarriageFrame.poison, wasConcealed: res.triggerMiscarriageFrame.wasConcealed });
     } else if (!wasCrisis && state.crisis.active) {
-      setTimeout(() => openSheet('crisis_battle'), 180);
+      openSheet('crisis_battle');
     } else if (res.triggerTyrantEvent) {
-      setTimeout(() => triggerTyrantEvent(), 220);
+      triggerTyrantEvent();
     } else if (res.fixedEvent) {
-      setTimeout(() => triggerFixedEvent(res.fixedEvent!), 160);
-    } else if (res.shouldTrySpecialEvent) {
-      setTimeout(() => triggerRandomSpecialEvent(false), 180);
+      triggerFixedEvent(res.fixedEvent);
+    } else if (!wasCrisis && state.month === 10 && state.court.annualRequest <= state.year) {
+      const birthday = FIXED_ANNUAL_EVENTS.find((event) => event.id === 'fy_y1_m10');
+      if (birthday) triggerFixedEvent({ ...birthday, id: 'court-birthday-' + state.year, year: state.year,
+        tag: '年节 · 十月', title: '万寿圣节 · 六宫年议', desc: '各宫齐聚贺寿。宴后将整理本年明案与旧怨，为来年重新布势。' });
+    } else if (!wasCrisis && !offerCourtEvent() && res.shouldTrySpecialEvent) {
+      triggerRandomSpecialEvent(false);
     }
   }
 
-  // --- 剧场与 AI 自由嘴炮 ---
+  // --- 剧场 ---
   function triggerTheater(sceneKey: string) {
     const sc = SCENES[sceneKey] || SCENES.garden_hua;
     state.vn = {
@@ -951,46 +1081,12 @@ export const useGameStore = defineStore('game', () => {
     state.vn = null;
   }
 
-  async function submitTheaterFreeTalk(rawText: string) {
-    const txt = rawText.trim();
-    if (!txt) return showToast('请先输入你的应对台词');
-    const vn = state.vn;
-    if (!vn || aiBusy.value) return;
-    aiBusy.value = true;
-    try {
-      const reply = await invokeFreeTalkAi(state, vn.location, txt, vn.npcId);
-      sfx('reward');
-      applyPcFx(reply.fx);
-      if (reply.npcDelta && vn.npcId) {
-        const tn = state.npcs.find((n) => n.id === vn.npcId);
-        if (tn) {
-          if (reply.npcDelta.bond) tn.bond = Math.max(0, Math.min(100, (tn.bond || 40) + reply.npcDelta.bond));
-          if (reply.npcDelta.hostility) {
-            tn.hostility = Math.max(0, Math.min(100, (tn.hostility || 0) + reply.npcDelta.hostility));
-          }
-        }
-      }
-      state.chronicles.unshift({
-        date: `${state.era}${state.year}年·${state.month}月`,
-        title: `${vn.location}交锋`,
-        detail: reply.narrative
-      });
-      showToast(
-        reply.usedRemote
-          ? `AI 演绎生效：${reply.narrative.slice(0, 44)}`
-          : `御前交锋：${reply.narrative.slice(0, 48)}`
-      );
-      state.theaterOpen = false;
-      state.vn = null;
-    } finally {
-      aiBusy.value = false;
-    }
-  }
-
   // --- 舆图地点动态偶遇 ---
   function triggerDynamicLocEncounter(loc: MapLocation, sub?: MapSubLocation | null) {
     const subName = sub ? sub.name : loc.name;
-    const present = state.npcs.filter((n) => n.loc === loc.id && n.id !== 'maid_qingdai');
+    const subIndex = sub ? loc.subs.indexOf(sub) : undefined;
+    if (exploreCourt(loc.id, subIndex)) return;
+    const present = state.npcs.filter((n) => n.loc === loc.id && n.id !== 'maid_qingdai' && !state.court.actors[n.id]);
     let candidates = present.filter((n) => !(state.recentEncounterKeys || []).includes(n.id));
     if (!candidates.length) candidates = present;
 
@@ -1164,7 +1260,28 @@ export const useGameStore = defineStore('game', () => {
     openEndingSettlement(actualEndId, `你与「${n.name}」走完四阶段专属感情线——「${rt.line}」`);
   }
 
-  function openEndingSettlement(endId: string, customEpilogue = '') {
+  function resumeTerminal() {
+    if (state.terminal) {
+      const poem = ENDING_EPILOGUES[state.terminal.endId]?.poem;
+      openSheet('ending_settlement', { ...state.terminal, poem });
+    }
+  }
+
+  function ensureLife() {
+    if (state.terminal) {
+      resumeTerminal();
+      return false;
+    }
+    if (state.pc.health > 0) return true;
+    openEndingSettlement('end_poison', '体质耗尽，本世落幕。', true);
+    return false;
+  }
+
+  function openEndingSettlement(endId: string, customEpilogue = '', finish = false) {
+    if (state.terminal) {
+      resumeTerminal();
+      return;
+    }
     state.lastEndingId = endId || '';
     if (endId && !state.unlockedEndings.includes(endId)) {
       state.unlockedEndings.push(endId);
@@ -1180,6 +1297,16 @@ export const useGameStore = defineStore('game', () => {
       title: `达成终局 · ${title}`,
       detail: epi ? `${epi.poem} ${fullEpilogue}` : fullEpilogue
     });
+    const dead = endId === 'end_execution' || endId === 'end_poison' || state.pc.health <= 0;
+    if (dead || finish) {
+      state.terminal = { endId, epilogue: fullEpilogue, dead };
+      state.theaterOpen = false;
+      state.vn = null;
+      activeEdict.value = null;
+      guideOpen.value = false;
+      prologueOpen.value = false;
+      if (state.settings.autoSave) saveToSlot('auto', dead ? '本世终局' : '本世结算');
+    }
     sfx('reward');
     openSheet('ending_settlement', {
       endId,
@@ -1239,25 +1366,47 @@ export const useGameStore = defineStore('game', () => {
 
   function launchSecondGen(childId: string, mode: 'pc_dowager' | 'deduced' = 'pc_dowager') {
     const ded = deduceNextDynasty(state);
-    const useDeduced = mode === 'deduced' || childId === 'deduced' || !ded.canPcBeDowager;
+    const useDeduced = Boolean(state.terminal?.dead) || mode === 'deduced' || childId === 'deduced' || !ded.canPcBeDowager;
     recordDynastyHistory(
       state,
       state.lastEndingId || 'end_dowager_peace',
       useDeduced ? `王朝更迭 · ${ded.deducedPrince.name}登基` : `王朝传承 · 晋尊${state.pc.name[0]}太后`
     );
     dynastyHistory.value = loadDynastyHistory();
-    const res = runLaunchSecondGen(state, childId, mode);
+    const aiEnabled = state.court.aiEnabled;
+    state.terminal = null;
+    pendingGeneration = null;
+    const res = runLaunchSecondGen(state, childId, useDeduced ? 'deduced' : mode);
+    initCourt(state, aiEnabled);
     closeSheet();
     syncBgForTab('chamber');
+    if (aiEnabled) {
+      prologueOpen.value = true;
+      generateCourt(state.year, true);
+    } else {
+      runCourtTurn(state);
+    }
     sfx('reward');
     showToast(res.toast);
   }
 
   function restartFreshGame() {
-    closeSheet();
-    state.generation = 1;
+    pendingGeneration = null;
+    activeSheet.value = null;
     startSetup();
     showToast('已返回创角界面，可重新定制全新一周目人生！');
+  }
+
+  function resetTransientStory() {
+    prologueOpen.value = false;
+    guideOpen.value = false;
+    activeEdict.value = null;
+    activeFixedEvent.value = null;
+    activeSpecialEvent.value = null;
+    activeTyrantEvent.value = null;
+    activeEncounter.value = null;
+    state.theaterOpen = false;
+    state.vn = null;
   }
 
   // --- 道具使用与采买 ---
@@ -1385,27 +1534,20 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function fastForwardMonths(months: number) {
-    let totalSal = 0;
-    for (let i = 0; i < months; i++) {
-      state.month++;
-      const sal = RANKS[state.pc.rankIdx]?.salary || 20;
-      state.pc.silver += sal;
-      totalSal += sal;
-      processPregnancyMonth(state, true);
-      if (state.month > 12) {
-        state.month = 1;
-        state.year++;
-        state.pc.age++;
-        state.emp.age++;
-        state.dowager.age++;
-      }
-    }
-    state.xun = 0;
-    state.ap = state.maxAp;
-    applyPcFx({ health: Math.min(20, months * 3), mood: Math.min(20, months * 3), suspicion: -months * 2 });
+    if (!ensureLife()) return;
     closeSheet();
-    sfx('advance');
-    showToast(`蛰伏 ${months} 个月闭门休养，累计领月例 +${totalSal} 两，体质心境渐佳`);
+    const oldHealth = state.pc.health;
+    let passed = 0;
+    for (let i = 0; i < months * 3; i++) {
+      const before = state.month;
+      advanceXun();
+      if (state.month !== before) passed++;
+      if (state.terminal || state.crisis.active || activeSheet.value || activeEdict.value) break;
+    }
+    if (ensureLife() && passed > 0) {
+      applyPcFx({ health: Math.min(20, passed * 3, 100 - oldHealth), mood: Math.min(20, passed * 3) });
+      showToast('蛰伏期间各宫照常运转，已休养 ' + passed + ' 个月。');
+    }
   }
 
   return {
@@ -1423,7 +1565,13 @@ export const useGameStore = defineStore('game', () => {
     activeSpecialEvent,
     activeTyrantEvent,
     activeEncounter,
-    aiBusy,
+    setupAiEnabled,
+    returnFromTerminal,
+    exploreCourt,
+    resolveCourtCounter,
+    useEvidence,
+    respondCourtEvent,
+    courtTrade,
     savesMap,
     dynastyHistory,
     creationPresets,
@@ -1474,7 +1622,6 @@ export const useGameStore = defineStore('game', () => {
     advanceXun,
     triggerTheater,
     chooseTheaterOption,
-    submitTheaterFreeTalk,
     triggerDynamicLocEncounter,
     resolveEncounterChoice,
     openOuterGateOrQuarter,

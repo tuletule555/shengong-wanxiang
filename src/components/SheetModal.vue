@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useGameStore } from '@/stores/gameStore';
+import CourtSheets from './sheets/CourtSheets.vue';
 import ArchiveSheets from './sheets/ArchiveSheets.vue';
 import ChamberSheets from './sheets/ChamberSheets.vue';
 import EndgameSheets from './sheets/EndgameSheets.vue';
@@ -8,6 +9,7 @@ import MapEventSheets from './sheets/MapEventSheets.vue';
 
 const store = useGameStore();
 const sheet = computed(() => store.activeSheet);
+const courtSet = new Set(['court_market', 'court_intel', 'court_event']);
 
 const chamberSet = new Set([
   'chamber_daily',
@@ -61,7 +63,7 @@ function onBackdropClick(e: MouseEvent) {
     // 重大必选事件与宫变决战不允许点遮罩跳过
     if (
       sheet.value &&
-      ['fixed_event', 'special_event', 'tyrant_event', 'coup_battle'].includes(sheet.value.name)
+      ['fixed_event', 'special_event', 'tyrant_event', 'coup_battle', 'court_event'].includes(sheet.value.name)
     ) {
       return;
     }
@@ -86,6 +88,7 @@ function onBackdropClick(e: MouseEvent) {
       <ChamberSheets v-if="chamberSet.has(sheet.name)" />
       <ArchiveSheets v-else-if="archiveSet.has(sheet.name)" />
       <MapEventSheets v-else-if="mapEventSet.has(sheet.name)" />
+      <CourtSheets v-else-if="courtSet.has(sheet.name)" />
       <EndgameSheets v-else-if="endgameSet.has(sheet.name)" />
     </div>
   </div>

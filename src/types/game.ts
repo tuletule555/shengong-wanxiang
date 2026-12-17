@@ -1,3 +1,5 @@
+import type { CourtWorld } from './court';
+
 export type Gender = 'female' | 'male';
 export type Orientation = 'female' | 'male' | 'both' | 'unset';
 export type XunIndex = 0 | 1 | 2;
@@ -295,6 +297,7 @@ export interface OtherHeirState {
   adoptable: boolean;
   bio: string;
   adopted?: boolean;
+  spouse?: string;
 }
 
 export interface ShopState {
@@ -586,6 +589,8 @@ export interface FixedAnnualEventConfig {
 
 export interface GameState {
   schemaVersion: number;
+  court: CourtWorld;
+  terminal: { endId: string; epilogue: string; dead: boolean } | null;
   generation: number;
   dynastyNote: string;
   era: string;

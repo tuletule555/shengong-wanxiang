@@ -211,12 +211,18 @@ function confirmOfficialMarriage(childId: string) {
   const o = official.value;
   const c = store.state.children.find((x) => x.id === childId);
   if (!o || !c) return;
+  if (c.age < 15 || c.spouse) return store.showToast('只有已成年且尚未定亲的皇嗣可以联姻。');
+  if (store.state.court.marriageClaims[o.id] && store.state.court.marriageClaims[o.id] !== 'pc') {
+    return store.showToast('此府已与别宫定下婚约。');
+  }
+  if (store.state.court.marriageClaims[o.id] === 'pc') return store.showToast('本宫已与此府定下婚约。');
   if (o.bond < 45 && !o.dirtFound) return store.showToast('需与该臣交情 ≥ 45 或握把柄方可联姻');
   if (store.state.pc.silver < 80) return store.showToast('筹备联姻聘礼/嫁妆需银 80 两');
   if (!store.consumeAp(1)) return;
   store.state.pc.silver -= 80;
   const matchName = c.gender === 'male' ? o.heirMatch.girl : o.heirMatch.boy;
   c.spouse = matchName;
+  store.state.court.marriageClaims[o.id] = 'pc';
   o.clanRel = 'inlaw';
   o.bond = Math.min(100, o.bond + 24);
   if (c.gender === 'male') {
@@ -422,6 +428,7 @@ function adoptOtherHeir() {
   }
   if (!store.consumeAp(1)) return;
   h.adopted = true;
+  store.state.court.adoptionClaims[h.id] = 'pc';
   const newHeir = {
     id: `adopt_${h.id}`,
     name: h.name,

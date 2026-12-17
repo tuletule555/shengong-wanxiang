@@ -165,6 +165,7 @@ const coupInfo = computed(() => store.calcCoupOdds());
       >
         {{ t.label }}
       </button>
+      <button class="px-2.5 py-1.5 rounded-full ink-card text-xs font-serif-cn" @click="store.openSheet('court_market')">京城行市</button>
     </div>
 
     <!-- 1. 三槽做局工坊 -->

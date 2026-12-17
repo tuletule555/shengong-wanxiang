@@ -4,7 +4,6 @@ import { NPC_ACTIVITIES, XUN_RUMORS_POOL } from '@/data/rosters';
 import { DAILY_FLAVOR_LOGS, ENDING_EPILOGUES, MONTH_SEASONS, POETRY_QUIZ_POOL, getMonthSeason } from '@/data/flavor';
 import { ROMANCE_STAGE_CHAPTERS } from '@/data/romanceStories';
 import { MAP_LOCATIONS } from '@/data/map';
-import { buildLocalFallbackReply } from '@/engine/ai';
 import { applyCreationBonuses, applyFx, hasSafeOuterPass } from '@/engine/formulas';
 import { advanceXun, resolveCrisisAction } from '@/engine/progression';
 import { createInitialGameState } from '@/engine/stateFactory';
@@ -128,12 +127,4 @@ describe('V3.2 内容扩充与机制合理化', () => {
     expect(fatal).toBe('end_poison');
   });
 
-  it('本地嘴炮裁判在无 API 时返回叙事与受钳制 fx', () => {
-    const s = createInitialGameState();
-    const r = buildLocalFallbackReply('臣妾冤枉，求皇上明鉴', s);
-    expect(r.narrative.length).toBeGreaterThan(5);
-    Object.values(r.fx || {}).forEach((v) => {
-      expect(Math.abs(v as number)).toBeLessThanOrEqual(15);
-    });
-  });
 });

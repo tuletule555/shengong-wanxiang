@@ -33,6 +33,13 @@ const spyCount = computed(() => store.state.palaceServants.filter((s) => s.isSpy
     :class="pc ? 'px-5 pb-4' : 'px-3 pb-2'"
   >
     <div class="ink-card-strong rounded-2xl p-3.5 space-y-2.5 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-1.5">
+        <span class="text-[11px] opacity-85">本局 {{ store.state.court.aiEnabled ? 'AI 推演已启用' : '使用本地推演' }}</span>
+        <button class="px-3 py-1 rounded-full cream-card text-[11px] font-bold" @click="store.openSheet('court_intel')">六宫暗流与线索</button>
+      </div>
+      <p v-if="store.state.court.aiEnabled && store.state.court.current" class="text-[10.5px] opacity-75">
+        本年图谋来源 · {{ store.state.court.current.source === 'remote' ? '年度 AI 推演' : '本地推演' }}
+      </p>
       <div class="flex items-center justify-between">
         <span class="font-serif-cn font-bold text-sm text-[#F5DC9F]">紫禁政局与风向总览</span>
         <span class="px-2 py-0.5 rounded-full bg-white/15 text-[10.5px]">

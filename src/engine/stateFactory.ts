@@ -7,7 +7,9 @@ import {
 } from '@/data/rosters';
 import type { GameSettings, GameState, SaveSnapshot } from '@/types/game';
 
-export const CURRENT_SCHEMA_VERSION = 3;
+import { emptyCourt } from './courtPlan';
+
+export const CURRENT_SCHEMA_VERSION = 4;
 
 export function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
@@ -57,6 +59,8 @@ export function createInitialGameState(savedSettings?: Partial<GameSettings> | n
 
   const state: GameState = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
+    court: emptyCourt(),
+    terminal: null,
     generation: 1,
     dynastyNote: '',
     era: '乾元',
@@ -328,6 +332,8 @@ export function createSnapshot(state: GameState, label: string, now: Date = new 
       month: state.month,
       xun: state.xun,
       ap: state.ap,
+      court: state.court,
+      terminal: state.terminal,
       generation: state.generation || 1,
       dynastyNote: state.dynastyNote || '',
       lastEndingId: state.lastEndingId || '',
@@ -428,6 +434,8 @@ export function restoreSnapshot(state: GameState, snap: SaveSnapshot | null | un
   if (Array.isArray(p.unlockedEndings)) state.unlockedEndings = p.unlockedEndings;
   if (p.xunRumor) state.xunRumor = p.xunRumor;
 
+  state.court = p.court?.id && typeof p.court.actors === 'object' && p.court.market ? p.court : emptyCourt();
+  state.terminal = p.terminal && typeof p.terminal.epilogue === 'string' ? p.terminal : null;
   state.schemaVersion = CURRENT_SCHEMA_VERSION;
   ensureWorldRosters(state);
   ensureImperialPolitics(state);

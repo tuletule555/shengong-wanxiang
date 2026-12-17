@@ -64,7 +64,7 @@ const groups = computed(() => [
   {
     title: 'AI 演绎引擎',
     items: [
-      { id: 'api', label: 'AI 模型与 API 接口', desc: '14 家大模型预设 · 自定义中转与密钥配置', badge: `${store.state.settings.apiProfiles.length}项` }
+      { id: 'api', label: 'AI 模型与 API 接口', desc: '配置创世和年度推演使用的模型', badge: `${store.state.settings.apiProfiles.length}项` }
     ]
   }
 ]);
@@ -407,7 +407,7 @@ const slotDefs: { key: keyof SavesMap; title: string }[] = [
           <!-- AI API 接口配置 -->
           <template v-else-if="store.state.settingsTab === 'api'">
             <div class="modern-card rounded-2xl p-4 space-y-3">
-              <div class="font-serif-cn font-bold text-sm">AI 演绎引擎 · 14 家主流 API 供应商</div>
+              <div class="font-serif-cn font-bold text-sm">年度推演模型 · 14 项供应商预设</div>
               <div class="text-[11px] modern-sub">
                 配置 API Key 后，剧场「自由嘴炮」将实时注入当前位分/圣宠/假面/暴戾状态 JSON 调用大模型并启用 [-15, +15] 数值护栏；未配置或网络超时自动无缝降级为本地规则引擎。
               </div>

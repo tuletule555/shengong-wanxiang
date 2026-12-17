@@ -47,6 +47,7 @@ export function moveNpcsBySchedule(
   rng: () => number = Math.random
 ): void {
   state.npcs.forEach((n) => {
+    if (state.court.actors[n.id]) return;
     const pool = NPC_SCHEDULES[n.id];
     if (!pool || !pool.length) return;
     const alt = pool.filter((l) => l !== n.loc);
@@ -61,7 +62,8 @@ export function driftNpcsSlightly(
   state: GameState,
   rng: () => number = Math.random
 ): void {
-  const movers = state.npcs.filter((n) => n.id !== 'maid_qingdai');
+  const movers = state.npcs.filter((n) => n.id !== 'maid_qingdai' && !state.court.actors[n.id]);
+  if (!movers.length) return;
   const count = 4 + Math.floor(rng() * 2);
   for (let i = 0; i < count; i++) {
     const n = movers[Math.floor(rng() * movers.length)];
